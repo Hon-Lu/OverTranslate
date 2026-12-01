@@ -45,8 +45,11 @@ internal static class DirectMlDevice
     // The runtime this process has loaded, once it has; a module cannot be swapped once loaded.
     private static string? _loaded;
 
+    /// <param name="DriverVersion">The user-mode driver's version as DXGI reports it, 0 when it does
+    /// not; part of what <see cref="MangaGpuCheck"/> remembers a verdict by.</param>
     internal readonly record struct Adapter(
-        int Index, string Name, uint VendorId, uint DeviceId, bool Software, ulong DedicatedMemory);
+        int Index, string Name, uint VendorId, uint DeviceId, bool Software, ulong DedicatedMemory,
+        long DriverVersion = 0);
 
     /// <summary>The adapter to run on, or null with the reason there is none.</summary>
     internal static (Adapter? Adapter, string? Reason) Choose()
@@ -175,13 +178,20 @@ internal static class DirectMlDevice
                     var getDesc1 = (delegate* unmanaged[Stdcall]<IntPtr, out AdapterDescription, int>)
                         (*(IntPtr**)adapter)[10];
                     Marshal.ThrowExceptionForHR(getDesc1(adapter, out var description));
+                    // IDXGIAdapter::CheckInterfaceSupport is slot 9; asked about IDXGIDevice it gives
+                    // the user-mode driver's version, and fails harmlessly where it cannot.
+                    var checkInterface = (delegate* unmanaged[Stdcall]<IntPtr, ref Guid, out long, int>)
+                        (*(IntPtr**)adapter)[9];
+                    var dxgiDevice = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c");   // IDXGIDevice
+                    long driver = checkInterface(adapter, ref dxgiDevice, out var umd) >= 0 ? umd : 0;
                     adapters.Add(new Adapter(
                         (int)index,
                         new string(description.Description, 0, 128).TrimEnd('\0'),
                         description.VendorId,
                         description.DeviceId,
                         (description.Flags & SoftwareFlag) != 0,
-                        (ulong)description.DedicatedVideoMemory));
+                        (ulong)description.DedicatedVideoMemory,
+                        driver));
                 }
                 finally
                 {

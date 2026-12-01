@@ -74,6 +74,8 @@ internal sealed class MangaOcrEngine : IDisposable
     private readonly TimeSpan _idleReleaseDelay;
     // Run at the start of a load, before anything is created; tests hold a load open with it.
     private readonly Action? _beforeLoad;
+    // Null in tests that do not ask for it: see MangaGpuCheck.
+    private readonly MangaGpuCheck? _gpuCheck;
     private readonly object _sync = new();
 
     // Guarded by _gate.
@@ -92,15 +94,21 @@ internal sealed class MangaOcrEngine : IDisposable
 
     /// <param name="beforeLoad">For tests: runs as a load starts.</param>
     /// <param name="idleReleaseDelay">For tests: <see cref="IdleReleaseDelay"/> otherwise.</param>
+    /// <param name="gpuCheck">
+    /// The check run in a separate process before the models are first loaded on an adapter. The app
+    /// always passes one; without it the models are loaded straight into this process.
+    /// </param>
     internal MangaOcrEngine(
         MangaModelStore store,
         Func<(DirectMlDevice.Adapter? Adapter, string? Reason)>? chooseAdapter = null,
         Action? beforeLoad = null,
-        TimeSpan? idleReleaseDelay = null)
+        TimeSpan? idleReleaseDelay = null,
+        MangaGpuCheck? gpuCheck = null)
     {
         _store = store;
         _chooseAdapter = chooseAdapter ?? DirectMlDevice.Choose;
         _beforeLoad = beforeLoad;
+        _gpuCheck = gpuCheck;
         _idleReleaseDelay = idleReleaseDelay ?? IdleReleaseDelay;
         _idleRelease = new System.Threading.Timer(_ => ReleaseIfIdle());
         _store.Changed += OnModelsChanged;
@@ -187,6 +195,13 @@ internal sealed class MangaOcrEngine : IDisposable
 
     /// <summary>Raised when <see cref="Enabled"/> changes, including when a delete puts it back on.</summary>
     internal event EventHandler? EnabledChanged;
+
+    /// <summary>
+    /// Raised, with the adapter's name, when <see cref="MangaGpuCheck"/> has just found that the
+    /// models cannot run on it: vertical text goes to the column pipeline from here on, and the
+    /// person is told once.
+    /// </summary>
+    internal event EventHandler<string>? GpuRejected;
 
     /// <summary>
     /// Whether this machine has anything the models could run on — a hardware adapter DirectML can
@@ -445,23 +460,36 @@ internal sealed class MangaOcrEngine : IDisposable
     // one shape, so one run on a blank block builds all of them. MEASURED on an RTX 3070, first run
     // against the next: the detector 490ms against 34, CRAFT 83 against 9, the recogniser 240 against
     // 110 — what a realtime session's first page paid on top.
+    //
+    // Every load is warmed up, not only a realtime session's: until each model has run once, a crash
+    // inside the driver is still possible, and MangaGpuCheck's marker stays until then.
     private void WarmUp()
     {
-        const int side = 32;
-        var blank = new byte[side * side * 3];
-        Array.Fill(blank, (byte)255);
         try
         {
             var timer = Stopwatch.StartNew();
-            _detector!.Detect(blank, side, side);
-            _columns!.Detect(blank, side, side, new RectangleF(0, 0, side, side));
-            _recognizer!.Read(blank, side, side, [new Rectangle(0, 0, side, side)]);
+            RunOnce(_detector!, _columns!, _recognizer!);
             Log.Info("Manga models warmed up in {Ms}ms", timer.ElapsedMilliseconds);
         }
         catch (OnnxRuntimeException ex)
         {
             ReadFailed(ex);
         }
+        finally
+        {
+            _gpuCheck?.Loaded();
+        }
+    }
+
+    /// <summary>Runs each model once on a blank block; also what <see cref="MangaGpuCheck"/> runs.</summary>
+    internal static void RunOnce(MangaTextDetector detector, MangaColumnDetector columns, MangaTextRecognizer recognizer)
+    {
+        const int side = 32;
+        var blank = new byte[side * side * 3];
+        Array.Fill(blank, (byte)255);
+        detector.Detect(blank, side, side);
+        columns.Detect(blank, side, side, new RectangleF(0, 0, side, side));
+        recognizer.Read(blank, side, side, [new Rectangle(0, 0, side, side)]);
     }
 
     // Under _gate. One reading for each index asked, empty ones included; null when inference failed.
@@ -691,7 +719,8 @@ internal sealed class MangaOcrEngine : IDisposable
         {
             _beforeLoad?.Invoke();
             if (!Load(adapter)) return false;
-            if (warmUp) WarmUp();
+            // With the check in place every load is warmed up: see WarmUp.
+            if (warmUp || _gpuCheck is not null) WarmUp();
             return _detector is not null;
         }
         finally
@@ -710,13 +739,76 @@ internal sealed class MangaOcrEngine : IDisposable
             return false;
         }
 
+        // In a process of its own first, the first time on this adapter and driver: a driver that
+        // crashes on these models takes that process with it, not the app. See MangaGpuCheck.
+        var runtimeFile = _store.Manifest?.DirectMl?.Files[0];
+        GpuCheckRequest? check = null;
+        if (_gpuCheck is not null && _store.RuntimePath is { } runtimePath && runtimeFile is not null)
+        {
+            try
+            {
+                check = new GpuCheckRequest(
+                    MangaGpuCheck.Key(adapter, runtimeFile.Sha256, _store.Manifest!.Version),
+                    adapter.Index, runtimePath, runtimeFile.Size, runtimeFile.Sha256,
+                    _store.PathOf("detector"), _store.PathOf("columns"), _store.PathOf("encoder"),
+                    _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"), _store.PathOf("vocabulary"));
+            }
+            catch (Exception ex) when (ex is System.IO.InvalidDataException or InvalidOperationException)
+            {
+                Fail(MangaUnavailable.LoadFailed, $"loading on {adapter.Name} failed: {ex.Message}", ex);
+                return false;
+            }
+
+            if (_gpuCheck.Problem(adapter, check, out bool found) is { } rejected)
+            {
+                Fail(MangaUnavailable.LoadFailed, $"not loaded on {adapter.Name}: {rejected}", null);
+                if (found) GpuRejected?.Invoke(this, adapter.Name);
+                return false;
+            }
+        }
+
         // Before any DirectML session, and none at all without it: see DirectMlDevice.
-        if (DirectMlDevice.Load(_store.RuntimePath, _store.Manifest?.DirectMl?.Files[0]) is { } runtimeProblem)
+        if (DirectMlDevice.Load(_store.RuntimePath, runtimeFile) is { } runtimeProblem)
         {
             Fail(MangaUnavailable.LoadFailed, $"DirectML could not be loaded: {runtimeProblem}", null);
             return false;
         }
 
+        if (check is not null) _gpuCheck!.Loading(check.Key, adapter.Name);
+        try
+        {
+            (_detector, _columns, _recognizer) = OpenOnDirectMl(
+                _store.PathOf("detector"), _store.PathOf("columns"), _store.PathOf("encoder"),
+                _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"), _store.PathOf("vocabulary"),
+                adapter.Index);
+
+            Log.Info("Manga models loaded on {Adapter} (device {Index}) in {Ms}ms",
+                adapter.Name, adapter.Index, timer.ElapsedMilliseconds);
+            return true;
+        }
+        catch (Exception ex) when (ex is OnnxRuntimeException or System.IO.IOException or
+                                       UnauthorizedAccessException or InvalidOperationException or
+                                       System.IO.InvalidDataException or EntryPointNotFoundException or
+                                       DllNotFoundException)
+        {
+            Fail(MangaUnavailable.LoadFailed, $"loading on {adapter.Name} failed: {Readable(ex.Message)}", ex);
+            Unload();
+            _gpuCheck?.Loaded();
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Opens the three models on DirectML on the adapter at <paramref name="adapterIndex"/>; the
+    /// runtime must have been loaded (<see cref="DirectMlDevice.Load"/>). Also what
+    /// <see cref="MangaGpuCheck"/> opens.
+    /// </summary>
+    internal static (MangaTextDetector Detector, MangaColumnDetector Columns, MangaTextRecognizer Recognizer) OpenOnDirectMl(
+        string detectorPath, string columnsPath, string encoderPath, string crossPath, string stepPath,
+        string vocabularyPath, int adapterIndex)
+    {
+        MangaTextDetector? detector = null;
+        MangaColumnDetector? columns = null;
         try
         {
             SessionOptions Options()
@@ -733,7 +825,7 @@ internal sealed class MangaOcrEngine : IDisposable
                 };
                 try
                 {
-                    options.AppendExecutionProvider_DML(adapter.Index);
+                    options.AppendExecutionProvider_DML(adapterIndex);
                 }
                 catch
                 {
@@ -745,25 +837,18 @@ internal sealed class MangaOcrEngine : IDisposable
             }
 
             using (var detectorOptions = Options())
-                _detector = new MangaTextDetector(_store.PathOf("detector"), detectorOptions);
+                detector = new MangaTextDetector(detectorPath, detectorOptions);
             using (var columnOptions = Options())
-                _columns = new MangaColumnDetector(_store.PathOf("columns"), columnOptions);
-            _recognizer = new MangaTextRecognizer(
-                _store.PathOf("encoder"), _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"),
-                _store.PathOf("vocabulary"), Options, adapter.Index);
-
-            Log.Info("Manga models loaded on {Adapter} (device {Index}) in {Ms}ms",
-                adapter.Name, adapter.Index, timer.ElapsedMilliseconds);
-            return true;
+                columns = new MangaColumnDetector(columnsPath, columnOptions);
+            var recognizer = new MangaTextRecognizer(
+                encoderPath, crossPath, stepPath, vocabularyPath, Options, adapterIndex);
+            return (detector, columns, recognizer);
         }
-        catch (Exception ex) when (ex is OnnxRuntimeException or System.IO.IOException or
-                                       UnauthorizedAccessException or InvalidOperationException or
-                                       System.IO.InvalidDataException or EntryPointNotFoundException or
-                                       DllNotFoundException)
+        catch
         {
-            Fail(MangaUnavailable.LoadFailed, $"loading on {adapter.Name} failed: {Readable(ex.Message)}", ex);
-            Unload();
-            return false;
+            detector?.Dispose();
+            columns?.Dispose();
+            throw;
         }
     }
 
@@ -835,7 +920,12 @@ internal sealed class MangaOcrEngine : IDisposable
         if (state != MangaModelState.Ready) Enabled = true;
         if (state == MangaModelState.Downloading) return;
         lock (_sync) _failure = null;
-        if (state != MangaModelState.Ready) ReleaseNow();
+        if (state != MangaModelState.Ready)
+        {
+            ReleaseNow();
+            // Deleting the models is also how a GPU check that failed is asked again.
+            _gpuCheck?.Forget();
+        }
     }
 
     public void Dispose()

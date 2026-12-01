@@ -120,7 +120,8 @@ public class OcrService : IDisposable
     /// Where the downloadable manga models are. With them, Japanese vertical text is read by those
     /// models on the GPU whenever they can be used — see <see cref="RecognizeVerticalAsync"/>.
     /// </param>
-    internal OcrService(MangaModelStore mangaModels) => _manga = new MangaOcrEngine(mangaModels);
+    internal OcrService(MangaModelStore mangaModels) =>
+        _manga = new MangaOcrEngine(mangaModels, gpuCheck: MangaGpuCheck.For(mangaModels));
 
     /// <summary>For tests, which hand in a manga engine whose adapter and loads they control.</summary>
     internal OcrService(MangaOcrEngine manga) => _manga = manga;

@@ -23,6 +23,14 @@ public partial class App
     [STAThread]
     private static void Main(string[] args)
     {
+        // The app started again to try the manga models on the GPU, out of harm's way: no window,
+        // no settings, no single-instance check; it exits with the answer. See MangaGpuCheck.
+        if (args.Length == 2 && args[0] == Services.Ocr.Manga.MangaGpuCheck.Argument)
+        {
+            Environment.Exit(Services.Ocr.Manga.MangaGpuCheck.RunInThisProcess(args[1]));
+            return;
+        }
+
         // Uninstalling takes everything the app wrote with it — settings, logs, models — and the
         // sign-in entry. Runs in a process of its own that exits straight after; see UninstallCleanup.
         VelopackApp.Build()

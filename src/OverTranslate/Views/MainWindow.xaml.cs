@@ -140,6 +140,13 @@ public partial class MainWindow : Window
 
         // Ctrl+C 複製截圖 switched in the toolbar's menu mid-capture takes effect there and then.
         SettingsService.Instance.CaptureOptionsChanged += (_, _) => SyncCaptureCopyKey();
+
+        // The manga models were just found unable to run on this GPU (#454): said once, here, since
+        // the capture otherwise goes on with the column pipeline and nothing on screen says why.
+        if (AppServices.Ocr.Manga is { } manga)
+            manga.GpuRejected += (_, adapter) => Dispatcher.BeginInvoke(() => ShowTrayNotification(
+                LocalizationService.Get("S.Settings.MangaModels"),
+                LocalizationService.Format("S.Settings.MangaModelsReasonLoadFailed", adapter)));
     }
 
     private void OnRealtimeStateChanged(object? sender, EventArgs e) =>
