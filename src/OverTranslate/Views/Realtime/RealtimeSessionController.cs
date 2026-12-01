@@ -522,6 +522,8 @@ internal sealed class RealtimeSessionController
         _session = new RealtimeTranslationSession(AppServices.Ocr, AppServices.Translation);
         Volatile.Write(ref _visibleGeneration, 0);
         _hiding.Reset();
+        _pendingUpdates.Clear();
+        lock (_pendingUpdatesLock) _awaitingUpdateFrame = false;
         _session.RegionUpdated += OnRegionUpdated;
         _session.Failed += OnSessionFailed;
         _session.FailureChanged += OnFailureChanged;
@@ -2198,12 +2200,48 @@ internal sealed class RealtimeSessionController
     // something at every frame. Measured over a page being scrolled, the update that takes a
     // translation off the screen was handed over within a poll and then waited 0.5–1.5 seconds to
     // run, which is the whole of the scroll it was for.
-    private void OnRegionUpdated(object? sender, RealtimeRegionUpdate update) =>
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+    // Only the newest update of each block waits here, and one more is put on the screen only after
+    // the last has been: a scroll followed frame by frame (滾動時隱藏譯文 off) hands one over every
+    // poll, and a redraw can take longer than a poll — measured at 75–90 ms against polls 60 ms
+    // apart on the first scroll of a sitting. Each queued at Normal, they ran back to back ahead of
+    // the render, and the translation stood still for the whole scroll before jumping to its text.
+    // One already out of date is turned away rather than kept in a block's place — see
+    // RealtimePendingUpdates.
+    private readonly RealtimePendingUpdates _pendingUpdates = new();
+    private readonly object _pendingUpdatesLock = new();
+    private bool _pendingUpdatesQueued;
+    private bool _awaitingUpdateFrame;
+    private long _awaitingUpdateFrameSince;
+
+    // How long a frame is waited for before the next update goes ahead regardless, should none come.
+    private const int UpdateFrameWaitMs = 250;
+
+    private void OnRegionUpdated(object? sender, RealtimeRegionUpdate update)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null) return;
+        if (!_pendingUpdates.Offer(update, Volatile.Read(ref _visibleGeneration))) return;
+        lock (_pendingUpdatesLock)
+        {
+            if (_pendingUpdatesQueued) return;
+            if (_awaitingUpdateFrame && Environment.TickCount64 - _awaitingUpdateFrameSince < UpdateFrameWaitMs) return;
+            _pendingUpdatesQueued = true;
+        }
+        dispatcher.BeginInvoke(DispatcherPriority.Normal, ApplyPendingUpdates);
+    }
+
+    private void ApplyPendingUpdates()
+    {
+        // Let go of first, so an update offered while these are taken queues another look.
+        lock (_pendingUpdatesLock) _pendingUpdatesQueued = false;
+        var updates = _pendingUpdates.Take();
+
+        var drawn = false;
+        foreach (var update in updates)
         {
             // Refused from a pass before a pause or a language change (the generation), and from a
             // block's loop that a change of mode has since replaced — see RealtimeRegionUpdate.IsCurrent.
-            if (!update.IsCurrent(Volatile.Read(ref _visibleGeneration))) return;
+            if (!update.IsCurrent(Volatile.Read(ref _visibleGeneration))) continue;
 
             // The user may have gone back to edit mode while this pass was in flight; its window is
             // gone and the result belongs to a layout that no longer exists.
@@ -2211,8 +2249,32 @@ internal sealed class RealtimeSessionController
             {
                 window.SetLines(update.Lines);
                 _shownLines[update.RegionId] = update.Lines;
+                drawn = true;
             }
-        });
+        }
+        if (!drawn) return;
+
+        // The next frame is the one this is drawn in; whatever came meanwhile waits for it.
+        lock (_pendingUpdatesLock)
+        {
+            _awaitingUpdateFrame = true;
+            _awaitingUpdateFrameSince = Environment.TickCount64;
+        }
+        System.Windows.Media.CompositionTarget.Rendering -= OnUpdateFrame;
+        System.Windows.Media.CompositionTarget.Rendering += OnUpdateFrame;
+    }
+
+    private void OnUpdateFrame(object? sender, EventArgs e)
+    {
+        System.Windows.Media.CompositionTarget.Rendering -= OnUpdateFrame;
+        lock (_pendingUpdatesLock)
+        {
+            _awaitingUpdateFrame = false;
+            if (_pendingUpdates.IsEmpty || _pendingUpdatesQueued) return;
+            _pendingUpdatesQueued = true;
+        }
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Normal, ApplyPendingUpdates);
+    }
 
     private void OnSessionFailed(object? sender, string message) =>
         OnDispatcher(() => _control?.ShowMessage(message, RealtimeMessageKind.Failure));
