@@ -81,7 +81,8 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
         public RealtimeScrollFollow Follow { get; }
         public long Now { get; private set; } = Stopwatch.GetTimestamp();
 
-        public Screen() => Follow = new RealtimeScrollFollow(1, (lines, _) => Draws.Add(lines));
+        public Screen(bool hideWhileMoving = true) =>
+            Follow = new RealtimeScrollFollow(1, (lines, _) => Draws.Add(lines), hideWhileMoving);
 
         public IReadOnlyList<TranslatedBlock> Shown => Draws[^1];
 
@@ -133,6 +134,87 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
             Assert.Equal(was.Bounds.Top - 220, now.Bounds.Top);
             Assert.Equal(was.Bounds.Left, now.Bounds.Left);
         }
+    }
+
+    // 滾動時隱藏譯文 off (#452): the same scroll, followed on the screen the whole way.
+    [Fact]
+    public void NotHidingWhileScrollingKeepsTranslationsOnTheirTextThroughAFastScroll()
+    {
+        using var page = new Page();
+        var screen = new Screen(hideWhileMoving: false);
+        using (var still = page.View(0))
+        {
+            screen.Poll(still);
+            screen.Read(1, still, page.Read(0));
+        }
+        var before = screen.Shown;
+        Assert.True(before.Count >= 2);
+
+        foreach (var top in new[] { 30, 120, 220 })
+        {
+            // Still not read while it moves.
+            using (var moving = page.View(top)) Assert.Equal(ScrollPace.Scrolling, screen.Poll(moving));
+            var inFrame = before.Where(line => line.Bounds.Top - top >= 0).ToList();
+            Assert.NotEmpty(inFrame);
+            Assert.Equal(inFrame.Count, screen.Shown.Count);
+            foreach (var (was, now) in inFrame.Zip(screen.Shown))
+            {
+                Assert.Equal(was.TranslatedText, now.TranslatedText);
+                Assert.Equal(was.Bounds.Top - top, now.Bounds.Top);
+                Assert.Equal(was.Bounds.Left, now.Bounds.Left);
+            }
+        }
+
+        using (var rest = page.View(220)) Assert.Equal(ScrollPace.Readable, screen.Poll(rest));
+        var stillInFrame = before.Where(line => line.Bounds.Top - 220 >= 0).ToList();
+        Assert.Equal(stillInFrame.Count, screen.Shown.Count);
+        Assert.All(stillInFrame.Zip(screen.Shown), pair => Assert.Equal(pair.First.Bounds.Top - 220, pair.Second.Bounds.Top));
+    }
+
+    [Fact]
+    public void NotHidingWhileScrollingDrawsTextReadOnAMovingPageAtOnce()
+    {
+        using var page = new Page();
+        var screen = new Screen(hideWhileMoving: false);
+        using (var still = page.View(0)) screen.Poll(still);
+        using (var moving = page.View(100))
+        {
+            screen.Poll(moving);
+            screen.Read(1, moving, page.Read(100));
+        }
+        Assert.NotEmpty(screen.Shown);
+
+        using (var further = page.View(180)) screen.Poll(further);
+        Assert.NotEmpty(screen.Shown);
+        Assert.All(screen.Shown, line => Assert.Contains(page.Read(180), block => block.Bounds.Top == line.Bounds.Top));
+        using (var rest = page.View(180)) screen.Poll(rest);
+        Assert.NotEmpty(screen.Shown);
+        Assert.All(screen.Shown, line => Assert.Contains(page.Read(180), block => block.Bounds.Top == line.Bounds.Top));
+    }
+
+    [Fact]
+    public void TurningHidingOffMidScrollBringsTheTranslationsBackWhereTheTextIsAndOnAgainTakesThemAway()
+    {
+        using var page = new Page();
+        var screen = new Screen();
+        using (var still = page.View(0))
+        {
+            screen.Poll(still);
+            screen.Read(1, still, page.Read(0));
+        }
+        var before = screen.Shown;
+
+        using (var moving = page.View(30)) screen.Poll(moving);
+        using (var moving = page.View(120)) screen.Poll(moving);
+        Assert.Empty(screen.Shown);
+
+        screen.Follow.HideWhileMoving = false;
+        var inFrame = before.Where(line => line.Bounds.Top - 120 >= 0).ToList();
+        Assert.Equal(inFrame.Count, screen.Shown.Count);
+        Assert.All(inFrame.Zip(screen.Shown), pair => Assert.Equal(pair.First.Bounds.Top - 120, pair.Second.Bounds.Top));
+
+        screen.Follow.HideWhileMoving = true;
+        Assert.Empty(screen.Shown);
     }
 
     [Fact]

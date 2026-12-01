@@ -569,6 +569,8 @@
     <sys:String x:Key="S.Realtime.ProfileSeconds">約 {0} 秒</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">原文が消えたらすぐに訳文を消す</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">原文が消えるとすぐに訳文を消します。状況によっては訳文が一瞬ちらつくことがあります。</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">スクロール中は訳文を隠す</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrollingHint">画面のスクロール中は訳文を一時的に隠し、スクロールが止まると再表示します。オフにすると訳文は原文に合わせて移動しますが、更新の遅れにより一瞬ずれることがあります。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetector">認識解像度</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorHint">小さな文字がうまく認識されないときは上げ、CPU や GPU の負荷が重すぎるときは下げます。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorAutoTip">まとまった文章は 85%、ばらばらの文字は 68% にします。</sys:String>

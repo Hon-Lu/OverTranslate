@@ -23,6 +23,9 @@ internal enum ProfileParam
     /// <summary>原文消失後立即清除譯文: a tick.</summary>
     ClearAfterEmptyReads,
 
+    /// <summary>滾動時隱藏譯文: a tick.</summary>
+    HideWhileScrolling,
+
     /// <summary>辨識解析度.</summary>
     DetectorPercent,
 
@@ -75,16 +78,18 @@ internal static class RealtimeProfileEditing
 
     /// <summary>
     /// Whether a block whose text runs vertically ignores this value: everything but the two
-    /// timing ones and 過濾數字與縮寫 — see research §3, the vertical path neither groups nor sizes
-    /// the detector; what is translated is decided after either path has read.
+    /// timing ones, 滾動時隱藏譯文 and 過濾數字與縮寫 — see research §3, the vertical path neither
+    /// groups nor sizes the detector; what is translated is decided after either path has read, and
+    /// both are followed as they scroll.
     /// </summary>
     public static bool IsHorizontalOnly(ProfileParam param) =>
         param is not (ProfileParam.SettleSeconds or ProfileParam.ClearAfterEmptyReads
-            or ProfileParam.FilterNumbersAndAbbreviations);
+            or ProfileParam.HideWhileScrolling or ProfileParam.FilterNumbersAndAbbreviations);
 
     /// <summary>Whether the page shows this value as a tick rather than a slider or a switch.</summary>
     public static bool IsTick(ProfileParam param) =>
-        param is ProfileParam.ClearAfterEmptyReads or ProfileParam.FilterNumbersAndAbbreviations;
+        param is ProfileParam.ClearAfterEmptyReads or ProfileParam.HideWhileScrolling
+            or ProfileParam.FilterNumbersAndAbbreviations;
 
     /// <summary>
     /// Whether the stored mode holds anything of its own for this value rather than following its
@@ -97,6 +102,7 @@ internal static class RealtimeProfileEditing
         ProfileParam.FilterNumbersAndAbbreviations => stored.FilterNumbersAndAbbreviations is not null,
         ProfileParam.SettleSeconds => stored.SettleAutomatic is not null || stored.SettleSeconds is not null,
         ProfileParam.ClearAfterEmptyReads => stored.ClearAfterEmptyReads is not null,
+        ProfileParam.HideWhileScrolling => stored.HideWhileScrolling is not null,
         ProfileParam.DetectorPercent => stored.DetectorAutomatic is not null || stored.DetectorPercent is not null,
         ProfileParam.IgnoreSmallPercent => stored.IgnoreSmallPercent is not null,
         ProfileParam.ConfidencePercent => stored.ConfidencePercent is not null,
@@ -113,6 +119,7 @@ internal static class RealtimeProfileEditing
             case ProfileParam.FilterNumbersAndAbbreviations: stored.FilterNumbersAndAbbreviations = null; break;
             case ProfileParam.SettleSeconds: stored.SettleAutomatic = null; stored.SettleSeconds = null; break;
             case ProfileParam.ClearAfterEmptyReads: stored.ClearAfterEmptyReads = null; break;
+            case ProfileParam.HideWhileScrolling: stored.HideWhileScrolling = null; break;
             case ProfileParam.DetectorPercent: stored.DetectorAutomatic = null; stored.DetectorPercent = null; break;
             case ProfileParam.IgnoreSmallPercent: stored.IgnoreSmallPercent = null; break;
             case ProfileParam.ConfidencePercent: stored.ConfidencePercent = null; break;
@@ -206,6 +213,7 @@ internal static class RealtimeProfileEditing
         ProfileParam.FilterNumbersAndAbbreviations => filled.FilterNumbersAndAbbreviations,
         ProfileParam.SettleSeconds => filled.SettleSeconds is { } seconds ? Math.Round(seconds, 2) : null,
         ProfileParam.ClearAfterEmptyReads => filled.ClearAfterEmptyReads,
+        ProfileParam.HideWhileScrolling => filled.HideWhileScrolling,
         ProfileParam.DetectorPercent => filled.DetectorPercent,
         ProfileParam.IgnoreSmallPercent => filled.IgnoreSmallPercent,
         ProfileParam.ConfidencePercent => filled.ConfidencePercent,

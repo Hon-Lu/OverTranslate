@@ -482,6 +482,9 @@ public partial class RealtimeProfileOverlay : UserControl
             case ProfileParam.ClearAfterEmptyReads:
                 row.Check!.IsChecked = filled.ClearAfterEmptyReads == RealtimeProfile.MinClearAfterEmptyReads;
                 return;
+            case ProfileParam.HideWhileScrolling:
+                row.Check!.IsChecked = filled.HideWhileScrolling != false;
+                return;
             case ProfileParam.FilterNumbersAndAbbreviations:
                 row.Check!.IsChecked = filled.FilterNumbersAndAbbreviations != false;
                 return;
@@ -541,6 +544,7 @@ public partial class RealtimeProfileOverlay : UserControl
         Add(FilterGroup, BuildRow(ProfileParam.FilterNumbersAndAbbreviations, "S.Realtime.ProfileFilterNumbers", "S.Realtime.ProfileFilterNumbersHint"));
         Add(TimingGroup, BuildRow(ProfileParam.SettleSeconds, "S.Realtime.ProfileSettle", "S.Realtime.ProfileSettleHint"));
         Add(TimingGroup, BuildRow(ProfileParam.ClearAfterEmptyReads, "S.Realtime.ProfileKeep", "S.Realtime.ProfileKeepHint"));
+        Add(TimingGroup, BuildRow(ProfileParam.HideWhileScrolling, "S.Realtime.ProfileHideWhileScrolling", "S.Realtime.ProfileHideWhileScrollingHint"));
         Add(RecognitionGroup, BuildRow(ProfileParam.DetectorPercent, "S.Realtime.ProfileDetector", "S.Realtime.ProfileDetectorHint"));
         Add(AdvancedRecognitionGroup, BuildRow(ProfileParam.IgnoreSmallPercent, "S.Realtime.ProfileIgnoreSmall", "S.Realtime.ProfileIgnoreSmallHint"));
         Add(AdvancedRecognitionGroup, BuildRow(ProfileParam.ConfidencePercent, "S.Realtime.ProfileConfidence", "S.Realtime.ProfileConfidenceHint"));
@@ -757,12 +761,14 @@ public partial class RealtimeProfileOverlay : UserControl
             var tick = new CheckBox { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             tick.SetResourceReference(StyleProperty, "ToggleSwitch");
             tick.SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, nameKey);
-            System.Windows.Automation.AutomationProperties.SetAutomationId(tick, filter ? "FilterCheck" : "KeepCheck");
+            bool hide = param == ProfileParam.HideWhileScrolling;
+            System.Windows.Automation.AutomationProperties.SetAutomationId(tick, filter ? "FilterCheck" : hide ? "HideScrollCheck" : "KeepCheck");
             RoutedEventHandler changed = (_, _) =>
             {
                 if (_syncing) return;
                 bool on = tick.IsChecked == true;
                 if (filter) Commit(profile => profile.FilterNumbersAndAbbreviations = on, param);
+                else if (hide) Commit(profile => profile.HideWhileScrolling = on, param);
                 else Commit(profile => profile.ClearAfterEmptyReads = on
                     ? RealtimeProfile.MinClearAfterEmptyReads
                     : RealtimeProfile.MaxClearAfterEmptyReads, param);

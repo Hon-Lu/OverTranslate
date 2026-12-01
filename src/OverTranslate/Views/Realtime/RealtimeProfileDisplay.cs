@@ -111,6 +111,7 @@ internal static class RealtimeProfileDisplay
         ProfileParam.FilterNumbersAndAbbreviations => "S.Realtime.ProfileFilterNumbers",
         ProfileParam.SettleSeconds => "S.Realtime.ProfileSettle",
         ProfileParam.ClearAfterEmptyReads => "S.Realtime.ProfileKeep",
+        ProfileParam.HideWhileScrolling => "S.Realtime.ProfileHideWhileScrolling",
         ProfileParam.DetectorPercent => "S.Realtime.ProfileDetector",
         ProfileParam.IgnoreSmallPercent => "S.Realtime.ProfileIgnoreSmall",
         _ => "S.Realtime.ProfileConfidence",
@@ -121,6 +122,7 @@ internal static class RealtimeProfileDisplay
     {
         ProfileParam.FilterNumbersAndAbbreviations => OnOff(filled.FilterNumbersAndAbbreviations != false),
         ProfileParam.ClearAfterEmptyReads => OnOff(filled.ClearAfterEmptyReads == RealtimeProfile.MinClearAfterEmptyReads),
+        ProfileParam.HideWhileScrolling => OnOff(filled.HideWhileScrolling != false),
         ProfileParam.SettleSeconds when filled.SettleAutomatic == true => LocalizationService.Get("S.Realtime.ProfileAuto"),
         ProfileParam.DetectorPercent when filled.DetectorAutomatic == true => LocalizationService.Get("S.Realtime.ProfileAuto"),
         _ => Display(filled, param),

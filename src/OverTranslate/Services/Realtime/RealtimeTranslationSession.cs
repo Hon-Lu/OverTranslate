@@ -263,14 +263,19 @@ public sealed class RealtimeTranslationSession
         var stopper = CancellationTokenSource.CreateLinkedTokenSource(run);
         var token = stopper.Token;
         var step = new StepMarker("starting");
+        // Everything this region draws goes to the screen through here — see RealtimeScrollFollow.
+        var follow = new RealtimeScrollFollow(
+            region.Id,
+            (lines, generation) => RaiseRegionUpdated(new RealtimeRegionUpdate(region.Id, lines, generation) { Loop = token }),
+            region.Profile.HideWhileScrolling);
         var loop = Task.Run(
-            () => RunRegionAsync(region, sourceLanguage, targetLanguage, readAtOnce, step, token),
+            () => RunRegionAsync(region, sourceLanguage, targetLanguage, readAtOnce, step, follow, token),
             token);
         // Disposed once the loop is over, which unhooks it from the run's token: a session tuned
         // for an hour restarts the same block hundreds of times under one run.
         _ = loop.ContinueWith(_ => stopper.Dispose(), CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-        return new RegionLoop(region.Id, loop, step) { Stopper = stopper };
+        return new RegionLoop(region.Id, loop, step) { Stopper = stopper, Follow = follow };
     }
 
     /// <summary>
@@ -503,6 +508,29 @@ public sealed class RealtimeTranslationSession
             regions.Zip(_regions).Any(pair => pair.First with { Profile = pair.Second.Profile } != pair.Second))
             return RestartAll(regions);
 
+        // 滾動時隱藏譯文 reads nothing differently either, but the loop draws with it: a running
+        // loop's follow is told and redraws at once, and the region kept for the block takes the new
+        // value, so a loop started later (繼續, a change that does read differently) starts on it.
+        var hideChanged = Enumerable.Range(0, regions.Count)
+            .Where(index => regions[index].Profile.HideWhileScrolling != _regions[index].Profile.HideWhileScrolling)
+            .ToList();
+        if (hideChanged.Count > 0)
+        {
+            var kept = _regions.ToArray();
+            foreach (var index in hideChanged)
+                kept[index] = kept[index] with
+                {
+                    Profile = kept[index].Profile with { HideWhileScrolling = regions[index].Profile.HideWhileScrolling },
+                };
+            _regions = kept;
+            Log.Info("Realtime session hide-while-scrolling changed: region(s) {Regions:l}",
+                string.Join(",", hideChanged.Select(index => $"{regions[index].Id}={(regions[index].Profile.HideWhileScrolling ? "on" : "off")}")));
+            if (!IsPaused && _capture is not null && _cts is not null && _loops.Count == regions.Count)
+                foreach (var index in hideChanged)
+                    if (_loops[index].Follow is { } follow)
+                        follow.HideWhileMoving = regions[index].Profile.HideWhileScrolling;
+        }
+
         // 譯文對齊 alone reads nothing differently: the overlays redraw themselves (see
         // RealtimeBlockWindow.SetLayout). The regions the loops hold are kept for those blocks, so
         // the next comparison is still against what each loop reads with.
@@ -575,8 +603,9 @@ public sealed class RealtimeTranslationSession
     private static void LogProfiles(IReadOnlyList<RealtimeRegion> regions)
     {
         foreach (var region in regions)
-            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} filter={Filter:l}",
+            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} scrollHide={ScrollHide:l} filter={Filter:l}",
                 region.Id, region.Orientation, region.Profile.Describe(), region.Profile.Align,
+                region.Profile.HideWhileScrolling ? "on" : "off",
                 region.Profile.FilterNumbersAndAbbreviations ? "on" : "off");
     }
 
@@ -653,12 +682,10 @@ public sealed class RealtimeTranslationSession
         string targetLanguage,
         bool readAtOnce,
         StepMarker step,
+        RealtimeScrollFollow follow,
         CancellationToken token)
     {
         var state = new RealtimeRegionState(region.Orientation, region.Profile.ClearAfterEmptyReads);
-        // Everything this region draws goes to the screen through here — see RealtimeScrollFollow.
-        var follow = new RealtimeScrollFollow(
-            region.Id, (lines, generation) => RaiseRegionUpdated(new RealtimeRegionUpdate(region.Id, lines, generation) { Loop = token }));
         var pump = new RegionTranslationPump(this, region, follow, sourceLanguage, targetLanguage, token);
 
         try
