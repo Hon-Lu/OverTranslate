@@ -181,16 +181,29 @@ internal sealed class LocalAiProvider : ITranslationProvider
             {
                 try
                 {
-                    return await LocalAiCompletion.SendAsync(
-                        _http,
-                        ready.Lease.Process,
-                        LocalAiPromptFormat.Wrap(ready.Format, message),
-                        maxTokens ?? AnswerLimit(message.Length),
-                        request.Timeout!.Value,
-                        token,
-                        request.Temperature,
-                        request.TopP,
-                        request.Seed).ConfigureAwait(false);
+                    // A model of the list in the markers written for it; one from the custom folder
+                    // in the template inside its file.
+                    return ready.Format == LocalAiPromptFormat.ModelTemplate
+                        ? await LocalAiCompletion.SendChatAsync(
+                            _http,
+                            ready.Lease.Process,
+                            message,
+                            maxTokens ?? AnswerLimit(message.Length),
+                            request.Timeout!.Value,
+                            token,
+                            request.Temperature,
+                            request.TopP,
+                            request.Seed).ConfigureAwait(false)
+                        : await LocalAiCompletion.SendAsync(
+                            _http,
+                            ready.Lease.Process,
+                            LocalAiPromptFormat.Wrap(ready.Format, message),
+                            maxTokens ?? AnswerLimit(message.Length),
+                            request.Timeout!.Value,
+                            token,
+                            request.Temperature,
+                            request.TopP,
+                            request.Seed).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex) when (attempt < attempts && !token.IsCancellationRequested)
                 {

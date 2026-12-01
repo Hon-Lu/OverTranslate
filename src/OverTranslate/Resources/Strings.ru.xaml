@@ -115,6 +115,7 @@
     <sys:String x:Key="S.Error.LocalAiNoGpu">Дискретная видеокарта не обнаружена, эта функция перевода недоступна.</sys:String>
     <sys:String x:Key="S.Error.LocalAiTimeout">Локальная модель не ответила за {0} с. Время ожидания можно изменить в настройках служб перевода.</sys:String>
     <sys:String x:Key="S.Error.LocalAiNoTranslation">Локальная модель не вернула перевод.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">Не удалось запустить эту модель. Возможно, формат не поддерживается или не хватает VRAM.</sys:String>
     <sys:String x:Key="S.Error.OpenAiBadUrl">Адрес API, совместимого с OpenAI, должен быть корректным URL-адресом HTTP или HTTPS.</sys:String>
     <sys:String x:Key="S.Error.OpenAiNoModel">Не указано имя модели. Введите модель в настройках службы перевода.</sys:String>
     <sys:String x:Key="S.Error.UnknownError">Неизвестная ошибка</sys:String>
@@ -708,6 +709,11 @@
     <sys:String x:Key="S.LocalAi.CardRunning">{0} · Запущена</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescHy7B">Специальная модель перевода · Оптимизирована для китайского</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">Универсальная модель · Более 140 языков</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">Свои модели</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomHint">Поместите файлы .gguf в папку моделей, чтобы использовать их.</sys:String>
+    <sys:String x:Key="S.LocalAi.Checking">Проверка</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnusable">Не подходит</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportNote">Можно также поместить {0} в папку моделей.</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">Обычный перевод</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">ИИ-перевод</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">Инструменты перевода</sys:String>

@@ -27,11 +27,41 @@ internal static class LocalAiCompletion
             ["cache_prompt"] = true,
             ["stream"] = false,
         };
+        return await PostAsync(http, server, "completion", payload, timeout, token, temperature, topP, seed, ReadContent)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <paramref name="message"/> as the one user turn of a chat, put into the model's own chat
+    /// template by the server: for a model whose markers are not written in
+    /// <see cref="LocalAiPromptFormat"/>. Thinking is turned off when such a server is started
+    /// (<see cref="LocalAiLaunch.Chat"/>).
+    /// </summary>
+    /// <exception cref="OpenAiChatException">It refused, ran out of time, or answered something unreadable.</exception>
+    internal static async Task<string> SendChatAsync(
+        HttpClient http, ILocalAiServerProcess server, string message, int maxTokens, TimeSpan timeout, CancellationToken token,
+        double? temperature = null, double? topP = null, int? seed = null)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["messages"] = new[] { new Dictionary<string, string> { ["role"] = "user", ["content"] = message } },
+            ["max_tokens"] = maxTokens,
+            ["cache_prompt"] = true,
+            ["stream"] = false,
+        };
+        return await PostAsync(http, server, "v1/chat/completions", payload, timeout, token, temperature, topP, seed, ReadChatContent)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task<string> PostAsync(
+        HttpClient http, ILocalAiServerProcess server, string path, Dictionary<string, object> payload, TimeSpan timeout,
+        CancellationToken token, double? temperature, double? topP, int? seed, Func<string, string> read)
+    {
         if (temperature is { } t) payload["temperature"] = t;
         if (topP is { } p) payload["top_p"] = p;
         if (seed is { } s) payload["seed"] = s;
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(server.BaseAddress, "completion"))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(server.BaseAddress, path))
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
         };
@@ -47,11 +77,24 @@ internal static class LocalAiCompletion
             if (!response.IsSuccessStatusCode)
                 throw new OpenAiChatException(OpenAiChatFailure.Rejected, response.StatusCode, OpenAiChatTranslator.ReadError(body));
 
-            return ReadContent(body);
+            return read(body);
         }
         catch (OperationCanceledException ex) when (limit.IsCancellationRequested && !token.IsCancellationRequested)
         {
             throw new OpenAiChatException(OpenAiChatFailure.TimedOut, inner: ex);
+        }
+    }
+
+    private static string ReadChatContent(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            throw new OpenAiChatException(OpenAiChatFailure.Unparsable, inner: ex);
         }
     }
 

@@ -113,6 +113,7 @@
     <sys:String x:Key="S.Error.LocalAiNoGpu">専用グラフィックカードが検出されないため、この翻訳機能は使用できません。</sys:String>
     <sys:String x:Key="S.Error.LocalAiTimeout">ローカルモデルから {0} 秒以内に応答がありませんでした。翻訳サービス設定でタイムアウトの秒数を変更できます。</sys:String>
     <sys:String x:Key="S.Error.LocalAiNoTranslation">ローカルモデルから訳文が返されませんでした。</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">このモデルを起動できませんでした。形式が非対応か、VRAM が不足している可能性があります。</sys:String>
     <sys:String x:Key="S.Error.OpenAiBadUrl">OpenAI 互換 API のアドレスは有効な HTTP または HTTPS の URL である必要があります。</sys:String>
     <sys:String x:Key="S.Error.OpenAiNoModel">モデル名が設定されていません。翻訳サービス設定で使用するモデルを入力してください。</sys:String>
     <sys:String x:Key="S.Error.UnknownError">不明なエラー</sys:String>
@@ -717,6 +718,11 @@
     <sys:String x:Key="S.LocalAi.CardRunning">{0} · 実行中</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescHy7B">翻訳専用モデル · 中国語翻訳に最適化</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">汎用言語モデル · 140 以上の言語に対応</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">カスタムモデル</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomHint">.gguf ファイルをモデルフォルダーに置くと使用できます。</sys:String>
+    <sys:String x:Key="S.LocalAi.Checking">確認中</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnusable">使用不可</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportNote">{0} をモデルフォルダーに置いて使用することもできます。</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">一般翻訳</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 翻訳</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">翻訳支援</sys:String>

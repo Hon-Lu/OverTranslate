@@ -112,6 +112,7 @@
     <sys:String x:Key="S.Error.LocalAiNoGpu">No dedicated graphics card detected. This translation feature cannot be used.</sys:String>
     <sys:String x:Key="S.Error.LocalAiTimeout">The local model did not respond within {0} seconds. You can change the timeout in the translation service settings.</sys:String>
     <sys:String x:Key="S.Error.LocalAiNoTranslation">The local model returned no translation.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">This model could not be started. Its format may not be supported, or there may not be enough VRAM.</sys:String>
     <sys:String x:Key="S.Error.OpenAiBadUrl">The OpenAI-compatible API address must be a valid HTTP or HTTPS URL.</sys:String>
     <sys:String x:Key="S.Error.OpenAiNoModel">No model name is set. Enter the model to use in the translation service settings.</sys:String>
     <sys:String x:Key="S.Error.UnknownError">Unknown error</sys:String>
@@ -713,6 +714,11 @@ Actually used this time: {2}</sys:String>
     <sys:String x:Key="S.LocalAi.CardRunning">{0} · Running</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescHy7B">Dedicated translation model · Optimized for Chinese</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">General-purpose model · Covers 140+ languages</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">Custom models</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomHint">Put .gguf files in the models folder to use them.</sys:String>
+    <sys:String x:Key="S.LocalAi.Checking">Checking</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnusable">Unusable</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportNote">You can also put {0} in the models folder.</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">General translation</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI translation</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">Translation aids</sys:String>

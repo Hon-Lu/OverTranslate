@@ -84,7 +84,8 @@
                       Height="40"
                       Cursor="Hand"
                       AutomationProperties.Name="{DynamicResource S.LocalAi.Model}"
-                      HorizontalContentAlignment="Stretch">
+                      HorizontalContentAlignment="Stretch"
+                      Checked="ModelPickerButton_Checked">
             <ToggleButton.Template>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Root"
@@ -151,6 +152,18 @@
                     <DropShadowEffect BlurRadius="16" ShadowDepth="5" Direction="270"
                                       Opacity="0.45" Color="#000000"/>
                 </Border.Effect>
+                <DockPanel>
+                <!-- Where a model of one's own goes: under the list, always, since the list only
+                     shows the custom group once there is something in it. -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="10,6,10,4">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Margin="12,0,0,0"
+                            VerticalAlignment="Center"
+                            Content="{DynamicResource S.Assets.OpenFolder}"
+                            Click="OpenFolder_Click"/>
+                    <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center"
+                               Text="{DynamicResource S.LocalAi.CustomHint}"/>
+                </DockPanel>
+                <Border DockPanel.Dock="Bottom" Height="1" Margin="6,4,6,0" Background="{DynamicResource AppSubtleBorder}"/>
                 <ListBox x:Name="ModelList"
                          MaxHeight="440"
                          Background="Transparent"
@@ -201,6 +214,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                </DockPanel>
             </Border>
         </Popup>
 
@@ -298,6 +312,12 @@
                         <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Note}"
                                    Text="{DynamicResource S.LocalAi.RetryNote}"/>
                     </StackPanel>
+                    <WrapPanel x:Name="ImportPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="ImportNote" Style="{StaticResource Note}"/>
+                        <Button Style="{StaticResource LinkButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                Content="{DynamicResource S.Assets.OpenFolder}"
+                                Click="OpenFolder_Click"/>
+                    </WrapPanel>
                 </StackPanel>
 
                 <!-- Ready -->
@@ -340,6 +360,11 @@
                         Style="{StaticResource LinkButton}"
                         Content="{DynamicResource S.LocalAi.DeleteModel}"
                         Click="DeleteModelLink_Click"/>
+                <Button x:Name="OpenFolderLink" Margin="0,10,0,0" HorizontalAlignment="Left"
+                        Visibility="Collapsed"
+                        Style="{StaticResource LinkButton}"
+                        Content="{DynamicResource S.Assets.OpenFolder}"
+                        Click="OpenFolder_Click"/>
             </StackPanel>
         </Border>
 

@@ -14,7 +14,11 @@ internal enum LocalAiServerState
 }
 
 /// <summary>What a model is started from.</summary>
-internal sealed record LocalAiLaunch(string ModelId, string ModelPath);
+/// <param name="Chat">
+/// Whether it is spoken to through its own chat template (<see cref="LocalAiCompletion.SendChatAsync"/>),
+/// which has the server started with thinking off.
+/// </param>
+internal sealed record LocalAiLaunch(string ModelId, string ModelPath, bool Chat = false);
 
 /// <summary>A running <c>llama-server</c>, ready to answer.</summary>
 internal interface ILocalAiServerProcess : IDisposable

@@ -29,7 +29,7 @@ internal enum LocalAiDownloadPhase
 /// <para>A download that fails keeps what it fetched, for the retry to carry on from. Cancelling is
 /// someone saying they do not want it, and takes its bytes with it.</para>
 /// </remarks>
-internal sealed class LocalAiModelStore
+internal sealed partial class LocalAiModelStore
 {
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
     private const string ReadyMarker = "verified.json";
@@ -99,9 +99,23 @@ internal sealed class LocalAiModelStore
     /// <summary>Raised on any change of state, and as a download makes progress; on any thread.</summary>
     internal event EventHandler? Changed;
 
-    internal string FolderOf(LocalAiModel model) => Path.Combine(Root, model.Id);
+    internal string FolderOf(LocalAiModel model) =>
+        model.IsCustom ? CustomFolder : Path.Combine(Root, model.Id);
 
     internal string PathOf(LocalAiModel model) => Path.Combine(FolderOf(model), model.File);
+
+    /// <summary>
+    /// Where someone puts a model of their own, or one of the list's fetched some other way
+    /// (<see cref="ScanCustomAsync"/>).
+    /// </summary>
+    internal string CustomFolder => Path.Combine(Root, "custom");
+
+    /// <summary>Whether <paramref name="model"/> is here to run: downloaded, or a file in the custom folder.</summary>
+    internal bool IsAvailable(LocalAiModel model) =>
+        model.IsCustom ? File.Exists(PathOf(model)) : IsDownloaded(model);
+
+    /// <summary>Whether <paramref name="model"/> can run now: it is here, and so is the runtime.</summary>
+    internal bool CanRun(LocalAiModel model) => IsAvailable(model) && Runtime is { IsReady: true };
 
     /// <summary>The model being fetched, while one is.</summary>
     internal LocalAiModel? Downloading { get; private set; }
@@ -153,16 +167,21 @@ internal sealed class LocalAiModelStore
     /// is not here yet. What a failed attempt already fetched is not taken off: the button says the
     /// size of the model, not the size of the rest.
     /// </summary>
-    internal long DownloadSize(LocalAiModel model) => model.Size + RuntimeDownloadSize;
+    internal long DownloadSize(LocalAiModel model) => (IsAvailable(model) ? 0 : model.Size) + RuntimeDownloadSize;
 
     /// <summary>What the runtime still takes over the wire: nothing once it is here.</summary>
     internal long RuntimeDownloadSize => Runtime is { IsReady: false } runtime ? runtime.Runtime.Size : 0;
 
-    /// <summary>Fetches <paramref name="model"/> and whatever it needs, and checks it.</summary>
+    /// <summary>
+    /// Fetches <paramref name="model"/> and whatever it needs, and checks it. A model already here —
+    /// put in the custom folder — only has the runtime fetched.
+    /// </summary>
     /// <exception cref="OperationCanceledException">Cancelled; nothing of it is left.</exception>
     internal async Task DownloadAsync(LocalAiModel model, CancellationToken cancellationToken = default)
     {
         if (Runtime is not { } runtime) throw new InvalidOperationException("no local AI model list");
+        var fetchModel = !IsAvailable(model);
+        if (fetchModel && model.IsCustom) throw new FileNotFoundException("the custom model file is gone", PathOf(model));
 
         CancellationTokenSource download;
         lock (_sync)
@@ -174,7 +193,7 @@ internal sealed class LocalAiModelStore
         var runtimeSize = RuntimeDownloadSize;
         Downloading = model;
         Phase = LocalAiDownloadPhase.Downloading;
-        TotalBytes = runtimeSize + model.Size;
+        TotalBytes = runtimeSize + (fetchModel ? model.Size : 0);
         DownloadedBytes = 0;
         _resumedFrom = -1;
         _clock = Stopwatch.StartNew();
@@ -183,6 +202,12 @@ internal sealed class LocalAiModelStore
         {
             if (runtimeSize > 0)
                 await runtime.EnsureAsync(Report, download.Token).ConfigureAwait(false);
+
+            if (!fetchModel)
+            {
+                Log.Info("Local AI model {Model:l} was already here; fetched the runtime only", model.Id);
+                return;
+            }
 
             await _downloader.FetchAsync(
                 [new Uri(model.Url)], PathOf(model), model.Size, model.Sha256,
@@ -203,7 +228,7 @@ internal sealed class LocalAiModelStore
         catch (OperationCanceledException)
         {
             Log.Info("Local AI model {Model:l} download cancelled; removing what it fetched", model.Id);
-            DeleteFolder(FolderOf(model));
+            if (fetchModel) DeleteFolder(FolderOf(model));
             if (runtimeSize > 0) runtime.DiscardIncomplete();
             throw;
         }
@@ -228,6 +253,9 @@ internal sealed class LocalAiModelStore
     /// <remarks>The caller has made sure nothing has its file open.</remarks>
     internal void Delete(LocalAiModel model)
     {
+        // The custom folder is the user's: nothing in it is removed from here.
+        if (model.IsCustom) throw new InvalidOperationException("a custom model is not deleted from the app");
+
         lock (_sync)
             if (_download is not null && Downloading == model) throw new InvalidOperationException("downloading");
 
