@@ -452,4 +452,49 @@ public sealed class LocalAiCustomModelsTests : IDisposable
         Assert.Equal(LocalAiFileState.Ready, State());
         Assert.Equal(LocalAiFileState.NotDownloaded, State(downloaded: false));
     }
+
+    // ── Which list, and what it is about ─────────────────────────────────────
+
+    private static readonly LocalAiModel Listed = ListModel(ListWeights);
+    private static readonly LocalAiModel Mine = LocalAiModel.Custom("mine.gguf", 1000);
+
+    [Fact]
+    public void TheWindowOpensOnTheListOfTheModelInUse()
+    {
+        Assert.True(LocalAiSettingsPanel.SideOnOpen(Mine, lastCustom: false));
+        Assert.False(LocalAiSettingsPanel.SideOnOpen(Listed, lastCustom: true));
+    }
+
+    [Fact]
+    public void WithNothingInUse_TheWindowOpensOnTheListLastLookedAt()
+    {
+        Assert.True(LocalAiSettingsPanel.SideOnOpen(null, lastCustom: true));
+        Assert.False(LocalAiSettingsPanel.SideOnOpen(null, lastCustom: false));
+    }
+
+    [Fact]
+    public void LookingAtTheOtherList_ChoosesNothing_AndSaysWhatIsInUse()
+    {
+        // A custom model in use, the default list looked at: nothing picked there, the card names it.
+        Assert.Null(LocalAiSettingsPanel.ShownOf(Mine, customSide: false));
+        Assert.Same(Mine, LocalAiSettingsPanel.ElsewhereOf(Mine, customSide: false));
+        Assert.Null(LocalAiSettingsPanel.ShownOf(Listed, customSide: true));
+        Assert.Same(Listed, LocalAiSettingsPanel.ElsewhereOf(Listed, customSide: true));
+    }
+
+    [Fact]
+    public void PickingFromTheListLookedAt_IsWhatSwitches()
+    {
+        // Before: the custom model is in use. After a row of the default list is picked, that is.
+        Assert.Null(LocalAiSettingsPanel.ShownOf(Mine, customSide: false));
+        Assert.Same(Listed, LocalAiSettingsPanel.ShownOf(Listed, customSide: false));
+        Assert.Null(LocalAiSettingsPanel.ElsewhereOf(Listed, customSide: false));
+    }
+
+    [Fact]
+    public void WithNothingInUse_ThereIsNoCard()
+    {
+        Assert.Null(LocalAiSettingsPanel.ElsewhereOf(null, customSide: true));
+        Assert.Null(LocalAiSettingsPanel.ElsewhereOf(null, customSide: false));
+    }
 }

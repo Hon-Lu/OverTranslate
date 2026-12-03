@@ -723,6 +723,11 @@
     <sys:String x:Key="S.LocalAi.DownloadRuntime">Загрузить среду выполнения ({0} МБ)</sys:String>
     <sys:String x:Key="S.LocalAi.ChipMissing">Файл не найден</sys:String>
     <sys:String x:Key="S.LocalAi.CustomMissing">Файл {0} не найден в папке своих моделей.</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentModel">Используется</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentCustom">{0} (своя модель)</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentDefault">{0} (стандартная модель)</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToCustom">Выберите модель здесь, чтобы перейти на свою модель.</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToDefault">Выберите модель здесь, чтобы перейти на стандартную модель.</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">Обычный перевод</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">ИИ-перевод</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">Инструменты перевода</sys:String>

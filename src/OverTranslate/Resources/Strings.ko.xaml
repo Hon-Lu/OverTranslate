@@ -732,6 +732,11 @@
     <sys:String x:Key="S.LocalAi.DownloadRuntime">실행 구성 요소 다운로드({0} MB)</sys:String>
     <sys:String x:Key="S.LocalAi.ChipMissing">파일 없음</sys:String>
     <sys:String x:Key="S.LocalAi.CustomMissing">사용자 지정 모델 폴더에 {0} 파일이 없습니다.</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentModel">사용 중</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentCustom">{0}(사용자 지정 모델)</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentDefault">{0}(기본 모델)</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToCustom">여기에서 모델을 선택하면 사용자 지정 모델로 전환됩니다.</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToDefault">여기에서 모델을 선택하면 기본 모델로 전환됩니다.</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">일반 번역</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 번역</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">번역 보조</sys:String>

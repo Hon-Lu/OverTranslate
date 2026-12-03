@@ -752,6 +752,11 @@
     <sys:String x:Key="S.LocalAi.DownloadRuntime">下載執行元件（{0} MB）</sys:String>
     <sys:String x:Key="S.LocalAi.ChipMissing">找不到檔案</sys:String>
     <sys:String x:Key="S.LocalAi.CustomMissing">自訂模型資料夾中找不到 {0}。</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentModel">目前使用</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentCustom">{0}（自訂模型）</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentDefault">{0}（預設模型）</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToCustom">在此選擇模型即可改用自訂模型。</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToDefault">在此選擇模型即可改用預設模型。</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">一般翻譯</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 翻譯</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">翻譯輔助</sys:String>

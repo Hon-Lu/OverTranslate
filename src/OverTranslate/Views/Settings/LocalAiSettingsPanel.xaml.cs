@@ -87,7 +87,7 @@ public partial class LocalAiSettingsPanel : UserControl
             var settings = Settings;
             _chosen = Service.Store.Downloading ?? Service.ChosenModel;
             _detailsOpen = false;
-            _customSide = settings.CustomSource;
+            _customSide = SideOnOpen(_chosen, settings.CustomSource);
             SourceSwitch.SelectedIndex = _customSide ? 1 : 0;
 
             SegmentRadio.IsChecked = !settings.Batch;
@@ -215,8 +215,24 @@ public partial class LocalAiSettingsPanel : UserControl
         : !enoughSpace ? LocalAiFileState.NoSpace
         : LocalAiFileState.NotDownloaded;
 
-    /// <summary>The chosen model when it belongs to the list shown; null when it is of the other.</summary>
-    private LocalAiModel? Shown => _chosen is { } model && model.IsCustom == _customSide ? model : null;
+    /// <summary>
+    /// Which list the window opens on: the one the model in use is from, and the one last looked at
+    /// while there is none.
+    /// </summary>
+    internal static bool SideOnOpen(LocalAiModel? inUse, bool lastCustom) => inUse?.IsCustom ?? lastCustom;
+
+    /// <summary>
+    /// The model the list shown is about: the one in use when it is from that list, none when the
+    /// other list is only being looked at. Looking is not choosing; picking a row is.
+    /// </summary>
+    internal static LocalAiModel? ShownOf(LocalAiModel? inUse, bool customSide) =>
+        inUse is { } model && model.IsCustom == customSide ? model : null;
+
+    /// <summary>The model in use when it is from the other list, said on the 目前使用 card; else null.</summary>
+    internal static LocalAiModel? ElsewhereOf(LocalAiModel? inUse, bool customSide) =>
+        inUse is { } model && model.IsCustom != customSide ? model : null;
+
+    private LocalAiModel? Shown => ShownOf(_chosen, _customSide);
 
     /// <summary>
     /// Whether a custom model's file is there, by the last look at the folder rather than the disk:
@@ -228,10 +244,11 @@ public partial class LocalAiSettingsPanel : UserControl
         return store.CustomScanned ? store.Custom.Any(file => file.Model.Id == model.Id) : store.IsAvailable(model);
     }
 
-    private LocalAiFileState StateNow()
+    private LocalAiFileState StateNow() => StateFor(Shown);
+
+    private LocalAiFileState StateFor(LocalAiModel? model)
     {
         var store = Service.Store;
-        var model = Shown;
         var thisOne = model is not null && store.Downloading?.Id == model.Id;
         var missing = model is { IsCustom: true } && !IsInFolder(model);
         var free = store.FreeSpace();
@@ -256,36 +273,14 @@ public partial class LocalAiSettingsPanel : UserControl
         var model = Shown;
         RenderPicker();
         RenderCustomFolder();
-        // On the custom side the block is about the custom model picked: with none, there is nothing to say.
-        FileCard.Visibility = Show(!_customSide || model is not null);
+        // While the other list is looked at, the card says what is in use instead; on the custom
+        // side with nothing picked from it, there is nothing to say.
+        var elsewhere = ElsewhereOf(_chosen, _customSide);
+        FileCard.Visibility = Show(elsewhere is null && (!_customSide || model is not null));
+        RenderCurrent(elsewhere);
 
-        var (chip, tone) = state switch
-        {
-            LocalAiFileState.NoModelChosen => ("", ""),
-            LocalAiFileState.Missing => ("S.LocalAi.ChipMissing", "Error"),
-            LocalAiFileState.NoGpu => ("S.LocalAi.ChipUnavailable", "Error"),
-            LocalAiFileState.Downloading => ("S.LocalAi.ChipDownloading", "Accent"),
-            LocalAiFileState.Verifying => ("S.LocalAi.ChipPreparing", "Accent"),
-            LocalAiFileState.Failed => ("S.LocalAi.ChipFailed", "Error"),
-            LocalAiFileState.Ready => ("S.LocalAi.ChipReady", "Success"),
-            // A custom model is here already: what is not is the runtime.
-            _ when model is { IsCustom: true } => ("S.LocalAi.ChipNoRuntime", "Warning"),
-            _ => ("S.LocalAi.ChipNotDownloaded", "Warning"),
-        };
-
-        FileChip.Visibility = chip.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (chip.Length > 0)
-        {
-            FileChipText.Text = LocalizationService.Get(chip);
-            FileChip.SetResourceReference(Border.BackgroundProperty, tone switch
-            {
-                "Accent" => "AppAccentSubtle",
-                "Success" => "MangaCardReadyBg",
-                "Error" => "MangaCardErrorBg",
-                _ => "AppWarningSubtle",
-            });
-            FileChipText.SetResourceReference(TextBlock.ForegroundProperty, tone == "Accent" ? "AppAccent" : $"App{tone}");
-        }
+        var (chip, tone) = ChipOf(state, model);
+        ApplyChip(FileChip, FileChipText, chip, tone);
 
         ChooseHint.Visibility = Show(state == LocalAiFileState.NoModelChosen);
         MissingNote.Visibility = Show(state == LocalAiFileState.Missing);
@@ -318,6 +313,52 @@ public partial class LocalAiSettingsPanel : UserControl
     }
 
     private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The chip of a state: its string key and tone; no key for no chip.</summary>
+    private static (string Key, string Tone) ChipOf(LocalAiFileState state, LocalAiModel? model) => state switch
+    {
+        LocalAiFileState.NoModelChosen => ("", ""),
+        LocalAiFileState.Missing => ("S.LocalAi.ChipMissing", "Error"),
+        LocalAiFileState.NoGpu => ("S.LocalAi.ChipUnavailable", "Error"),
+        LocalAiFileState.Downloading => ("S.LocalAi.ChipDownloading", "Accent"),
+        LocalAiFileState.Verifying => ("S.LocalAi.ChipPreparing", "Accent"),
+        LocalAiFileState.Failed => ("S.LocalAi.ChipFailed", "Error"),
+        LocalAiFileState.Ready => ("S.LocalAi.ChipReady", "Success"),
+        // A custom model is here already: what is not is the runtime.
+        _ when model is { IsCustom: true } => ("S.LocalAi.ChipNoRuntime", "Warning"),
+        _ => ("S.LocalAi.ChipNotDownloaded", "Warning"),
+    };
+
+    private static void ApplyChip(Border chip, TextBlock text, string key, string tone)
+    {
+        chip.Visibility = Show(key.Length > 0);
+        if (key.Length == 0) return;
+        text.Text = LocalizationService.Get(key);
+        chip.SetResourceReference(Border.BackgroundProperty, tone switch
+        {
+            "Accent" => "AppAccentSubtle",
+            "Success" => "MangaCardReadyBg",
+            "Error" => "MangaCardErrorBg",
+            _ => "AppWarningSubtle",
+        });
+        text.SetResourceReference(TextBlock.ForegroundProperty, tone == "Accent" ? "AppAccent" : $"App{tone}");
+    }
+
+    /// <summary>
+    /// The 目前使用 card: which model is in use, and from which list, while the other list is looked
+    /// at. Hidden when nothing is in use, or the list shown is its own.
+    /// </summary>
+    private void RenderCurrent(LocalAiModel? elsewhere)
+    {
+        CurrentCard.Visibility = Show(elsewhere is not null);
+        if (elsewhere is null) return;
+        CurrentName.Text = LocalizationService.Format(
+            elsewhere.IsCustom ? "S.LocalAi.CurrentCustom" : "S.LocalAi.CurrentDefault", elsewhere.Name);
+        CurrentName.ToolTip = elsewhere.IsCustom ? elsewhere.File : null;
+        CurrentNote.Text = LocalizationService.Get(_customSide ? "S.LocalAi.SwitchToCustom" : "S.LocalAi.SwitchToDefault");
+        var (chip, tone) = ChipOf(StateFor(elsewhere), elsewhere);
+        ApplyChip(CurrentChip, CurrentChipText, chip, tone);
+    }
 
     private static string Gigabytes(long bytes) => (bytes / 1e9).ToString("F2", CultureInfo.InvariantCulture);
 

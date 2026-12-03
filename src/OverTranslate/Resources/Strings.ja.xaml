@@ -732,6 +732,11 @@
     <sys:String x:Key="S.LocalAi.DownloadRuntime">実行コンポーネントをダウンロード（{0} MB）</sys:String>
     <sys:String x:Key="S.LocalAi.ChipMissing">ファイルなし</sys:String>
     <sys:String x:Key="S.LocalAi.CustomMissing">カスタムモデルフォルダーに {0} が見つかりません。</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentModel">使用中</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentCustom">{0}（カスタムモデル）</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentDefault">{0}（標準モデル）</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToCustom">ここでモデルを選択するとカスタムモデルに切り替わります。</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToDefault">ここでモデルを選択すると標準モデルに切り替わります。</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">一般翻訳</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 翻訳</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">翻訳支援</sys:String>

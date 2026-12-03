@@ -272,6 +272,31 @@
             </StackPanel>
         </Grid>
 
+        <!-- ══════════ In use, while the other list is looked at ══════════
+             Switching lists only browses: the model in use stays until one is picked here. -->
+        <Border x:Name="CurrentCard" Margin="0,16,0,0" Visibility="Collapsed"
+                Background="{DynamicResource AppHeaderBg}"
+                BorderBrush="{DynamicResource AppSubtleBorder}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,12">
+            <StackPanel>
+                <DockPanel>
+                    <Border x:Name="CurrentChip" DockPanel.Dock="Right" Style="{StaticResource Chip}" Visibility="Collapsed">
+                        <TextBlock x:Name="CurrentChipText" FontSize="12" FontFamily="{DynamicResource AppFont}"/>
+                    </Border>
+                    <TextBlock Text="{DynamicResource S.LocalAi.CurrentModel}"
+                               FontFamily="{DynamicResource AppFont}" FontSize="14"
+                               Foreground="{DynamicResource AppTextPrimary}"/>
+                </DockPanel>
+                <TextBlock x:Name="CurrentName" Margin="0,10,0,0"
+                           FontFamily="{DynamicResource AppFont}" FontSize="13"
+                           Foreground="{DynamicResource AppTextPrimary}"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="CurrentNote" Margin="0,4,0,0" Style="{StaticResource Note}"/>
+            </StackPanel>
+        </Border>
+
         <!-- ══════════ Model file ══════════ -->
         <Border x:Name="FileCard" Margin="0,16,0,0"
                 Background="{DynamicResource AppHeaderBg}"
