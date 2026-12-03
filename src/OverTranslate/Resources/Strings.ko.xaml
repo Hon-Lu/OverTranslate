@@ -726,7 +726,6 @@
     <sys:String x:Key="S.LocalAi.SourceDefault">기본 모델</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropTitle">.gguf 모델 파일을 사용자 지정 모델 폴더에 넣기</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropNote">넣으면 목록에 자동으로 표시됩니다.</sys:String>
-    <sys:String x:Key="S.LocalAi.CustomResponsibility">사용자 지정 모델의 호환성과 그래픽 카드 요구 사항은 직접 확인해야 합니다.</sys:String>
     <sys:String x:Key="S.LocalAi.CustomUnsupported">지원되지 않는 파일</sys:String>
     <sys:String x:Key="S.LocalAi.ChipNoRuntime">실행 구성 요소 없음</sys:String>
     <sys:String x:Key="S.LocalAi.DownloadRuntime">실행 구성 요소 다운로드({0} MB)</sys:String>

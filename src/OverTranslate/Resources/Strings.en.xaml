@@ -722,7 +722,6 @@ Actually used this time: {2}</sys:String>
     <sys:String x:Key="S.LocalAi.SourceDefault">Default models</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropTitle">Put .gguf model files in the custom models folder</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropNote">They appear in the list automatically.</sys:String>
-    <sys:String x:Key="S.LocalAi.CustomResponsibility">Custom models are not checked for compatibility or graphics card requirements.</sys:String>
     <sys:String x:Key="S.LocalAi.CustomUnsupported">Unsupported file</sys:String>
     <sys:String x:Key="S.LocalAi.ChipNoRuntime">Runtime missing</sys:String>
     <sys:String x:Key="S.LocalAi.DownloadRuntime">Download runtime ({0} MB)</sys:String>

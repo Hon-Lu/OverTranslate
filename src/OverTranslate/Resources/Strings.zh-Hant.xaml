@@ -746,7 +746,6 @@
     <sys:String x:Key="S.LocalAi.SourceDefault">預設模型</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropTitle">將 .gguf 模型檔放入自訂模型資料夾</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropNote">放入後會自動出現在清單中。</sys:String>
-    <sys:String x:Key="S.LocalAi.CustomResponsibility">自訂模型的相容性與顯示卡需求需自行評估。</sys:String>
     <sys:String x:Key="S.LocalAi.CustomUnsupported">不支援的檔案</sys:String>
     <sys:String x:Key="S.LocalAi.ChipNoRuntime">缺執行元件</sys:String>
     <sys:String x:Key="S.LocalAi.DownloadRuntime">下載執行元件（{0} MB）</sys:String>

@@ -726,7 +726,6 @@
     <sys:String x:Key="S.LocalAi.SourceDefault">標準モデル</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropTitle">.gguf モデルファイルをカスタムモデルフォルダーに配置</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropNote">配置すると一覧に自動で表示されます。</sys:String>
-    <sys:String x:Key="S.LocalAi.CustomResponsibility">カスタムモデルの互換性とグラフィックカードの要件は各自でご確認ください。</sys:String>
     <sys:String x:Key="S.LocalAi.CustomUnsupported">非対応のファイル</sys:String>
     <sys:String x:Key="S.LocalAi.ChipNoRuntime">実行コンポーネントなし</sys:String>
     <sys:String x:Key="S.LocalAi.DownloadRuntime">実行コンポーネントをダウンロード（{0} MB）</sys:String>

@@ -717,7 +717,6 @@
     <sys:String x:Key="S.LocalAi.SourceDefault">Стандартные модели</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropTitle">Поместите файлы моделей .gguf в папку своих моделей</sys:String>
     <sys:String x:Key="S.LocalAi.CustomDropNote">Они автоматически появятся в списке.</sys:String>
-    <sys:String x:Key="S.LocalAi.CustomResponsibility">Совместимость своих моделей и требования к видеокарте не проверяются.</sys:String>
     <sys:String x:Key="S.LocalAi.CustomUnsupported">Не поддерживается</sys:String>
     <sys:String x:Key="S.LocalAi.ChipNoRuntime">Нет среды выполнения</sys:String>
     <sys:String x:Key="S.LocalAi.DownloadRuntime">Загрузить среду выполнения ({0} МБ)</sys:String>
