@@ -2232,8 +2232,15 @@ internal sealed class RealtimeSessionController
 
     private void ApplyPendingUpdates()
     {
-        // Let go of first, so an update offered while these are taken queues another look.
-        lock (_pendingUpdatesLock) _pendingUpdatesQueued = false;
+        // Let go of first, so an update offered while these are taken queues another look. Waiting
+        // from before the redraw, not after it: one that comes during the redraw would otherwise run
+        // straight after it, ahead of the frame.
+        lock (_pendingUpdatesLock)
+        {
+            _pendingUpdatesQueued = false;
+            _awaitingUpdateFrame = true;
+            _awaitingUpdateFrameSince = Environment.TickCount64;
+        }
         var updates = _pendingUpdates.Take();
 
         var drawn = false;
@@ -2252,7 +2259,11 @@ internal sealed class RealtimeSessionController
                 drawn = true;
             }
         }
-        if (!drawn) return;
+        if (!drawn)
+        {
+            ReleaseUpdateFrame();
+            return;
+        }
 
         // The next frame is the one this is drawn in; whatever came meanwhile waits for it.
         lock (_pendingUpdatesLock)
@@ -2267,6 +2278,12 @@ internal sealed class RealtimeSessionController
     private void OnUpdateFrame(object? sender, EventArgs e)
     {
         System.Windows.Media.CompositionTarget.Rendering -= OnUpdateFrame;
+        ReleaseUpdateFrame();
+    }
+
+    // Nothing waits for a frame any more; whatever came meanwhile goes ahead.
+    private void ReleaseUpdateFrame()
+    {
         lock (_pendingUpdatesLock)
         {
             _awaitingUpdateFrame = false;
