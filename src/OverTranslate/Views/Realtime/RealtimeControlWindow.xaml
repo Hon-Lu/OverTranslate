@@ -114,7 +114,10 @@
             MouseLeftButtonDown="Chrome_MouseLeftButtonDown"
             MouseMove="Chrome_MouseMove"
             MouseLeftButtonUp="Chrome_MouseLeftButtonUp">
-        <Grid>
+        <!-- Shifted right, and cut off at the bar's own right edge, as the docked bar slides into its
+             handle and back out — see RealtimeControlWindow.ApplySlide. Through its margin, which
+             moves it by layout: a transform on anything carrying text would blur the text. -->
+        <Grid x:Name="SlideHost">
             <!-- The shadow rides an empty, slightly inset twin of the bar rather than the bar itself.
                  An Effect makes WPF rasterise the element it is set on into an intermediate surface,
                  and ClearType sub-pixel antialiasing cannot run over a surface that may be
@@ -326,19 +329,7 @@
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
                                 Visibility="Collapsed">
-                        <!-- The dot alone, for the collapsed capsule: its colour is the one signal that
-                             has to survive collapsing — a failure still turns it red. Expanded, the dot
-                             is the first thing in the translation button instead. -->
-                        <Ellipse x:Name="CollapsedDot"
-                                 Width="8" Height="8"
-                                 Margin="4,0,8,0"
-                                 VerticalAlignment="Center"
-                                 Visibility="Collapsed"
-                                 Fill="{DynamicResource AppAccent}"/>
-
-                        <!-- Everything between the dot and the two buttons on the right, as one group:
-                             it is what collapsing the capsule takes away (see SetCollapsed). The toggle
-                             and ✕ stay, so a collapsed session can be ended without opening it first. -->
+                        <!-- Everything between the dot and the two buttons on the right, as one group. -->
                         <StackPanel x:Name="RunDetails"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
@@ -432,7 +423,7 @@
                                        Text="{DynamicResource S.Realtime.Paused}"/>
 
                             <!-- The order, left to right: 截圖翻譯; 隱藏譯文 and 原文對照; 暫停; 顯示外觀 and 模式;
-                                 編輯; then the collapse toggle and ✕ after the rule. 截圖翻譯 is leftmost because
+                                 編輯; then 停駐於右側 and ✕ after the rule. 截圖翻譯 is leftmost because
                                  it is a different feature and the least pressed of them, and the left end is
                                  the one that moves as the text beside the pair (已暫停, 載入模型中) comes and
                                  goes — the right edge is the one pinned (see OnWindowPosChanging). The two
@@ -565,36 +556,23 @@
                                     Click="EditBtn_Click"/>
                         </StackPanel>
 
-                        <!-- Collapse / expand, immediately left of ✕. The right edge is the one pinned
-                             as the width changes (see OnWindowPosChanging), so in both states this
-                             button sits in the same spot: the press that collapsed the capsule can be
-                             repeated without moving the pointer to open it again. The chevron points
-                             the way the capsule is about to move — › as it folds towards the right
-                             edge, ‹ as it grows back out to the left.
-
-                             Drawn rather than taken from the icon font. The font's chevron was the
-                             thinnest mark on the bar at the size the others are set at, and enlarging
-                             it did not travel: at 14 it is 10.5px tall in Segoe Fluent Icons and 14px
-                             in Segoe MDL2 Assets, which is what Windows 10 falls back to. Drawn, it
-                             is the same on both, 10px tall and centred on the button, with the 1.2
-                             stroke the 截圖翻譯 mark beside it uses. The geometry is set in code —
-                             see ApplyCollapsed. -->
-                        <Button x:Name="CollapseBtn"
+                        <!-- 停駐於右側 (#459), immediately left of ✕: docks the capsule to the right edge of its
+                             screen behind a handle, where a click on the handle opens it out and tucks
+                             it away. An ordinary button while the capsule floats; held down — 原文對照's
+                             way of showing a switch that is on — while it is docked, with the pane
+                             glyph turned round, and a press then puts the capsule back where it was.
+                             Docked and tucked away the capsule is not on screen, so the button is only
+                             ever pressed on an open one. See RealtimeControlWindow.Dock. -->
+                        <Button x:Name="DockBtn"
                                 Style="{StaticResource ToolbarIconButton}"
-                                Click="CollapseBtn_Click">
-                            <Path x:Name="CollapseGlyph"
-                                  Width="14" Height="14"
-                                  Stretch="None"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.2"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  StrokeLineJoin="Round"/>
-                        </Button>
+                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                FontSize="14"
+                                Content="&#xE89F;"
+                                AutomationProperties.AutomationId="RealtimeDockBtn"
+                                Click="DockBtn_Click"/>
 
-                        <!-- Sets the toggle and ✕ apart from the session's own controls: those two act
-                             on the bar, the rest on the translation. Margins make the gap from the
-                             chevron's ink and from the ✕'s ink the same, 13.15 and 13.25px, measured. -->
+                        <!-- Sets the dock button and ✕ apart from the session's own controls: those two
+                             act on the bar, the rest on the translation. -->
                         <Rectangle Width="1"
                                    Margin="2,7,4,7"
                                    Fill="{DynamicResource ToolbarDivider}"/>

@@ -1,0 +1,489 @@
+using System.Windows;
+using System.Windows.Media;
+using OverTranslate.Layout;
+using OverTranslate.Services;
+
+namespace OverTranslate.Views.Realtime;
+
+/// <summary>What the bar's dock is now, for the session to keep between sittings (#459).</summary>
+/// <param name="Top">The handle's height along the edge: DIP below the top of the work area.</param>
+public readonly record struct RealtimeBarDockChange(bool Docked, bool Open, double? Top);
+
+/// <summary>
+/// 停駐於右側 (#459): the running capsule docked to the right edge of its screen behind a handle,
+/// tucked away or opened out beside it.
+/// </summary>
+/// <remarks>
+/// <para>The rules are <see cref="RealtimeBarDock"/>'s; this is the part that acts them out. Docking
+/// applies to the running capsule only. Framing has no dock button, and the framing bar is the
+/// whole of the work while framing, so the bar goes back to where it floated for the trip and is
+/// docked again when translation starts.</para>
+///
+/// <para>Every movement is the window's own position or the content's layout offset, never a
+/// transform: text under an animated transform is drawn blurred for about a second after it stops.
+/// The travel to and from the edge moves the window. The slide in and out of the handle keeps the
+/// window still and shifts the content right by its margin, cut off at the bar's own right edge, so
+/// it disappears into the handle without the window ever reaching past the edge of its screen —
+/// where the next monitor may be at another scale.</para>
+///
+/// <para>Tucked away, the bar is still shown — clipped to nothing and click-through — rather than
+/// hidden. Hiding it would change the list of windows a screen capture leaves out, and that drops
+/// a poll each time; nor does the session have to learn a new state of the bar.</para>
+/// </remarks>
+public partial class RealtimeControlWindow
+{
+    private RealtimeBarDockState _dock = RealtimeBarDockState.Floating;
+
+    // The handle's height along the edge, as DIP below the top of the work area — the form the
+    // settings file keeps it in, so a display change in between moves it as little as possible.
+    // Null until the bar has been docked once, when the height the bar is at is used.
+    private double? _dockTop;
+
+    // Where the bar floated before it docked, to go back to when it is undocked, and for the trips
+    // into framing in between.
+    private System.Drawing.Point? _floatPosition;
+
+    private RealtimeDockHandleWindow? _handle;
+    private int _handleDragStartCentre;
+
+    // The status dot's brush, for a handle made after the dot last changed.
+    private string _dotBrushKey = "AppAccent";
+
+    private DockMotion? _motion;
+
+    /// <summary>
+    /// Raised whenever the user docks, undocks, opens, tucks away or moves the docked bar, for the
+    /// session to keep. Not raised by <see cref="SetDock"/>.
+    /// </summary>
+    public event EventHandler<RealtimeBarDockChange>? DockChanged;
+
+    // Docked and showing it: the capsule is up. The framing bar always floats.
+    private bool DockShown => _dock != RealtimeBarDockState.Floating && _mode == RealtimeControlMode.Running;
+
+    /// <summary>The handle, for the session to hide with the bar while a capture stands it down.</summary>
+    internal Window? DockHandle => _handle;
+
+    /// <summary>The dock as the last sitting left it. Takes effect when translation starts.</summary>
+    public void SetDock(bool docked, bool open, double? top)
+    {
+        _dock = RealtimeBarDock.FromSettings(docked, open);
+        _dockTop = top;
+        ApplyDockButton();
+    }
+
+    /// <summary>
+    /// The tray's 顯示浮動視窗列: undocks the bar at once, without the trip, and puts it where it can
+    /// be seen and reached.
+    /// </summary>
+    public void ShowFromTray()
+    {
+        FinishMotion();
+
+        if (_dock != RealtimeBarDockState.Floating)
+        {
+            var shown = DockShown;
+            _dock = RealtimeBarDock.AfterShowFromTray(_dock);
+            ApplyDockButton();
+            if (shown) LeaveDockLayout();
+            RaiseDockChanged();
+        }
+
+        if (_placed) ClampIntoScreen();
+        BringToFront();
+    }
+
+    private void ApplyDockButton()
+    {
+        var docked = _dock != RealtimeBarDockState.Floating;
+
+        // The pane glyph and its mirror, and held down while docked — 原文對照's way of showing a
+        // switch that is on. Segoe Fluent Icons E89F / E8A0, both in MDL2 too.
+        DockBtn.Content = docked ? "\uE8A0" : "\uE89F";
+        if (docked)
+        {
+            DockBtn.SetResourceReference(ForegroundProperty, "AppAccent");
+            DockBtn.SetResourceReference(BackgroundProperty, "ToolbarGroupBg");
+        }
+        else
+        {
+            DockBtn.ClearValue(ForegroundProperty);
+            DockBtn.ClearValue(BackgroundProperty);
+        }
+
+        var hint = LocalizationService.Get(docked ? "S.Realtime.DockOnHint" : "S.Realtime.DockOffHint");
+        DockBtn.ToolTip = hint;
+        System.Windows.Automation.AutomationProperties.SetName(DockBtn, DockName());
+        System.Windows.Automation.AutomationProperties.SetHelpText(DockBtn, hint);
+    }
+
+    private static string DockName() => LocalizationService.Get("S.Realtime.DockBar");
+
+    private void DockBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_mode != RealtimeControlMode.Running) return;
+
+        var next = RealtimeBarDock.AfterDockButton(_dock);
+        if (next == _dock) return;
+
+        if (next == RealtimeBarDockState.Floating) Undock();
+        else Dock();
+    }
+
+    /// <summary>Floating → docked: the bar travels to the right edge at its height, then slides into the handle.</summary>
+    private void Dock()
+    {
+        FinishMotion();
+        PutAwayForDock("bar docking");
+
+        _floatPosition = _position;
+        var (work, scale) = DockArea();
+        var centre = RealtimeBarDock.ClampCentre(
+            BarCentre(), work, RealtimeBarDock.HandlePixelHeight(scale));
+        _dockTop = RealtimeBarDock.StoreCentre(centre, work, scale);
+        _dock = RealtimeBarDockState.Closed;
+        ApplyDockButton();
+        Log.Info("Realtime bar docked to the right edge at {Centre} ({Top} DIP)", centre, _dockTop);
+
+        var handle = RealtimeBarDock.HandleRect(work, centre, scale);
+        ShowHandle(handle, scale);
+
+        var from = _position;
+        var to = RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale);
+        RaiseDockChanged();
+
+        Animate(RealtimeBarDock.MoveDuration, t => MoveBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        {
+            // Worked out again: the bar's width may have changed with its text on the way.
+            MoveBarToHandle();
+            WindowStyles.SetClickThrough(this, true);
+            Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
+        });
+    }
+
+    /// <summary>Open → floating: the handle goes and the bar travels back to where it floated.</summary>
+    private void Undock()
+    {
+        FinishMotion();
+        PutAwayForDock("bar undocking");
+
+        _dock = RealtimeBarDockState.Floating;
+        ApplyDockButton();
+        Log.Info("Realtime bar undocked");
+
+        SyncHandleVisibility();
+        ApplySlide(0);
+        WindowStyles.SetClickThrough(this, false);
+
+        var from = _position;
+        var to = ClampedIntoScreen(_floatPosition ?? _position);
+        RaiseDockChanged();
+
+        Animate(RealtimeBarDock.MoveDuration, t => MoveBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        {
+            MoveBar(to);
+            ClampIntoScreen();
+        });
+    }
+
+    /// <summary>A click on the handle: the bar slides out of it, or back in.</summary>
+    private void ToggleOpen()
+    {
+        FinishMotion();
+
+        var next = RealtimeBarDock.AfterHandleClick(_dock);
+        if (next == _dock || !DockShown) return;
+
+        _dock = next;
+        _handle?.SetOpen(next == RealtimeBarDockState.Open);
+        RaiseDockChanged();
+
+        if (next == RealtimeBarDockState.Open)
+        {
+            MoveBarToHandle();
+            WindowStyles.SetClickThrough(this, false);
+            Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), () => ApplySlide(0));
+        }
+        else
+        {
+            PutAwayForDock("bar tucked away");
+            WindowStyles.SetClickThrough(this, true);
+            Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
+        }
+    }
+
+    // Whatever hangs off the bar would be left behind by it moving off, or over nothing once it has
+    // slid away.
+    private void PutAwayForDock(string reason)
+    {
+        Labels.Hide();
+        ClosePanel(reason);
+        CloseAppearance();
+        CloseProfiles();
+        CloseFramings();
+    }
+
+    /// <summary>
+    /// The bar and its handle where the dock says, at once: on entering translation docked, after
+    /// the screen changed shape or scale, and as the handle is dragged.
+    /// </summary>
+    private void PlaceDocked()
+    {
+        if (!_placed || !IsLoaded) return;
+
+        FinishMotion();
+        MoveBarToHandle();
+
+        var closed = _dock == RealtimeBarDockState.Closed;
+        ApplySlide(closed ? 1 : 0);
+        WindowStyles.SetClickThrough(this, closed);
+    }
+
+    /// <summary>Puts the handle at its height on the edge and the bar against it.</summary>
+    private void MoveBarToHandle()
+    {
+        var (work, scale) = DockArea();
+        var centre = RealtimeBarDock.RestoreCentre(_dockTop, work, scale, BarCentre());
+        _dockTop ??= RealtimeBarDock.StoreCentre(centre, work, scale);
+
+        var handle = RealtimeBarDock.HandleRect(work, centre, scale);
+        ShowHandle(handle, scale);
+        MoveBar(RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale));
+    }
+
+    /// <summary>Back to floating looks: no handle, nothing slid away, and the bar where it floated.</summary>
+    private void LeaveDockLayout()
+    {
+        FinishMotion();
+        SyncHandleVisibility();
+        ApplySlide(0);
+        WindowStyles.SetClickThrough(this, false);
+
+        // Moved now, not left to the next clamp: the bar is about to take the other mode's width, and
+        // the right edge held through that is the edge the window has at the time.
+        if (_floatPosition is { } position) MoveBar(position);
+    }
+
+    /// <summary>
+    /// A switch between framing and translating, for the dock: framing floats, so a docked bar
+    /// leaves the edge for it and goes back when translation starts.
+    /// </summary>
+    private void ApplyModeToDock(bool wasShown)
+    {
+        if (wasShown == DockShown) return;
+
+        if (wasShown)
+        {
+            LeaveDockLayout();
+            return;
+        }
+
+        // Into translation docked: where the capsule would have floated is where undocking goes back
+        // to. Laid out and placed here rather than at SetMode's clamp, which runs after a frame has
+        // been drawn — a tucked-away bar would flash where it floated.
+        UpdateLayout();
+        _floatPosition = _position;
+        PlaceDocked();
+    }
+
+    // ── The handle ────────────────────────────────────────────────────────────────────────────
+
+    private void ShowHandle(System.Drawing.Rectangle bounds, double scale)
+    {
+        if (_handle is null)
+        {
+            var handle = new RealtimeDockHandleWindow();
+
+            // Owned by the bar, which has been shown by now: it goes up with the bar whenever the
+            // session puts the bar back on top, and the session leaves it out of what it raises as
+            // windows opened over it.
+            handle.Owner = this;
+            handle.Pressed += (_, _) => HandlePressed();
+            handle.Dragged += (_, dy) => HandleDragged(dy);
+            handle.DragEnded += (_, _) => RaiseDockChanged();
+            handle.Clicked += (_, _) => ToggleOpen();
+            _handle = handle;
+        }
+
+        _handle.Place(bounds, scale);
+        _handle.SetOpen(_dock == RealtimeBarDockState.Open);
+        _handle.SetArrowBrush(_dotBrushKey);
+        SyncHandleVisibility();
+    }
+
+    private void SyncHandleVisibility()
+    {
+        if (_handle is not { } handle) return;
+
+        var wanted = DockShown && IsVisible;
+        if (wanted == handle.IsVisible) return;
+
+        if (wanted) handle.Show();
+        else handle.Hide();
+    }
+
+    private void HandlePressed()
+    {
+        FinishMotion();
+        _panelClosedByPress = false;
+        ClosePanel("press on the dock handle");
+
+        var (work, scale) = DockArea();
+        _handleDragStartCentre = RealtimeBarDock.RestoreCentre(_dockTop, work, scale, BarCentre());
+    }
+
+    private void HandleDragged(int dy)
+    {
+        if (!DockShown) return;
+
+        var (work, scale) = DockArea();
+        var centre = RealtimeBarDock.ClampCentre(
+            _handleDragStartCentre + dy, work, RealtimeBarDock.HandlePixelHeight(scale));
+        _dockTop = RealtimeBarDock.StoreCentre(centre, work, scale);
+        PlaceDocked();
+    }
+
+    private void CloseDock()
+    {
+        StopMotion();
+        _handle?.Close();
+        _handle = null;
+    }
+
+    private void RaiseDockChanged()
+    {
+        var (docked, open) = RealtimeBarDock.ToSettings(_dock);
+        DockChanged?.Invoke(this, new RealtimeBarDockChange(docked, open, _dockTop));
+    }
+
+    // ── Geometry ──────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The work area the bar docks into and that monitor's scale. The session's screen is the bar's:
+    /// the bar is never let off it.
+    /// </summary>
+    private (System.Drawing.Rectangle Work, double Scale) DockArea()
+    {
+        var monitors = System.Windows.Forms.Screen.AllScreens
+            .Select(screen => (screen.Bounds, screen.WorkingArea))
+            .ToList();
+        var work = RealtimeBarDock.WorkAreaFor(_screenBounds, monitors);
+        if (work.IsEmpty) work = _screenBounds;
+
+        var scale = ScreenGeometry.ScaleAt(work.Left + work.Width / 2, work.Top + work.Height / 2);
+        return (work, scale);
+    }
+
+    // The visible bar relative to the window, in pixels: the window carries a margin for the
+    // shadow, and it is the bar itself that has to line up with the handle. RootChrome rather than
+    // Chrome, which the slide moves.
+    private System.Drawing.Rectangle ChromeInWindow()
+    {
+        var window = ScreenGeometry.PhysicalBounds(this);
+        var chrome = PhysicalRect(RootChrome);
+        return new System.Drawing.Rectangle(
+            chrome.Left - window.Left, chrome.Top - window.Top, chrome.Width, chrome.Height);
+    }
+
+    // The height of the bar's middle on screen, from where the bar is meant to be rather than from
+    // where an unfinished move has it.
+    private int BarCentre()
+    {
+        var chrome = ChromeInWindow();
+        return _position.Y + chrome.Top + chrome.Height / 2;
+    }
+
+    private System.Drawing.Point ClampedIntoScreen(System.Drawing.Point position) => new(
+        Math.Clamp(position.X, _screenBounds.Left, Math.Max(_screenBounds.Left, _screenBounds.Right - PhysicalWidth)),
+        Math.Clamp(position.Y, _screenBounds.Top, Math.Max(_screenBounds.Top, _screenBounds.Bottom - PhysicalHeight)));
+
+    private void MoveBar(System.Drawing.Point position)
+    {
+        _position = position;
+        ScreenGeometry.MoveToPhysical(this, position.X, position.Y);
+    }
+
+    /// <summary>
+    /// How far the bar has slid into its handle: 0 all there, 1 gone. The content moves right by
+    /// its layout margin and is cut off at the bar's own right edge, which is the edge that sits
+    /// against the handle.
+    /// </summary>
+    private void ApplySlide(double hidden)
+    {
+        var width = RootChrome.ActualWidth;
+        var dx = Math.Round(Math.Clamp(hidden, 0, 1) * width);
+
+        SlideHost.Margin = dx == 0 ? new Thickness(0) : new Thickness(dx, 0, -dx, 0);
+
+        // All the way in, nothing is drawn at all — not only nothing inside the clip. The bar's width
+        // goes on changing with its text while it is tucked away, and a wider bar would otherwise
+        // show its left end past an offset measured for the narrower one.
+        SlideHost.Visibility = hidden >= 1 ? Visibility.Hidden : Visibility.Visible;
+
+        // Left, top and bottom well past the bar, so its shadow is not cut: only the right edge clips.
+        RootChrome.Clip = dx == 0
+            ? null
+            : new RectangleGeometry(new Rect(-40, -40, width + 40, RootChrome.ActualHeight + 80));
+    }
+
+    // ── Motion ────────────────────────────────────────────────────────────────────────────────
+
+    private sealed class DockMotion(TimeSpan duration, Action<double> step, Action? done)
+    {
+        public readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+        public readonly TimeSpan Duration = duration;
+        public readonly Action<double> Step = step;
+        public readonly Action? Done = done;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="step"/> once a frame with the eased progress, 0 to 1, for
+    /// <paramref name="duration"/>, then <paramref name="done"/>. One motion at a time: a new one
+    /// finishes the one before at its end state first.
+    /// </summary>
+    private void Animate(TimeSpan duration, Action<double> step, Action? done)
+    {
+        FinishMotion();
+
+        _motion = new DockMotion(duration, step, done);
+        CompositionTarget.Rendering += OnMotionFrame;
+        step(0);
+    }
+
+    private void OnMotionFrame(object? sender, EventArgs e)
+    {
+        if (_motion is not { } motion) return;
+
+        var t = motion.Clock.Elapsed.TotalMilliseconds / motion.Duration.TotalMilliseconds;
+        if (t >= 1)
+        {
+            CompleteMotion();
+            return;
+        }
+
+        motion.Step(RealtimeBarDock.EaseOut(t));
+    }
+
+    // The current motion to its end, and whatever it chains on — the trip to the edge goes on into
+    // the slide — so the bar is left at rest in the state the dock says.
+    private void FinishMotion()
+    {
+        for (var guard = 0; _motion is not null && guard < 4; guard++) CompleteMotion();
+        StopMotion();
+    }
+
+    private void CompleteMotion()
+    {
+        if (_motion is not { } motion) return;
+
+        StopMotion();
+        motion.Step(1);
+        motion.Done?.Invoke();
+    }
+
+    private void StopMotion()
+    {
+        if (_motion is null) return;
+        _motion = null;
+        CompositionTarget.Rendering -= OnMotionFrame;
+    }
+}

@@ -2238,6 +2238,7 @@ public partial class MainWindow : Window
         _trayMenu.OpenTranslationRequested += (_, _) => OnTrayLeftClick();
         _trayMenu.SetRealtimeRunning(Views.Realtime.RealtimeSessionController.Instance.IsActive);
         _trayMenu.OpenSettingsRequested    += (_, _) => OpenSettings();
+        _trayMenu.ShowControlBarRequested  += (_, _) => Views.Realtime.RealtimeSessionController.Instance.ShowControlBar();
         _trayMenu.ExitRequested            += (_, _) => ExitApp();
         _trayMenu.Closed                   += (_, _) => _trayMenu = null;
         _trayMenu.Show();

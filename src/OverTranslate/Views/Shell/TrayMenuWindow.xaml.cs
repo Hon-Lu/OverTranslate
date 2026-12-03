@@ -17,6 +17,7 @@ public partial class TrayMenuWindow : Window
 
     public event EventHandler? OpenTranslationRequested;
     public event EventHandler? OpenSettingsRequested;
+    public event EventHandler? ShowControlBarRequested;
     public event EventHandler? ExitRequested;
 
     private readonly System.Drawing.Point _cursorPhys;
@@ -120,6 +121,15 @@ public partial class TrayMenuWindow : Window
         OpenWindowLabel.Text = LocalizationService.Get(
             running ? "S.Tray.RealtimeWindow" : "S.Tray.OpenWindow");
         OpenWindowIcon.Text = running ? PinIcon : WindowIcon;
+
+        // 顯示浮動視窗列 means nothing without a bar to show.
+        ShowBarBtn.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowBarBtn_Click(object sender, RoutedEventArgs e)
+    {
+        ShowControlBarRequested?.Invoke(this, EventArgs.Empty);
+        Dismiss();
     }
 
     private void OpenWindowBtn_Click(object sender, RoutedEventArgs e)

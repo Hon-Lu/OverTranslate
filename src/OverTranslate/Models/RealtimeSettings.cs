@@ -404,12 +404,26 @@ public class RealtimeSettings
     public bool CompareDisplay { get; set; } = false;
 
     /// <summary>
-    /// Whether the floating bar's running capsule is collapsed to its status dot, expand button and
-    /// ✕. Kept between sittings like <see cref="CompareDisplay"/> and for the same reason: someone
-    /// who folds it away over a game wants it folded the next time too, and it is written on the
-    /// press from the bar that owns the button.
+    /// Whether the floating bar's running capsule is docked to the right edge of its screen (#459).
+    /// Kept between sittings like <see cref="CompareDisplay"/> and for the same reason: someone who
+    /// docks it away over a game wants it docked the next time too, and it is written on the press
+    /// from the bar that owns the button.
     /// </summary>
-    public bool ControlBarCollapsed { get; set; } = false;
+    /// <remarks>
+    /// Replaces the collapsed capsule of #319, whose key is not read: docking took its button and
+    /// its place on the bar, and a collapsed bar is not a docked one.
+    /// </remarks>
+    public bool ControlBarDocked { get; set; } = false;
+
+    /// <summary>Docked, whether the capsule is opened out beside its handle rather than tucked away.</summary>
+    public bool ControlBarDockOpen { get; set; } = false;
+
+    /// <summary>
+    /// Docked, the handle's height along the edge: DIP from the top of the work area to its centre.
+    /// Null until the bar has been docked, when it docks at the height it floats at. Pulled back
+    /// inside the screen when read, should the screen have got shorter since.
+    /// </summary>
+    public double? ControlBarDockTop { get; set; }
 
     /// <summary>
     /// Whether the band behind a subtitle is replaced by a repair of the picture underneath: the

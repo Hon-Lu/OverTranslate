@@ -1,0 +1,188 @@
+namespace OverTranslate.Layout;
+
+/// <summary>
+/// Where the realtime floating bar is: wherever the user dragged it, or docked to the right edge
+/// of its screen behind a handle — tucked away, or opened out beside the handle (#459).
+/// </summary>
+public enum RealtimeBarDockState
+{
+    Floating,
+    Closed,
+    Open
+}
+
+/// <summary>
+/// The rules and the geometry of docking the floating bar to the right edge (#459), apart from the
+/// windows that act them out, so both can be checked without a screen.
+/// </summary>
+/// <remarks>
+/// <para>Every rectangle here is in physical pixels. The bar and its handle are placed with
+/// SetWindowPos, and a size or a gap given in DIP is turned into pixels with the scale of the
+/// monitor they sit on, never the one WPF happened to measure the window against.</para>
+///
+/// <para>The height along the edge is kept between sittings as DIP from the top of the work area:
+/// a monitor that changed resolution or scale in between still puts the handle at about the same
+/// place, and one that got shorter has it pulled back inside — see <see cref="RestoreCentre"/>.</para>
+/// </remarks>
+internal static class RealtimeBarDock
+{
+    /// <summary>The handle on the right edge, in DIP: 14 wide, 44 tall.</summary>
+    public const double HandleWidth = 14;
+    public const double HandleHeight = 44;
+
+    /// <summary>The gap between the opened bar and the handle, in DIP.</summary>
+    public const double Gap = 3;
+
+    /// <summary>
+    /// How far the pointer has to travel on the handle before a press is a drag rather than a click,
+    /// in DIP — the system's own drag distance.
+    /// </summary>
+    public const double DragThreshold = 4;
+
+    /// <summary>The bar travelling to the edge, or back to where it was.</summary>
+    public static readonly TimeSpan MoveDuration = TimeSpan.FromMilliseconds(240);
+
+    /// <summary>The bar sliding out of the handle or back into it.</summary>
+    public static readonly TimeSpan SlideDuration = TimeSpan.FromMilliseconds(220);
+
+    public static RealtimeBarDockState FromSettings(bool docked, bool open) =>
+        !docked ? RealtimeBarDockState.Floating
+        : open ? RealtimeBarDockState.Open
+        : RealtimeBarDockState.Closed;
+
+    public static (bool Docked, bool Open) ToSettings(RealtimeBarDockState state) =>
+        (state != RealtimeBarDockState.Floating, state == RealtimeBarDockState.Open);
+
+    /// <summary>
+    /// The dock button on the bar. Floating, it docks the bar and tucks it away; docked, the bar is
+    /// open — the button is on it — and it goes back to floating. A closed bar has no button to
+    /// press, so nothing changes.
+    /// </summary>
+    public static RealtimeBarDockState AfterDockButton(RealtimeBarDockState state) => state switch
+    {
+        RealtimeBarDockState.Floating => RealtimeBarDockState.Closed,
+        RealtimeBarDockState.Open => RealtimeBarDockState.Floating,
+        _ => state,
+    };
+
+    /// <summary>A click on the handle: tucked away ⇄ opened out. There is no handle while floating.</summary>
+    public static RealtimeBarDockState AfterHandleClick(RealtimeBarDockState state) => state switch
+    {
+        RealtimeBarDockState.Closed => RealtimeBarDockState.Open,
+        RealtimeBarDockState.Open => RealtimeBarDockState.Closed,
+        _ => state,
+    };
+
+    /// <summary>The tray's 顯示浮動視窗列: back to floating from anywhere.</summary>
+    public static RealtimeBarDockState AfterShowFromTray(RealtimeBarDockState state) =>
+        RealtimeBarDockState.Floating;
+
+    /// <summary>
+    /// The work area of the monitor the bar is on: the one it overlaps most, or, touching none, the
+    /// one whose centre is nearest. Its right edge is the one the bar docks to, whatever monitor
+    /// carries on beyond it.
+    /// </summary>
+    public static Rectangle WorkAreaFor(Rectangle bar, IReadOnlyList<(Rectangle Bounds, Rectangle WorkArea)> monitors)
+    {
+        if (monitors.Count == 0) return Rectangle.Empty;
+
+        var best = monitors[0];
+        long bestArea = -1;
+        foreach (var monitor in monitors)
+        {
+            var overlap = Rectangle.Intersect(bar, monitor.Bounds);
+            long area = overlap.IsEmpty ? 0 : (long)overlap.Width * overlap.Height;
+            if (area > bestArea)
+            {
+                best = monitor;
+                bestArea = area;
+            }
+        }
+
+        if (bestArea > 0) return best.WorkArea;
+
+        var centre = new Point(bar.Left + bar.Width / 2, bar.Top + bar.Height / 2);
+        return monitors
+            .OrderBy(monitor => DistanceSquared(centre, monitor.Bounds))
+            .First().WorkArea;
+    }
+
+    private static long DistanceSquared(Point point, Rectangle bounds)
+    {
+        long dx = point.X - (bounds.Left + bounds.Width / 2);
+        long dy = point.Y - (bounds.Top + bounds.Height / 2);
+        return dx * dx + dy * dy;
+    }
+
+    public static int HandlePixelWidth(double scale) => (int)Math.Round(HandleWidth * scale);
+    public static int HandlePixelHeight(double scale) => (int)Math.Round(HandleHeight * scale);
+    public static int GapPixels(double scale) => (int)Math.Round(Gap * scale, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Holds the handle's centre where the whole handle stays inside the work area: it stops at the
+    /// top and the bottom rather than going past them.
+    /// </summary>
+    public static int ClampCentre(int centreY, Rectangle workArea, int handleHeight)
+    {
+        int top = workArea.Top + handleHeight / 2;
+        int bottom = workArea.Bottom - (handleHeight - handleHeight / 2);
+        return bottom < top ? workArea.Top + workArea.Height / 2 : Math.Clamp(centreY, top, bottom);
+    }
+
+    /// <summary>The handle, flush with the right edge of the work area, centred on <paramref name="centreY"/>.</summary>
+    public static Rectangle HandleRect(Rectangle workArea, int centreY, double scale)
+    {
+        int width = HandlePixelWidth(scale);
+        int height = HandlePixelHeight(scale);
+        int centre = ClampCentre(centreY, workArea, height);
+        return new Rectangle(workArea.Right - width, centre - height / 2, width, height);
+    }
+
+    /// <summary>
+    /// Where the bar's window goes for its visible part — <paramref name="chrome"/>, given relative
+    /// to the window, shadow margin and all — to end <see cref="Gap"/> short of the handle and be
+    /// centred on it.
+    /// </summary>
+    public static Point BarPosition(Rectangle handle, Rectangle chrome, double scale) => new(
+        handle.Left - GapPixels(scale) - chrome.Right,
+        handle.Top + handle.Height / 2 - (chrome.Top + chrome.Height / 2));
+
+    /// <summary>
+    /// Whether the pointer has left the press far enough, either way, for this to be a drag. Measured
+    /// on both axes: a press that wandered sideways off the handle and came back up is not a click
+    /// either, even though only its height is used.
+    /// </summary>
+    public static bool IsDrag(Point start, Point now, double scale)
+    {
+        int threshold = (int)Math.Ceiling(DragThreshold * scale);
+        return Math.Abs(now.X - start.X) >= threshold || Math.Abs(now.Y - start.Y) >= threshold;
+    }
+
+    /// <summary>The handle's centre as it is kept in the settings file: DIP below the work area's top.</summary>
+    public static double StoreCentre(int centreY, Rectangle workArea, double scale) =>
+        Math.Round((centreY - workArea.Top) / (scale > 0 ? scale : 1), 1);
+
+    /// <summary>
+    /// The handle's centre in pixels from what the settings file kept, pulled back inside the work
+    /// area when the screen has shrunk since. Nothing kept, or nothing usable, falls back to
+    /// <paramref name="fallbackCentre"/> — the height the bar is at now.
+    /// </summary>
+    public static int RestoreCentre(double? stored, Rectangle workArea, double scale, int fallbackCentre)
+    {
+        int centre = stored is { } dip && double.IsFinite(dip) && dip >= 0
+            ? workArea.Top + (int)Math.Round(dip * scale)
+            : fallbackCentre;
+        return ClampCentre(centre, workArea, HandlePixelHeight(scale));
+    }
+
+    /// <summary>Cubic ease-out: quick to leave, gentle to arrive.</summary>
+    public static double EaseOut(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return 1 - Math.Pow(1 - t, 3);
+    }
+
+    public static Point Lerp(Point from, Point to, double t) => new(
+        from.X + (int)Math.Round((to.X - from.X) * t),
+        from.Y + (int)Math.Round((to.Y - from.Y) * t));
+}
