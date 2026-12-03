@@ -67,20 +67,6 @@ internal sealed class LocalAiRuntimeStore(LocalAiRuntime runtime, string root, L
         RemoveOtherVersions();
     }
 
-    /// <summary>
-    /// Installs the build from a copy of its zip fetched some other way, already checked against
-    /// <see cref="LocalAiRuntime.Sha256"/>. The zip is moved in, and gone once unpacked.
-    /// </summary>
-    internal void InstallFrom(string zip)
-    {
-        if (IsReady) return;
-        Directory.CreateDirectory(Folder);
-        File.Move(zip, ZipPath, overwrite: true);
-        Unpack(CancellationToken.None);
-        Log.Info("llama.cpp {Version} installed in {Folder} from a zip put in by hand", Runtime.Version, Folder);
-        RemoveOtherVersions();
-    }
-
     /// <summary>Whether a release's file is one <c>llama-server</c> needs.</summary>
     /// <remarks>
     /// A name in a subfolder is refused along with the rest: the release is flat, and nothing is

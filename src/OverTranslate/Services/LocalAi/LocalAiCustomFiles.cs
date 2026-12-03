@@ -8,8 +8,6 @@ internal enum LocalAiCustomStatus
 {
     /// <summary>A model that can be picked.</summary>
     Usable,
-    /// <summary>Its size is one of the list's, and its hash is being taken to tell whether it is that model.</summary>
-    Checking,
     /// <summary>Not a model llama.cpp can run on its own: not a GGUF file, or a vision projector.</summary>
     Unusable,
 }
@@ -69,9 +67,24 @@ internal static partial class LocalAiGguf
     /// first and finds the rest, so only that one is a model to list.
     /// </summary>
     internal static bool IsLaterPart(string fileName) =>
-        SplitPart().Match(fileName) is { Success: true } match && match.Groups[1].Value.TrimStart('0') != "1";
+        SplitPart().Match(fileName) is { Success: true } match && match.Groups[2].Value.TrimStart('0') != "1";
 
-    [GeneratedRegex(@"-(\d{5})-of-\d{5}\.gguf$", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// Whether <paramref name="fileName"/> is a part of the model whose first part is
+    /// <paramref name="firstPart"/>: the same name before the part number, and the same count of
+    /// parts. A file that is not split is a part of itself alone.
+    /// </summary>
+    internal static bool IsPartOf(string fileName, string firstPart)
+    {
+        if (string.Equals(fileName, firstPart, StringComparison.OrdinalIgnoreCase)) return true;
+        var first = SplitPart().Match(firstPart);
+        var other = SplitPart().Match(fileName);
+        return first.Success && other.Success &&
+               string.Equals(first.Groups[1].Value, other.Groups[1].Value, StringComparison.OrdinalIgnoreCase) &&
+               first.Groups[3].Value == other.Groups[3].Value;
+    }
+
+    [GeneratedRegex(@"^(.*)-(\d{5})-of-(\d{5})\.gguf$", RegexOptions.IgnoreCase)]
     private static partial Regex SplitPart();
 
     private const uint StringType = 8;

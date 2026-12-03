@@ -140,6 +140,18 @@ internal sealed class LocalAiService : ILocalAiBackend
     /// <summary>Closes the model now. The next translation starts it again.</summary>
     internal void Release() => Host.Release();
 
+    /// <summary>
+    /// Why the chosen model cannot run. A custom model is the user's own file, which may have been
+    /// moved, renamed or deleted since it was picked, and brings no runtime with it.
+    /// </summary>
+    private string NotRunnableReason(LocalAiModel? chosen) => chosen switch
+    {
+        { IsCustom: true } when !Store.IsAvailable(chosen) =>
+            LocalizationService.Format("S.Error.LocalAiCustomMissing", chosen.File),
+        { IsCustom: true } => LocalizationService.Get("S.Error.LocalAiNoRuntime"),
+        _ => LocalizationService.Get("S.Error.LocalAiNoModel"),
+    };
+
     private LocalAiLaunch LaunchFor(LocalAiModel model) => new(model.Id, Store.PathOf(model), Chat: model.IsCustom);
 
     /// <inheritdoc/>
@@ -149,13 +161,12 @@ internal sealed class LocalAiService : ILocalAiBackend
         if (gpus.Count == 0)
             throw new InvalidOperationException(LocalizationService.Get("S.Error.LocalAiNoGpu"));
 
-        // A model put in by hand may be here without the runtime, which only a download brings.
-        if (Store.Catalog is null || ActiveModel is not { } model || !Store.CanRun(model))
+        if (Store.Catalog is null || ActiveModel is not { } model)
         {
             if (Store.Downloading is not null)
                 throw new InvalidOperationException(LocalizationService.Format(
                     "S.Error.LocalAiDownloading", (int)(Store.Fraction * 100)));
-            throw new InvalidOperationException(LocalizationService.Get("S.Error.LocalAiNoModel"));
+            throw new InvalidOperationException(NotRunnableReason(ChosenModel));
         }
 
         try
@@ -166,6 +177,11 @@ internal sealed class LocalAiService : ILocalAiBackend
         catch (LocalAiNoGpuException)
         {
             throw new InvalidOperationException(LocalizationService.Get("S.Error.LocalAiNoGpu"));
+        }
+        catch (LocalAiStartFailedException ex) when (model.IsCustom && !Store.IsAvailable(model))
+        {
+            // Taken away between the check above and the server opening it.
+            throw new InvalidOperationException(LocalizationService.Format("S.Error.LocalAiCustomMissing", model.File), ex);
         }
         catch (LocalAiStartFailedException ex)
         {

@@ -39,17 +39,17 @@ internal sealed record LocalAiModel(
     internal bool IsCustom => Id.StartsWith(CustomPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    /// A model from a file in the custom folder. Nothing was measured for it: its VRAM is its file's
-    /// size, the least it can take, and it talks through the chat template inside the file
-    /// (<see cref="LocalAiPromptFormat.ModelTemplate"/>).
+    /// A model from a file in the custom folder, whatever the file is: nothing is measured or
+    /// estimated for it (its VRAM is 0, for unknown), and it talks through the chat template inside
+    /// the file (<see cref="LocalAiPromptFormat.ModelTemplate"/>).
     /// </summary>
+    /// <param name="size">The file's size, its later parts' included for a model split over several.</param>
     internal static LocalAiModel Custom(string fileName, long size)
     {
         var name = Path.GetFileNameWithoutExtension(fileName);
         return new LocalAiModel(
             CustomPrefix + fileName, name, name, Recommended: false, Repo: "", File: fileName, Url: "",
-            size, Sha256: "", (int)Math.Min(int.MaxValue, (size + (1 << 20) - 1) >> 20),
-            LocalAiPromptFormat.ModelTemplate, DescriptionKey: null);
+            size, Sha256: "", VramMiB: 0, LocalAiPromptFormat.ModelTemplate, DescriptionKey: null);
     }
 }
 

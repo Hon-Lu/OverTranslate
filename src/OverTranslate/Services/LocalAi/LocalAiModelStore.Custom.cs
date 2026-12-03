@@ -1,37 +1,40 @@
 using System.IO;
-using System.Security.Cryptography;
-using System.Text.Json;
 
 namespace OverTranslate.Services.LocalAi;
 
 /// <summary>The custom folder: models someone put there themselves.</summary>
 /// <remarks>
-/// <para>A file there is one of two things. One of the list's models, fetched some other way —
-/// from a mirror, another computer, a drive — is recognised by its SHA-256 and moved into that
-/// model's own folder with the marker a download writes, after which nothing tells the two apart.
-/// Anything else is a model of the user's, listed under its file name and run with the chat
-/// template inside it. The llama.cpp zip the list names is recognised the same way and installed.</para>
+/// <para>Every <c>.gguf</c> there is a custom model, listed under its file name and run with the
+/// chat template inside it — a copy of one of the list's models included. Nothing is hashed, moved
+/// or installed from there: the list's models and the runtime only ever come from a download.</para>
 ///
-/// <para>Hashing gigabytes takes seconds, so only a file whose size is exactly one of the list's is
-/// hashed at all; every other file has its first bytes read and no more. A match is moved away and
-/// never hashed again; a file that matched nothing has its hash kept, by path, size and time
-/// written, for as long as the app runs.</para>
-///
-/// <para>A file still being copied in cannot be opened without sharing write access, and is left
-/// out until the copy is done and the folder is looked at again.</para>
+/// <para>A look at the folder reads a few kilobytes of each file's header and no more, and runs off
+/// the UI thread; looks asked for while one runs are folded into one more after it. A file still
+/// being copied in cannot be opened without sharing write access, and is left out, unreported,
+/// until the copy is done and the folder is looked at again. So is a file something else holds
+/// locked.</para>
 /// </remarks>
 internal sealed partial class LocalAiModelStore
 {
-    private readonly Dictionary<(string Path, long Size, DateTime Written), string> _hashes = [];
     private Task? _scan;
     private bool _scanAgain;
+    private volatile IReadOnlyList<LocalAiCustomFile> _custom = [];
+    private volatile bool _customReadable = true;
+    private volatile bool _customScanned;
 
-    /// <summary>The custom folder's models, as of the last look at it.</summary>
-    internal IReadOnlyList<LocalAiCustomFile> Custom { get; private set; } = [];
+    /// <summary>The custom folder's models by file name, as of the last look at it.</summary>
+    internal IReadOnlyList<LocalAiCustomFile> Custom => _custom;
+
+    /// <summary>False when the last look could not read the folder: the location is not there, or refused.</summary>
+    internal bool CustomReadable => _customReadable;
+
+    /// <summary>Whether the folder has been looked at since the store started or moved.</summary>
+    internal bool CustomScanned => _customScanned;
 
     /// <summary>
-    /// The model of <paramref name="id"/>: one of the list's, or a file in the custom folder, whether
-    /// or not the folder has been looked at yet.
+    /// The model of <paramref name="id"/>: one of the list's, or a file in the custom folder. A
+    /// custom model is returned whether or not its file is there, so that a file gone missing can be
+    /// told apart from nothing chosen (<see cref="IsAvailable"/> says which).
     /// </summary>
     internal LocalAiModel? Find(string? id)
     {
@@ -40,19 +43,26 @@ internal sealed partial class LocalAiModelStore
 
         if (Custom.FirstOrDefault(file => file.Model.Id == id) is { } listed) return listed.Model;
         var name = id[LocalAiModel.CustomPrefix.Length..];
-        if (name.Length == 0 || name.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\']) >= 0) return null;
+        if (!IsCustomFileName(name)) return null;
         try
         {
             var file = new FileInfo(Path.Combine(CustomFolder, name));
-            return file.Exists ? LocalAiModel.Custom(file.Name, file.Length) : null;
+            return LocalAiModel.Custom(name, file.Exists ? file.Length : 0);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return null;
+            return LocalAiModel.Custom(name, 0);
         }
     }
 
-    /// <summary>Makes the custom folder, so that it can be opened; false when the location is not there to make it in.</summary>
+    /// <summary>A bare file name ending in .gguf: nothing that reaches outside the folder.</summary>
+    private static bool IsCustomFileName(string name) =>
+        name.Length > 0 &&
+        name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) &&
+        name.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\']) < 0 &&
+        name.Trim('.', ' ').Length > 0;
+
+    /// <summary>Makes the custom folder, so that it can be opened and watched; false when the location is not there to make it in.</summary>
     internal bool EnsureCustomFolder()
     {
         try
@@ -60,7 +70,7 @@ internal sealed partial class LocalAiModelStore
             Directory.CreateDirectory(CustomFolder);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Log.Info("The local AI custom folder could not be made: {Message}", ex.Message);
             return false;
@@ -68,9 +78,8 @@ internal sealed partial class LocalAiModelStore
     }
 
     /// <summary>
-    /// Looks at the custom folder again: lists what is there, and takes in whatever turns out to be
-    /// one of the list's models or the runtime. Asked while a look is under way, it has another
-    /// one follow, and returns that.
+    /// Looks at the custom folder again, in the background. Asked while a look is under way, it has
+    /// one more follow, and returns that.
     /// </summary>
     internal Task ScanCustomAsync()
     {
@@ -91,15 +100,7 @@ internal sealed partial class LocalAiModelStore
         while (true)
         {
             lock (_sync) _scanAgain = false;
-            try
-            {
-                ScanOnce();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Warn(ex, "The local AI custom folder could not be read");
-            }
-
+            ScanOnce();
             lock (_sync)
                 if (!_scanAgain) return;
         }
@@ -107,107 +108,70 @@ internal sealed partial class LocalAiModelStore
 
     private void ScanOnce()
     {
-        var found = new List<(FileInfo File, string? Architecture)>();
-        var zips = new List<FileInfo>();
-        if (Directory.Exists(CustomFolder))
-        {
-            foreach (var file in new DirectoryInfo(CustomFolder).EnumerateFiles())
-            {
-                if (file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (Runtime is { IsReady: false } runtime && file.Length == runtime.Runtime.Size) zips.Add(file);
-                    continue;
-                }
-
-                if (!file.Extension.Equals(".gguf", StringComparison.OrdinalIgnoreCase) || LocalAiGguf.IsLaterPart(file.Name))
-                    continue;
-
-                if (!TryReadHeader(file, out var architecture)) continue;
-                found.Add((file, architecture));
-            }
-        }
-
-        // First what can be told at once, with anything that needs hashing shown as being checked.
-        var sameSize = found.Where(entry => Twin(entry.File) is not null).ToList();
-        Publish(found
-            .Select(entry => sameSize.Contains(entry) && Known(entry.File) is null
-                ? new LocalAiCustomFile(LocalAiModel.Custom(entry.File.Name, entry.File.Length), LocalAiCustomStatus.Checking)
-                : Listed(entry.File, entry.Architecture))
-            .Where(file => file is not null)
-            .ToList()!);
-
-        foreach (var zip in zips) TryInstallRuntime(zip);
-
-        foreach (var entry in sameSize)
-        {
-            var hash = HashOf(entry.File);
-            if (hash is not null && Twin(entry.File) is { } model &&
-                string.Equals(hash, model.Sha256, StringComparison.OrdinalIgnoreCase))
-                TakeIn(entry.File, model);
-        }
-
-        Publish(found
-            .Where(entry => File.Exists(entry.File.FullName))
-            .Select(entry => Listed(entry.File, entry.Architecture))
-            .Where(file => file is not null)
-            .ToList()!);
-    }
-
-    /// <summary>How a file shows in the list; null for one that is one of the list's models.</summary>
-    private LocalAiCustomFile? Listed(FileInfo file, string? architecture)
-    {
-        // A copy of a model already downloaded is that model: it is not listed a second time.
-        if (Twin(file) is { } model && Known(file) is { } hash &&
-            string.Equals(hash, model.Sha256, StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        return new LocalAiCustomFile(
-            LocalAiModel.Custom(file.Name, file.Length),
-            LocalAiGguf.IsRunnable(architecture) ? LocalAiCustomStatus.Usable : LocalAiCustomStatus.Unusable);
-    }
-
-    private void Publish(IReadOnlyList<LocalAiCustomFile> files)
-    {
-        var before = Custom;
-        Custom = files;
-        if (!before.SequenceEqual(files)) RaiseChanged();
-    }
-
-    /// <summary>The list's model of the same size, which the file may be a copy of.</summary>
-    private LocalAiModel? Twin(FileInfo file) => Catalog?.Models.FirstOrDefault(model => model.Size == file.Length);
-
-    private string? Known(FileInfo file)
-    {
-        lock (_hashes) return _hashes.GetValueOrDefault((file.FullName, file.Length, file.LastWriteTimeUtc));
-    }
-
-    private string? HashOf(FileInfo file)
-    {
-        if (Known(file) is { } known) return known;
+        var folder = CustomFolder;
+        var found = new List<LocalAiCustomFile>();
+        var readable = true;
         try
         {
-            using var stream = OpenShared(file);
-            var hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-            lock (_hashes) _hashes[(file.FullName, file.Length, file.LastWriteTimeUtc)] = hash;
-            return hash;
+            if (Directory.Exists(folder))
+            {
+                var ggufs = new DirectoryInfo(folder).EnumerateFiles()
+                    .Where(file => file.Extension.Equals(".gguf", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                foreach (var file in ggufs)
+                {
+                    if (LocalAiGguf.IsLaterPart(file.Name)) continue;
+                    if (Listed(file, ggufs) is { } listed) found.Add(listed);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // The drive went away, the folder was deleted under the look, or it is refused: shown as
+            // a location that cannot be reached until a later look reads it.
+            Log.Info("The local AI custom folder could not be read: {Message}", ex.Message);
+            readable = false;
+            found.Clear();
+        }
+
+        found.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Model.File, b.Model.File));
+        Publish(folder, found, readable);
+    }
+
+    /// <summary>How a file shows in the list; null for one to leave out for now.</summary>
+    private static LocalAiCustomFile? Listed(FileInfo file, IReadOnlyList<FileInfo> folder)
+    {
+        try
+        {
+            var parts = folder.Where(other => LocalAiGguf.IsPartOf(other.Name, file.Name)).ToList();
+            // A part still being written — or held by something else — keeps the whole model out.
+            if (parts.Any(part => !CanOpen(part))) return null;
+
+            string? architecture;
+            using (var stream = Open(file, bufferSize: 4096))
+                architecture = LocalAiGguf.ReadArchitecture(stream);
+
+            parts.ForEach(part => part.Refresh());
+            return new LocalAiCustomFile(
+                LocalAiModel.Custom(file.Name, parts.Sum(part => part.Length)),
+                LocalAiGguf.IsRunnable(architecture) ? LocalAiCustomStatus.Usable : LocalAiCustomStatus.Unusable);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // Gone between the listing and now, or locked: the next look sees how it ends up.
             return null;
         }
     }
 
-    // Read-only, and refusing to share writing: a file still being copied in stays out until it is whole.
-    private static FileStream OpenShared(FileInfo file) =>
-        new(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
+    // Read-only, and refusing to share writing: a file still being copied in fails here until it is whole.
+    private static FileStream Open(FileInfo file, int bufferSize) =>
+        new(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize);
 
-    private static bool TryReadHeader(FileInfo file, out string? architecture)
+    private static bool CanOpen(FileInfo file)
     {
-        architecture = null;
         try
         {
-            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096);
-            architecture = LocalAiGguf.ReadArchitecture(stream);
+            using var stream = Open(file, bufferSize: 1);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -216,49 +180,31 @@ internal sealed partial class LocalAiModelStore
         }
     }
 
-    /// <summary>Moves a file found to be one of the list's models into that model's folder, as downloaded.</summary>
-    private void TakeIn(FileInfo file, LocalAiModel model)
+    private void Publish(string folder, List<LocalAiCustomFile> files, bool readable)
     {
+        bool changed;
         lock (_sync)
         {
-            // Its own download is under way: that writes the same folder, so the file waits for the next look.
-            if (_download is not null && Downloading?.Id == model.Id) return;
+            // The location moved during the look: what it found is of a folder no longer used.
+            if (folder != CustomFolder) return;
+            changed = !_customScanned || readable != _customReadable || !_custom.SequenceEqual(files);
+            // The same list stays the same object: the window tells a new look by it.
+            if (changed) _custom = files;
+            _customReadable = readable;
+            _customScanned = true;
         }
 
-        if (IsDownloaded(model)) return;
-
-        try
-        {
-            var folder = FolderOf(model);
-            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); // what a failed download left
-            Directory.CreateDirectory(folder);
-            File.Move(file.FullName, PathOf(model));
-            File.WriteAllText(Path.Combine(folder, ReadyMarker), JsonSerializer.Serialize(new { sha256 = model.Sha256 }));
-            Log.Info("Local AI model {Model:l} taken in from {File}", model.Id, file.Name);
-            RaiseChanged();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Log.Warn(ex, "Local AI model {Model:l} could not be taken in from {File}", model.Id, file.Name);
-        }
+        if (changed) RaiseChanged();
     }
 
-    private void TryInstallRuntime(FileInfo zip)
+    /// <summary>The folder moved with the location: what was seen in the old one no longer holds.</summary>
+    private void ForgetCustom()
     {
-        if (Runtime is not { IsReady: false } runtime) return;
-        if (!string.Equals(HashOf(zip), runtime.Runtime.Sha256, StringComparison.OrdinalIgnoreCase)) return;
-
         lock (_sync)
-            if (_download is not null) return; // a download may be fetching the same zip
-
-        try
         {
-            runtime.InstallFrom(zip.FullName);
-            RaiseChanged();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Log.Warn(ex, "The llama.cpp zip {File} could not be installed", zip.Name);
+            _custom = [];
+            _customReadable = true;
+            _customScanned = false;
         }
     }
 }

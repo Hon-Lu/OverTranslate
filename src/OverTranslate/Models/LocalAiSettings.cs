@@ -11,6 +11,9 @@ public class LocalAiSettings
     /// <summary>The model in use, by its id in the model list; empty until one has been downloaded.</summary>
     public string ModelId { get; set; } = "";
 
+    /// <summary>Whether the settings window last showed the custom models rather than the list's.</summary>
+    public bool CustomSource { get; set; }
+
     /// <summary>Whether a screen goes as few requests as fit rather than a text at a time.</summary>
     public bool Batch { get; set; }
 
