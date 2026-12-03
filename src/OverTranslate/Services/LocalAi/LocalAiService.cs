@@ -148,7 +148,7 @@ internal sealed class LocalAiService : ILocalAiBackend
     {
         { IsCustom: true } when !Store.IsAvailable(chosen) =>
             LocalizationService.Format("S.Error.LocalAiCustomMissing", chosen.File),
-        { IsCustom: true } => LocalizationService.Get("S.Error.LocalAiNoRuntime"),
+        not null when Store.IsAvailable(chosen) => LocalizationService.Get("S.Error.LocalAiNoRuntime"),
         _ => LocalizationService.Get("S.Error.LocalAiNoModel"),
     };
 
