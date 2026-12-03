@@ -161,25 +161,26 @@ internal sealed partial class LocalAiModelStore
         Catalog is null ? [] : [.. Catalog.Models.Where(IsDownloaded)];
 
     /// <summary>
-    /// How many bytes getting <paramref name="model"/> will fetch: the model, unless it is a custom
-    /// one, and the runtime when it is not here yet. What a failed attempt already fetched is not taken off: the button says the
+    /// How many bytes getting <paramref name="model"/> will fetch: the model, unless it is here
+    /// already, and the runtime when it is not here yet. What a failed attempt already fetched is not taken off: the button says the
     /// size of the model, not the size of the rest.
     /// </summary>
-    internal long DownloadSize(LocalAiModel model) => (model.IsCustom ? 0 : model.Size) + RuntimeDownloadSize;
+    internal long DownloadSize(LocalAiModel model) => (IsAvailable(model) ? 0 : model.Size) + RuntimeDownloadSize;
 
     /// <summary>What the runtime still takes over the wire: nothing once it is here.</summary>
     internal long RuntimeDownloadSize => Runtime is { IsReady: false } runtime ? runtime.Runtime.Size : 0;
 
     /// <summary>
-    /// Fetches <paramref name="model"/> and whatever it needs, and checks it. A custom model, whose
-    /// file is the user's, only has the runtime fetched.
+    /// Fetches <paramref name="model"/> and whatever it needs, and checks it. A model already here —
+    /// downloaded before, or a custom one — only has the runtime fetched.
     /// </summary>
     /// <exception cref="OperationCanceledException">Cancelled; nothing of it is left.</exception>
     internal async Task DownloadAsync(LocalAiModel model, CancellationToken cancellationToken = default)
     {
         if (Runtime is not { } runtime) throw new InvalidOperationException("no local AI model list");
-        var fetchModel = !model.IsCustom;
-        if (model.IsCustom && !IsAvailable(model)) throw new FileNotFoundException("the custom model file is gone", PathOf(model));
+        // Not fetched again, and so not removed by a cancel either.
+        var fetchModel = !IsAvailable(model);
+        if (fetchModel && model.IsCustom) throw new FileNotFoundException("the custom model file is gone", PathOf(model));
 
         CancellationTokenSource download;
         lock (_sync)
@@ -203,7 +204,7 @@ internal sealed partial class LocalAiModelStore
 
             if (!fetchModel)
             {
-                Log.Info("Local AI custom model {Model:l}: fetched the runtime only", model.Id);
+                Log.Info("Local AI model {Model:l} was already here; fetched the runtime only", model.Id);
                 return;
             }
 

@@ -324,8 +324,8 @@ public partial class LocalAiSettingsPanel : UserControl
         LocalAiFileState.Verifying => ("S.LocalAi.ChipPreparing", "Accent"),
         LocalAiFileState.Failed => ("S.LocalAi.ChipFailed", "Error"),
         LocalAiFileState.Ready => ("S.LocalAi.ChipReady", "Success"),
-        // A custom model is here already: what is not is the runtime.
-        _ when model is { IsCustom: true } => ("S.LocalAi.ChipNoRuntime", "Warning"),
+        // The model is here already: what is not is the runtime.
+        _ when model is not null && (model.IsCustom || Service.Store.IsDownloaded(model)) => ("S.LocalAi.ChipNoRuntime", "Warning"),
         _ => ("S.LocalAi.ChipNotDownloaded", "Warning"),
     };
 
@@ -370,8 +370,8 @@ public partial class LocalAiSettingsPanel : UserControl
     private void RenderDownload(LocalAiFileState state, LocalAiModel model)
     {
         var store = Service.Store;
-        // A custom model is here already, so all there is to get is the runtime.
-        DownloadButtonText.Text = model.IsCustom
+        // With the model here already, all there is to get is the runtime.
+        DownloadButtonText.Text = model.IsCustom || store.IsDownloaded(model)
             ? LocalizationService.Format("S.LocalAi.DownloadRuntime", (int)Math.Round(store.RuntimeDownloadSize / 1e6))
             : LocalizationService.Format("S.LocalAi.Download", Gigabytes(store.DownloadSize(model)));
         // A location on a drive that is not connected: said instead of the free space, and nothing
@@ -382,7 +382,7 @@ public partial class LocalAiSettingsPanel : UserControl
         var free = store.FreeSpace();
 
         RuntimeNote.Text = LocalizationService.Format("S.LocalAi.RuntimeNote", (int)Math.Round((store.Runtime?.Runtime.Size ?? 0) / 1e6));
-        RuntimeNote.Visibility = Show(state == LocalAiFileState.NotDownloaded && store.RuntimeDownloadSize > 0 && !model.IsCustom);
+        RuntimeNote.Visibility = Show(state == LocalAiFileState.NotDownloaded && store.RuntimeDownloadSize > 0 && !store.IsAvailable(model));
 
         // The custom side has the free space under its list already.
         SpaceNote.Text = free is { } space ? LocalizationService.Format("S.LocalAi.FreeSpace", space.Drive, Whole(space.FreeBytes)) : "";

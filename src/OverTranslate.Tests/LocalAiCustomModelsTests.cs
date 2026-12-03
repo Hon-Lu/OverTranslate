@@ -419,6 +419,24 @@ public sealed class LocalAiCustomModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task ADownloadedModelWithoutTheRuntime_IsNotFetchedAgain_NorRemovedByACancel()
+    {
+        var zip = RuntimeZip();
+        var model = ListModel(ListWeights);
+        var store = Store(model, zip, runtimeReady: false);
+        Directory.CreateDirectory(store.FolderOf(model));
+        File.WriteAllBytes(store.PathOf(model), ListWeights);
+        File.WriteAllText(Path.Combine(store.FolderOf(model), "verified.json"), $"{{\"sha256\":\"{model.Sha256}\"}}");
+
+        Assert.Equal(zip.Length, store.DownloadSize(model));
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.DownloadAsync(model, cancelled.Token));
+        Assert.True(store.IsDownloaded(model));
+    }
+
+    [Fact]
     public void ACustomModelIsNeverDeletedFromTheApp()
     {
         var store = Store(ListModel(ListWeights));
