@@ -363,4 +363,14 @@ public class RealtimeBarDockTests
         Assert.InRange(body.IndexOf("handle.Close()", StringComparison.Ordinal),
             0, body.IndexOf("handle.Hide()", StringComparison.Ordinal));
     }
+
+    /// <summary>Laying the capsule out resizes the window, which draws it where it floated.</summary>
+    [Fact]
+    public void NothingIsShownWhileTheBarIsLaidOutForItsEdge()
+    {
+        var body = Body("private void ApplyModeToDock(bool wasShown)");
+
+        Assert.InRange(body.IndexOf("SlideHost.Visibility = Visibility.Hidden", StringComparison.Ordinal),
+            0, body.IndexOf("UpdateLayout();", StringComparison.Ordinal));
+    }
 }

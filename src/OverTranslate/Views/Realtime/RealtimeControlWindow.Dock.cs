@@ -287,7 +287,9 @@ public partial class RealtimeControlWindow
 
         // Into translation docked: where the capsule would have floated is where undocking goes back
         // to. Laid out and placed here rather than at SetMode's clamp, which runs after a frame has
-        // been drawn — a tucked-away bar would flash where it floated.
+        // been drawn — a tucked-away bar would flash where it floated. Resizing the window draws it
+        // too, so nothing is shown through the layout; PlaceDocked shows what the dock has to show.
+        if (_placed && IsLoaded) SlideHost.Visibility = Visibility.Hidden;
         UpdateLayout();
         _floatPosition = _position;
         PlaceDocked();
