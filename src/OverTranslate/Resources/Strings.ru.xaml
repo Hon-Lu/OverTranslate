@@ -52,7 +52,7 @@
     <!-- ── Tray menu ── -->
     <sys:String x:Key="S.Tray.OpenWindow">Открыть окно перевода</sys:String>
     <sys:String x:Key="S.Tray.RealtimeWindow">Окно перевода в реальном времени</sys:String>
-    <sys:String x:Key="S.Tray.ShowControlBar">Показать плавающую панель</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">Показать панель</sys:String>
     <sys:String x:Key="S.Tray.Settings">Настройки</sys:String>
     <sys:String x:Key="S.Tray.Exit">Выход</sys:String>
 
