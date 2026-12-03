@@ -287,12 +287,13 @@ public partial class LocalAiSettingsPanel : UserControl
         DownloadPanel.Visibility = Show(state is LocalAiFileState.NotDownloaded or LocalAiFileState.NoSpace or LocalAiFileState.NoGpu);
         ProgressPanel.Visibility = Show(state is LocalAiFileState.Downloading or LocalAiFileState.Verifying);
         FailedPanel.Visibility = Show(state == LocalAiFileState.Failed);
-        ReadyPanel.Visibility = Show(state == LocalAiFileState.Ready);
+        ReadyPanel.Visibility = Show(ShowsRun(state, model is null ? LocalAiServerState.Stopped : RunningState(model)));
 
         switch (state)
         {
             case LocalAiFileState.Missing:
                 MissingNote.Text = LocalizationService.Format("S.LocalAi.CustomMissing", model!.File);
+                RenderReady(model, restarts: false);
                 break;
             case LocalAiFileState.NotDownloaded or LocalAiFileState.NoSpace or LocalAiFileState.NoGpu:
                 RenderDownload(state, model!);
@@ -304,7 +305,7 @@ public partial class LocalAiSettingsPanel : UserControl
                 FailedText.Text = FailureText(Service.LastDownloadFailure!.Value.Error);
                 break;
             case LocalAiFileState.Ready:
-                RenderReady(model!);
+                RenderReady(model!, restarts: true);
                 break;
         }
 
@@ -435,11 +436,23 @@ public partial class LocalAiSettingsPanel : UserControl
         }
     }
 
-    private void RenderReady(LocalAiModel model)
+    /// <summary>
+    /// Whether what the model is doing is shown: when it can run, and while it still runs after its
+    /// file was taken away, which Windows allows, so that it can be released.
+    /// </summary>
+    internal static bool ShowsRun(LocalAiFileState state, LocalAiServerState server) =>
+        state == LocalAiFileState.Ready
+        || (state == LocalAiFileState.Missing && server == LocalAiServerState.Running);
+
+    // By id rather than through ActiveModel, which would go to the disk on every render.
+    private static LocalAiServerState RunningState(LocalAiModel model) =>
+        Settings.ModelId == model.Id ? Service.Host.State : LocalAiServerState.Stopped;
+
+    /// <param name="restarts">Whether the next translation would start it again once released.</param>
+    private void RenderReady(LocalAiModel model, bool restarts)
     {
         var host = Service.Host;
-        // By id rather than through ActiveModel, which would go to the disk on every render.
-        var running = Settings.ModelId == model.Id ? host.State : LocalAiServerState.Stopped;
+        var running = RunningState(model);
         var (key, dot) = running switch
         {
             LocalAiServerState.Running => ("S.LocalAi.Running", "AppSuccess"),
@@ -454,7 +467,7 @@ public partial class LocalAiSettingsPanel : UserControl
 
         var isRunning = running == LocalAiServerState.Running;
         ReleaseButton.Visibility = Show(isRunning);
-        ReleaseNote.Visibility = Show(isRunning);
+        ReleaseNote.Visibility = Show(isRunning && restarts);
         StoppedNote.Visibility = Show(running == LocalAiServerState.Stopped);
         DetailsButton.Visibility = Show(running == LocalAiServerState.Failed);
         DetailsBox.Text = host.FailureDetail;

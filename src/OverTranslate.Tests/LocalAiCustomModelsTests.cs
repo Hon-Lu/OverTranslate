@@ -199,6 +199,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
         Assert.Equal(Path.Combine(store.CustomFolder, "qwen2.5-7b-instruct.gguf"), store.PathOf(found));
         Assert.True(store.IsAvailable(found));
         Assert.True(store.CanRun(found));
+        Assert.False(store.LacksOnlyRuntime(found));
         Assert.Equal(0, store.DownloadSize(found));
     }
 
@@ -216,6 +217,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
         Assert.NotNull(gone);
         Assert.False(store.IsAvailable(gone));
         Assert.False(store.CanRun(gone));
+        Assert.False(store.LacksOnlyRuntime(gone));
         Assert.Equal("custom:renamed.gguf", Assert.Single(store.Custom).Model.Id);
         await Assert.ThrowsAsync<FileNotFoundException>(() => store.DownloadAsync(gone));
     }
@@ -415,6 +417,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
 
         Assert.True(store.IsAvailable(mine));
         Assert.False(store.CanRun(mine));
+        Assert.True(store.LacksOnlyRuntime(mine));
         Assert.Equal(zip.Length, store.DownloadSize(mine));
     }
 
@@ -429,6 +432,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
         File.WriteAllText(Path.Combine(store.FolderOf(model), "verified.json"), $"{{\"sha256\":\"{model.Sha256}\"}}");
 
         Assert.Equal(zip.Length, store.DownloadSize(model));
+        Assert.True(store.LacksOnlyRuntime(model));
 
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
@@ -507,6 +511,15 @@ public sealed class LocalAiCustomModelsTests : IDisposable
         Assert.Null(LocalAiSettingsPanel.ShownOf(Mine, customSide: false));
         Assert.Same(Listed, LocalAiSettingsPanel.ShownOf(Listed, customSide: false));
         Assert.Null(LocalAiSettingsPanel.ElsewhereOf(Listed, customSide: false));
+    }
+
+    [Fact]
+    public void AModelStillRunningWithItsFileGone_CanBeReleased()
+    {
+        Assert.True(LocalAiSettingsPanel.ShowsRun(LocalAiFileState.Missing, LocalAiServerState.Running));
+        Assert.False(LocalAiSettingsPanel.ShowsRun(LocalAiFileState.Missing, LocalAiServerState.Stopped));
+        Assert.True(LocalAiSettingsPanel.ShowsRun(LocalAiFileState.Ready, LocalAiServerState.Stopped));
+        Assert.False(LocalAiSettingsPanel.ShowsRun(LocalAiFileState.NotDownloaded, LocalAiServerState.Stopped));
     }
 
     [Fact]

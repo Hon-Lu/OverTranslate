@@ -115,6 +115,9 @@ internal sealed partial class LocalAiModelStore
     /// <summary>Whether <paramref name="model"/> can run now: it is here, and so is the runtime.</summary>
     internal bool CanRun(LocalAiModel model) => IsAvailable(model) && Runtime is { IsReady: true };
 
+    /// <summary>Whether the runtime is all that keeps <paramref name="model"/> from running.</summary>
+    internal bool LacksOnlyRuntime(LocalAiModel model) => IsAvailable(model) && Runtime is not { IsReady: true };
+
     /// <summary>The model being fetched, while one is.</summary>
     internal LocalAiModel? Downloading { get; private set; }
 
