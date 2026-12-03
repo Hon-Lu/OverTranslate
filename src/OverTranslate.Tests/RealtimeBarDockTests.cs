@@ -289,4 +289,78 @@ public class RealtimeBarDockTests
         Assert.InRange(RealtimeBarDock.MoveDuration.TotalMilliseconds, 200, 250);
         Assert.InRange(RealtimeBarDock.SlideDuration.TotalMilliseconds, 200, 250);
     }
+
+    /// <summary>
+    /// WPF does not redraw a layered window while it is being moved, so the press's own change has
+    /// to be drawn before the first step.
+    /// </summary>
+    [Fact]
+    public void AMotionHoldsStillUntilThePressHasBeenDrawn()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(200));
+
+        Assert.Null(clock.Frame(TimeSpan.FromMilliseconds(5)));
+        Assert.Null(clock.Frame(TimeSpan.FromMilliseconds(21)));
+        Assert.InRange(clock.Frame(TimeSpan.FromMilliseconds(38))!.Value, 0.01, 0.5);
+    }
+
+    /// <summary>However late the first frames come, the whole motion is still to be seen.</summary>
+    [Fact]
+    public void TimeSpentHoldingIsNotTakenOffTheMotion()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(200));
+        clock.Frame(TimeSpan.FromMilliseconds(400));
+        clock.Frame(TimeSpan.FromMilliseconds(900));
+
+        Assert.True(clock.Frame(TimeSpan.FromMilliseconds(950)) < 1);
+        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(1100)));
+        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(5000)));
+    }
+
+    private static string DockSource => File.ReadAllText(Path.Combine(
+        StringsParityTests.ProjectDirectory(), "Views", "Realtime", "RealtimeControlWindow.Dock.cs"))
+        .Replace("\r\n", "\n");
+
+    private static string Body(string signature)
+    {
+        var source = DockSource;
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        return source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+    }
+
+    /// <summary>The bar passes under the pointer on its trips; nothing on it may answer to that.</summary>
+    [Theory]
+    [InlineData("private void Dock()")]
+    [InlineData("private void Undock()")]
+    public void TheBarLetsGoOfTheMouseBeforeItTravels(string method)
+    {
+        var body = Body(method);
+
+        Assert.InRange(body.IndexOf("SetTakesMouse(false)", StringComparison.Ordinal),
+            0, body.IndexOf("Animate(", StringComparison.Ordinal));
+    }
+
+    /// <summary>Keeping the dock writes the settings file; a press must not wait for that to move.</summary>
+    [Theory]
+    [InlineData("private void Dock()")]
+    [InlineData("private void Undock()")]
+    [InlineData("private void ToggleOpen()")]
+    public void TheSettingsFileIsWrittenAfterTheMotion(string method)
+    {
+        var body = Body(method);
+
+        Assert.Contains("QueueDockChanged();", body);
+        Assert.DoesNotContain("RaiseDockChanged", body);
+    }
+
+    /// <summary>A handle hidden and shown again shows its old arrow for a frame, so it is closed instead.</summary>
+    [Fact]
+    public void AHandleNoLongerDockedIsClosedNotHidden()
+    {
+        var body = Body("private void SyncHandleVisibility()");
+
+        Assert.InRange(body.IndexOf("handle.Close()", StringComparison.Ordinal),
+            0, body.IndexOf("handle.Hide()", StringComparison.Ordinal));
+    }
 }

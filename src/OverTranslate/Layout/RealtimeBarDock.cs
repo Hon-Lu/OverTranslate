@@ -186,3 +186,35 @@ internal static class RealtimeBarDock
         from.X + (int)Math.Round((to.X - from.X) * t),
         from.Y + (int)Math.Round((to.Y - from.Y) * t));
 }
+
+/// <summary>
+/// How far one of the dock's motions has got, frame by frame. It holds still for the first
+/// <see cref="SettleFrames"/> frames: WPF does not redraw a layered window while that window is being
+/// moved, so what the press changed — the dock button's glyph, the handle's arrow — has to be on the
+/// screen before the first step, or it is not seen until the last one.
+/// </summary>
+internal sealed class RealtimeBarDockClock(TimeSpan duration)
+{
+    /// <summary>One frame to draw the change in, one to be sure it has been handed over.</summary>
+    public const int SettleFrames = 2;
+
+    private int _frames;
+    private TimeSpan _start;
+
+    /// <summary>
+    /// Told of each frame with a running time; null while still holding, then the eased progress,
+    /// 1 once the motion is over.
+    /// </summary>
+    public double? Frame(TimeSpan now)
+    {
+        if (_frames < SettleFrames)
+        {
+            // The last held frame is where the time starts: the next one is the first step.
+            if (++_frames == SettleFrames) _start = now;
+            return null;
+        }
+
+        var t = (now - _start) / duration;
+        return t >= 1 ? 1 : RealtimeBarDock.EaseOut(t);
+    }
+}

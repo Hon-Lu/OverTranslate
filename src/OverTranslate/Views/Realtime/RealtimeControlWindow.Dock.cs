@@ -51,6 +51,9 @@ public partial class RealtimeControlWindow
 
     private DockMotion? _motion;
 
+    // A change to be kept once the motion it started is over — see QueueDockChanged.
+    private bool _dockChangeQueued;
+
     /// <summary>
     /// Raised whenever the user docks, undocks, opens, tucks away or moves the docked bar, for the
     /// session to keep. Not raised by <see cref="SetDock"/>.
@@ -85,7 +88,8 @@ public partial class RealtimeControlWindow
             _dock = RealtimeBarDock.AfterShowFromTray(_dock);
             ApplyDockButton();
             if (shown) LeaveDockLayout();
-            RaiseDockChanged();
+            QueueDockChanged();
+            FlushDockChanged();
         }
 
         if (_placed) ClampIntoScreen();
@@ -135,6 +139,10 @@ public partial class RealtimeControlWindow
         FinishMotion();
         PutAwayForDock("bar docking");
 
+        // From the first step: the bar is about to pass under a pointer that is not pointing at it,
+        // and the buttons it passes must not light up and name themselves.
+        SetTakesMouse(false);
+
         _floatPosition = _position;
         var (work, scale) = DockArea();
         var centre = RealtimeBarDock.ClampCentre(
@@ -149,13 +157,12 @@ public partial class RealtimeControlWindow
 
         var from = _position;
         var to = RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale);
-        RaiseDockChanged();
+        QueueDockChanged();
 
-        Animate(RealtimeBarDock.MoveDuration, t => MoveBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
         {
             // Worked out again: the bar's width may have changed with its text on the way.
             MoveBarToHandle();
-            WindowStyles.SetClickThrough(this, true);
             Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
         });
     }
@@ -172,15 +179,16 @@ public partial class RealtimeControlWindow
 
         SyncHandleVisibility();
         ApplySlide(0);
-        WindowStyles.SetClickThrough(this, false);
+        SetTakesMouse(false);
 
         var from = _position;
         var to = ClampedIntoScreen(_floatPosition ?? _position);
-        RaiseDockChanged();
+        QueueDockChanged();
 
-        Animate(RealtimeBarDock.MoveDuration, t => MoveBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
         {
             MoveBar(to);
+            SetTakesMouse(true);
             ClampIntoScreen();
         });
     }
@@ -195,18 +203,18 @@ public partial class RealtimeControlWindow
 
         _dock = next;
         _handle?.SetOpen(next == RealtimeBarDockState.Open);
-        RaiseDockChanged();
+        QueueDockChanged();
 
         if (next == RealtimeBarDockState.Open)
         {
             MoveBarToHandle();
-            WindowStyles.SetClickThrough(this, false);
+            SetTakesMouse(true);
             Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), () => ApplySlide(0));
         }
         else
         {
             PutAwayForDock("bar tucked away");
-            WindowStyles.SetClickThrough(this, true);
+            SetTakesMouse(false);
             Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
         }
     }
@@ -235,7 +243,7 @@ public partial class RealtimeControlWindow
 
         var closed = _dock == RealtimeBarDockState.Closed;
         ApplySlide(closed ? 1 : 0);
-        WindowStyles.SetClickThrough(this, closed);
+        SetTakesMouse(!closed);
     }
 
     /// <summary>Puts the handle at its height on the edge and the bar against it.</summary>
@@ -256,7 +264,7 @@ public partial class RealtimeControlWindow
         FinishMotion();
         SyncHandleVisibility();
         ApplySlide(0);
-        WindowStyles.SetClickThrough(this, false);
+        SetTakesMouse(true);
 
         // Moved now, not left to the next clamp: the bar is about to take the other mode's width, and
         // the right edge held through that is the edge the window has at the time.
@@ -314,7 +322,16 @@ public partial class RealtimeControlWindow
     {
         if (_handle is not { } handle) return;
 
-        var wanted = DockShown && IsVisible;
+        // Not docked any more: closed rather than hidden. A hidden layered window comes back showing
+        // the last picture it had — for a frame, the arrow and the colour of the time before.
+        if (!DockShown)
+        {
+            _handle = null;
+            handle.Close();
+            return;
+        }
+
+        var wanted = IsVisible;
         if (wanted == handle.IsVisible) return;
 
         if (wanted) handle.Show();
@@ -345,8 +362,22 @@ public partial class RealtimeControlWindow
     private void CloseDock()
     {
         StopMotion();
+        FlushDockChanged();
         _handle?.Close();
         _handle = null;
+    }
+
+    /// <summary>
+    /// Keeps the change once the motion it starts is over. Keeping it writes the whole settings file
+    /// on this thread, and that belongs after the bar has answered the press, not before.
+    /// </summary>
+    private void QueueDockChanged() => _dockChangeQueued = true;
+
+    private void FlushDockChanged()
+    {
+        if (!_dockChangeQueued) return;
+        _dockChangeQueued = false;
+        RaiseDockChanged();
     }
 
     private void RaiseDockChanged()
@@ -402,6 +433,23 @@ public partial class RealtimeControlWindow
         ScreenGeometry.MoveToPhysical(this, position.X, position.Y);
     }
 
+    private void StepBar(System.Drawing.Point position)
+    {
+        if (position == _position) return;
+        _position = position;
+        ScreenGeometry.StepToPhysical(this, position.X, position.Y);
+    }
+
+    /// <summary>
+    /// Whether the mouse reaches the bar. Both halves: the window's style lets presses through to
+    /// what is underneath, and hit testing has WPF let go of a button it already thinks is hovered.
+    /// </summary>
+    private void SetTakesMouse(bool takes)
+    {
+        RootChrome.IsHitTestVisible = takes;
+        WindowStyles.SetClickThrough(this, !takes);
+    }
+
     /// <summary>
     /// How far the bar has slid into its handle: 0 all there, 1 gone. The content moves right by
     /// its layout margin and is cut off at the bar's own right edge, which is the edge that sits
@@ -430,7 +478,7 @@ public partial class RealtimeControlWindow
     private sealed class DockMotion(TimeSpan duration, Action<double> step, Action? done)
     {
         public readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
-        public readonly TimeSpan Duration = duration;
+        public readonly RealtimeBarDockClock Progress = new(duration);
         public readonly Action<double> Step = step;
         public readonly Action? Done = done;
     }
@@ -453,14 +501,10 @@ public partial class RealtimeControlWindow
     {
         if (_motion is not { } motion) return;
 
-        var t = motion.Clock.Elapsed.TotalMilliseconds / motion.Duration.TotalMilliseconds;
-        if (t >= 1)
-        {
-            CompleteMotion();
-            return;
-        }
+        if (motion.Progress.Frame(motion.Clock.Elapsed) is not { } progress) return;
 
-        motion.Step(RealtimeBarDock.EaseOut(t));
+        if (progress >= 1) CompleteMotion();
+        else motion.Step(progress);
     }
 
     // The current motion to its end, and whatever it chains on — the trip to the edge goes on into
@@ -478,6 +522,9 @@ public partial class RealtimeControlWindow
         StopMotion();
         motion.Step(1);
         motion.Done?.Invoke();
+
+        // Unless it went on into another motion, which keeps it at its own end.
+        if (_motion is null) FlushDockChanged();
     }
 
     private void StopMotion()

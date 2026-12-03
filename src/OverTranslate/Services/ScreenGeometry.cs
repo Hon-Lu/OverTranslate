@@ -106,6 +106,17 @@ internal static class ScreenGeometry
         }
     }
 
+    // One step of a window on the move: the pixels and nothing else. Every move of a layered window
+    // stops WPF drawing it and waits for the render thread, so a frame is worth one of them, not the
+    // two MoveToPhysical makes. Finish the trip with MoveToPhysical, which settles Left and Top.
+    public static void StepToPhysical(Window window, int physX, int physY)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        SetWindowPos(hwnd, IntPtr.Zero, physX, physY, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     private static void Apply(IntPtr hwnd, Rectangle bounds)
     {
         if (hwnd == IntPtr.Zero) return;
