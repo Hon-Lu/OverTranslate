@@ -197,6 +197,16 @@ public sealed record ResolvedProfile
     internal int ClearAfterEmptyReads { get; init; } = RealtimeRegionState.EmptyPassesBeforeClearing;
 
     /// <summary>
+    /// 滾動時隱藏譯文: whether a translation whose text moves too fast to follow is taken off the
+    /// screen until it stops — see <see cref="RealtimeScrollFollow.HideWhileMoving"/>.
+    /// </summary>
+    /// <remarks>
+    /// Drawing only, like 譯文對齊: <see cref="ReadsLike"/> leaves it out, and the session hands a
+    /// change of it to the running loop's follow rather than starting the block again.
+    /// </remarks>
+    internal bool HideWhileScrolling { get; init; } = true;
+
+    /// <summary>
     /// 辨識解析度, as a fraction of the block's longer side; null is 自動 — see
     /// <see cref="RealtimeDetectorSize.For"/>.
     /// </summary>
@@ -290,6 +300,7 @@ public sealed record ResolvedProfile
             },
             SettlePolls = settle,
             ClearAfterEmptyReads = filled.ClearAfterEmptyReads!.Value,
+            HideWhileScrolling = filled.HideWhileScrolling != false,
             DetectorFraction = filled.DetectorAutomatic == true ? null : filled.DetectorPercent!.Value / 100.0,
             Auto = AutoRules.Default,
             IgnoreSmallFraction = filled.IgnoreSmallPercent!.Value / 100.0,
@@ -314,9 +325,11 @@ public sealed record ResolvedProfile
 
     /// <summary>
     /// Whether a block on this mode is read exactly as on <paramref name="other"/> — every value but
-    /// 譯文對齊, which only the overlay draws with. A change of that alone is redrawn and nothing is read again.
+    /// 譯文對齊, which only the overlay draws with, and 滾動時隱藏譯文, which only the scroll follow
+    /// draws with. A change of those alone is redrawn and nothing is read again.
     /// </summary>
-    internal bool ReadsLike(ResolvedProfile other) => this with { Align = other.Align } == other;
+    internal bool ReadsLike(ResolvedProfile other) =>
+        this with { Align = other.Align, HideWhileScrolling = other.HideWhileScrolling } == other;
 
     /// <summary>One line for the log: every value this block reads with, and nothing it read.</summary>
     /// <remarks>

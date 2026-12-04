@@ -523,6 +523,9 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
             case ProfileParam.ClearAfterEmptyReads:
                 row.Check!.IsChecked = filled.ClearAfterEmptyReads == RealtimeProfile.MinClearAfterEmptyReads;
                 return;
+            case ProfileParam.HideWhileScrolling:
+                row.Check!.IsChecked = filled.HideWhileScrolling != false;
+                return;
             case ProfileParam.SettleSeconds:
             {
                 // The slider holds the figure for 手動 under 自動 too, so turning back to 手動 shows it.
@@ -556,6 +559,7 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
         Add(MainRows, TickRow(ProfileParam.FilterNumbersAndAbbreviations));
         Add(MainRows, SliderRow(ProfileParam.SettleSeconds, 0, Math.Round(RealtimeProfile.MaxSettleSeconds / PollSeconds), 1, automatic: true));
         Add(MainRows, TickRow(ProfileParam.ClearAfterEmptyReads));
+        Add(MainRows, TickRow(ProfileParam.HideWhileScrolling));
         Add(MainRows, SliderRow(ProfileParam.DetectorPercent, RealtimeProfile.MinDetectorPercent, RealtimeProfile.MaxDetectorPercent, 1, automatic: true));
         Add(AdvancedRows, SliderRow(ProfileParam.IgnoreSmallPercent, 0, RealtimeProfile.MaxIgnoreSmallPercent, 5));
         Add(AdvancedRows, SliderRow(ProfileParam.ConfidencePercent, RealtimeProfile.MinConfidencePercent, RealtimeProfile.MaxConfidencePercent, 1));
@@ -731,6 +735,7 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
             if (_showing) return;
             bool on = tick.IsChecked == true;
             if (filter) Commit(param, profile => profile.FilterNumbersAndAbbreviations = on);
+            else if (param == ProfileParam.HideWhileScrolling) Commit(param, profile => profile.HideWhileScrolling = on);
             else Commit(param, profile => profile.ClearAfterEmptyReads = on
                 ? RealtimeProfile.MinClearAfterEmptyReads
                 : RealtimeProfile.MaxClearAfterEmptyReads);

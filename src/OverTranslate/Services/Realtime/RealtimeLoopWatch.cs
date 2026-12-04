@@ -9,6 +9,12 @@ internal sealed record RegionLoop(int RegionId, Task Task, StepMarker Step)
 {
     /// <summary>Stops this loop alone — see RealtimeTranslationSession.ChangeProfiles.</summary>
     public CancellationTokenSource? Stopper { get; init; }
+
+    /// <summary>
+    /// What this loop draws through — told of 滾動時隱藏譯文 changing without the loop being
+    /// started again; see RealtimeTranslationSession.ChangeProfiles.
+    /// </summary>
+    public RealtimeScrollFollow? Follow { get; init; }
 }
 
 /// <summary>

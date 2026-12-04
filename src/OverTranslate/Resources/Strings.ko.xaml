@@ -569,6 +569,8 @@
     <sys:String x:Key="S.Realtime.ProfileSeconds">약 {0}초</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">원문이 사라지면 번역문 바로 지우기</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">원문이 사라지는 즉시 번역문을 지웁니다. 상황에 따라 번역문이 잠시 깜박일 수 있습니다.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">스크롤 중 번역문 숨기기</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrollingHint">화면이 스크롤되는 동안 번역문을 잠시 숨기고, 스크롤이 멈추면 다시 표시합니다. 이 옵션을 끄면 번역문이 원문을 따라 이동하지만, 업데이트 지연으로 위치가 잠시 어긋날 수 있습니다.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetector">인식 해상도</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorHint">작은 글자가 잘 인식되지 않으면 높이고, CPU나 GPU 부담이 너무 크면 낮추세요.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorAutoTip">이어진 글은 85%, 흩어진 텍스트는 68%로 설정합니다.</sys:String>

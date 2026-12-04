@@ -30,6 +30,7 @@ public class RealtimeProfileTests
         Assert.Equal(id, profile.Id);
         Assert.Equal(layout, profile.Layout);
         Assert.Equal(RealtimeRegionState.EmptyPassesBeforeClearing, profile.ClearAfterEmptyReads);
+        Assert.True(profile.HideWhileScrolling);
         Assert.Same(AutoRules.Default, profile.Auto);
         Assert.Same(GroupingProfile.Realtime, profile.PanelGrouping);
         Assert.Equal(0, profile.IgnoreSmallFraction);
@@ -167,6 +168,34 @@ public class RealtimeProfileTests
 
     // 原文消失後立即清除譯文 is a tick: 1 ticked, 2 not. The 3 and 4 of the slider it replaced, never
     // released, read as not ticked.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void HideWhileScrolling_FollowsThePresetUnlessSet(bool? stored, bool resolved)
+    {
+        foreach (var preset in RealtimePresets.All)
+        {
+            Assert.True(preset.HideWhileScrolling);
+            var mode = new RealtimeProfile { Id = "mine", BasedOn = preset.Id, HideWhileScrolling = stored };
+            Assert.Equal(resolved, mode.Filled().HideWhileScrolling);
+            Assert.Equal(resolved, ResolvedProfile.Resolve(mode).HideWhileScrolling);
+        }
+    }
+
+    /// <summary>
+    /// 滾動時隱藏譯文 only changes what is drawn, so a change of it alone does not start a block's
+    /// loop again — the follow is told instead.
+    /// </summary>
+    [Fact]
+    public void HideWhileScrolling_AloneReadsLikeTheModeItCameFrom()
+    {
+        var off = ResolvedProfile.Resolve(new RealtimeProfile { Id = "standard", HideWhileScrolling = false });
+        Assert.False(off.HideWhileScrolling);
+        Assert.True(off.ReadsLike(ResolvedProfile.Standard));
+        Assert.NotEqual(ResolvedProfile.Standard, off);
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(1, 1)]

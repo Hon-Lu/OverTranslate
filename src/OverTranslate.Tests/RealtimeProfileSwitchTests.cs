@@ -178,6 +178,54 @@ public class RealtimeProfileSwitchTests
             .GetField("_loops", BindingFlags.NonPublic | BindingFlags.Instance)!
             .GetValue(session)!;
 
+    /// <summary>
+    /// 滾動時隱藏譯文 (#452) only changes what is drawn: the running loop keeps reading, its follow
+    /// is told at once, and a loop started later starts on the new value too.
+    /// </summary>
+    [Fact]
+    public void Running_HideWhileScrollingAlone_ReachesTheRunningLoopWithoutStartingItAgain()
+    {
+        using var ocr = new OcrService();
+        var session = new RealtimeTranslationSession(ocr, new TranslationService());
+        session.Start([Block(0, ResolvedProfile.Standard)], Source, "ZH-HANT", TranslationProvider.Google, new NoPicture());
+        var before = Loops(session);
+        Assert.True(before[0].Follow!.HideWhileMoving);
+
+        bool changed = true;
+        var off = ResolvedProfile.Standard with { HideWhileScrolling = false };
+        var log = SessionLog(() => changed = session.ChangeProfiles([Block(0, off)]));
+        var after = Loops(session);
+
+        Assert.False(changed);
+        Assert.DoesNotContain(log, line => line.Contains("restarting"));
+        Assert.Same(before[0], after[0]);
+        Assert.False(after[0].Follow!.HideWhileMoving);
+
+        // Another change that does read differently starts the loop again, still not hiding.
+        session.ChangeProfiles([Block(0, Slow with { HideWhileScrolling = false })]);
+        var restarted = Loops(session);
+        session.Stop(releaseRecogniser: true);
+
+        Assert.NotSame(before[0], restarted[0]);
+        Assert.False(restarted[0].Follow!.HideWhileMoving);
+    }
+
+    [Fact]
+    public void Paused_HideWhileScrolling_IsWhatTheLoopsStartOnWhenResumed()
+    {
+        using var ocr = new OcrService();
+        var session = new RealtimeTranslationSession(ocr, new TranslationService());
+        session.Start([Block(0, ResolvedProfile.Standard)], Source, "ZH-HANT", TranslationProvider.Google, new NoPicture());
+        session.Pause();
+
+        session.ChangeProfiles([Block(0, ResolvedProfile.Standard with { HideWhileScrolling = false })]);
+        session.Resume();
+        var loops = Loops(session);
+        session.Stop(releaseRecogniser: true);
+
+        Assert.False(loops[0].Follow!.HideWhileMoving);
+    }
+
     [Fact]
     public void Running_OnlyTheBlockWhoseModeChanged_StartsAgain()
     {

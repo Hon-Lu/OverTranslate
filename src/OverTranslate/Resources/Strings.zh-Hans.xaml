@@ -565,6 +565,8 @@
     <sys:String x:Key="S.Realtime.ProfileSeconds">约 {0} 秒</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">原文消失后立即清除译文</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">原文消失时会立即清除译文；某些情况下译文可能会短暂闪烁。</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">滚动时隐藏译文</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrollingHint">画面滚动时暂时隐藏译文，停止滚动后再显示。关闭此选项时，译文会随原文移动，但可能因更新延迟而短暂错位。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetector">识别分辨率</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorHint">小字识别不清时调高；处理器或显卡负担太重时调低。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorAutoTip">整段文字设为 85%；零散文字设为 68%。</sys:String>

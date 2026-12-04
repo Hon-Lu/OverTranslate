@@ -534,6 +534,29 @@ public class SettingsParsingTests
     }
 
     /// <summary>
+    /// 滾動時隱藏譯文 (#452): a file from before it has no value, and reads as the preset's — on;
+    /// a mode that turned it off keeps it off.
+    /// </summary>
+    [Fact]
+    public void HideWhileScrolling_MissingReadsAsThePresetAndOffIsKept()
+    {
+        var settings = SettingsService.Parse(
+            """
+            {"Realtime":{"Profiles":[{"Id":"a","Name":"A","BasedOn":"interface","ClearAfterEmptyReads":1},
+                                     {"Id":"b","Name":"B","BasedOn":"subtitle","HideWhileScrolling":false}]}}
+            """);
+
+        var old = settings.Realtime.Profiles.Single(profile => profile.Id == "a");
+        Assert.Null(old.HideWhileScrolling);
+        Assert.True(old.Filled().HideWhileScrolling);
+        Assert.True(settings.Realtime.ResolveProfile("a").HideWhileScrolling);
+
+        var off = settings.Realtime.Profiles.Single(profile => profile.Id == "b");
+        Assert.False(off.HideWhileScrolling);
+        Assert.Equal(ResolvedProfile.Subtitle with { Id = "b", HideWhileScrolling = false }, settings.Realtime.ResolveProfile("b"));
+    }
+
+    /// <summary>
     /// 原文消失後立即清除譯文 replaced a 1–4 slider that was never released: a 3 or 4 written by it is
     /// kept in the file and reads as not ticked, the presets' 2.
     /// </summary>

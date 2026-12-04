@@ -125,15 +125,52 @@ internal sealed class RealtimeScrollFollow
     // lines are is no longer where they are.
     private bool _readAfresh;
 
+    // 滾動時隱藏譯文 — see HideWhileMoving.
+    private bool _hideWhileMoving;
+
     /// <param name="draw">
     /// Puts lines on the screen, with the cache generation they were translated under. Called
     /// while this is locked, so what reaches the screen is in the order it was decided.
     /// </param>
-    public RealtimeScrollFollow(int region, Action<IReadOnlyList<TranslatedBlock>, int> draw)
+    /// <param name="hideWhileMoving">See <see cref="HideWhileMoving"/>.</param>
+    public RealtimeScrollFollow(int region, Action<IReadOnlyList<TranslatedBlock>, int> draw, bool hideWhileMoving = true)
     {
         _region = region;
         _draw = draw;
+        _hideWhileMoving = hideWhileMoving;
     }
+
+    /// <summary>
+    /// 滾動時隱藏譯文: whether a translation whose text moves too fast to be followed on the way is
+    /// taken off the screen until it stops (true, every preset), or drawn where its text is at every
+    /// frame regardless, trailing it by up to a frame (false).
+    /// </summary>
+    /// <remarks>
+    /// Only what is drawn: the text is followed, dropped once it leaves the block or is lost, put
+    /// where it came to rest, and the picture is not read while it moves, either way. Changed under
+    /// a running loop when the mode is tuned, and what is on the screen is redrawn at once.
+    /// </remarks>
+    public bool HideWhileMoving
+    {
+        get
+        {
+            lock (_sync) return _hideWhileMoving;
+        }
+        set
+        {
+            lock (_sync)
+            {
+                if (_hideWhileMoving == value) return;
+                _hideWhileMoving = value;
+                // A translation that waited for its text to stop can be shown where the text is now.
+                Arrive();
+                Draw();
+            }
+        }
+    }
+
+    // Kept off the screen: moving, while moving text is hidden.
+    private bool Hidden(Followed text) => text.Moving && _hideWhileMoving;
 
     private sealed class Pass(long number, Followed[] texts)
     {
@@ -237,10 +274,15 @@ internal sealed class RealtimeScrollFollow
                 carried |= moved;
                 _readAfresh |= moved;
                 if (!shown) continue;
+                var shifted = text.Dx != wasAtX || text.Dy != wasAtY;
                 if (text.Gone) lost++;
-                else if (text.Moving && !wasMoving) hidden++;
-                else if (!text.Moving && (text.Dx != wasAtX || text.Dy != wasAtY)) followed++;
-                redraw |= text.Gone || text.Moving != wasMoving || (!text.Moving && (text.Dx != wasAtX || text.Dy != wasAtY));
+                else if (Hidden(text) && !wasMoving) hidden++;
+                else if (!Hidden(text) && shifted) followed++;
+                // Kept on the screen while moving, a text is redrawn wherever it moved to; hidden,
+                // only as it goes or comes back, or moves while standing.
+                redraw |= text.Gone || (_hideWhileMoving
+                    ? text.Moving != wasMoving || (!text.Moving && shifted)
+                    : shifted);
             }
 
             if (redraw)
@@ -268,7 +310,7 @@ internal sealed class RealtimeScrollFollow
     // every text in it has been found or given up. Says whether it did.
     private bool Arrive()
     {
-        if (_arriving is not { } arriving || arriving.Texts.Any(text => text.Moving && !text.Gone)) return false;
+        if (_arriving is not { } arriving || arriving.Texts.Any(text => Hidden(text) && !text.Gone)) return false;
         (_shown, _arriving) = (arriving, null);
         return true;
     }
@@ -452,7 +494,7 @@ internal sealed class RealtimeScrollFollow
 
             // Its text is still being looked for, and something is on the screen: that stays until
             // the next frame says where the text is, instead of the region blinking empty.
-            if (arrived.Texts.Any(text => text.Moving && !text.Gone) && _shown is not null)
+            if (arrived.Texts.Any(text => Hidden(text) && !text.Gone) && _shown is not null)
             {
                 _arriving = arrived;
                 return;
@@ -484,7 +526,7 @@ internal sealed class RealtimeScrollFollow
             }
 
             var text = shown.Texts[i];
-            if (text.Gone || text.Moving) continue;
+            if (text.Gone || Hidden(text)) continue;
             drawn.Add(text.Dx == 0 && text.Dy == 0 ? lines[i] : MovedBy(lines[i], text.Dx, text.Dy));
         }
         _draw(drawn, shown.Generation);

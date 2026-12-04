@@ -515,6 +515,51 @@ public class RealtimeProfileEditingTests
     public void TheTimingValuesAndTheFilterApplyToVerticalText_TheRestDoNot()
     {
         var both = RealtimeProfileEditing.All.Where(param => !RealtimeProfileEditing.IsHorizontalOnly(param));
-        Assert.Equal([ProfileParam.FilterNumbersAndAbbreviations, ProfileParam.SettleSeconds, ProfileParam.ClearAfterEmptyReads], both);
+        Assert.Equal([ProfileParam.FilterNumbersAndAbbreviations, ProfileParam.SettleSeconds, ProfileParam.ClearAfterEmptyReads,
+            ProfileParam.HideWhileScrolling], both);
+    }
+
+    // ── 滾動時隱藏譯文 (#452) ──
+
+    [Fact]
+    public void HideWhileScrolling_IsATickOnEveryDirection()
+    {
+        Assert.True(RealtimeProfileEditing.IsTick(ProfileParam.HideWhileScrolling));
+        Assert.False(RealtimeProfileEditing.IsHorizontalOnly(ProfileParam.HideWhileScrolling));
+        Assert.Contains(ProfileParam.HideWhileScrolling, RealtimeProfileEditing.Shown);
+        Assert.DoesNotContain(ProfileParam.HideWhileScrolling, RealtimeProfileEditing.Advanced);
+    }
+
+    [Fact]
+    public void HideWhileScrolling_TurnedOffCountsAsModifiedAndClearsBack()
+    {
+        var mode = Custom("a", "Mine", RealtimePresets.InterfaceId);
+        Assert.Equal(0, RealtimeProfileEditing.ModifiedCount(mode));
+
+        mode.HideWhileScrolling = false;
+        var tidy = RealtimeProfileEditing.WithoutTemplateValues(mode);
+        Assert.False(tidy.HideWhileScrolling);
+        Assert.True(RealtimeProfileEditing.IsSet(tidy, ProfileParam.HideWhileScrolling));
+        Assert.True(RealtimeProfileEditing.IsModified(tidy, ProfileParam.HideWhileScrolling));
+        Assert.Equal(1, RealtimeProfileEditing.ModifiedCount(tidy));
+
+        RealtimeProfileEditing.Clear(tidy, ProfileParam.HideWhileScrolling);
+        Assert.Null(tidy.HideWhileScrolling);
+        Assert.Equal(0, RealtimeProfileEditing.ModifiedCount(tidy));
+
+        mode.HideWhileScrolling = false;
+        Assert.Null(RealtimeProfileEditing.ResetAll(mode).HideWhileScrolling);
+    }
+
+    [Fact]
+    public void HideWhileScrolling_TurnedBackOnIsStoredAsFollowingThePreset()
+    {
+        var mode = Custom("a", "Mine");
+        mode.HideWhileScrolling = true;   // what every preset holds
+
+        var tidy = RealtimeProfileEditing.WithoutTemplateValues(mode);
+
+        Assert.Null(tidy.HideWhileScrolling);
+        Assert.False(RealtimeProfileEditing.IsModified(tidy, ProfileParam.HideWhileScrolling));
     }
 }

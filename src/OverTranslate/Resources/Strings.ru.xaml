@@ -562,6 +562,8 @@
     <sys:String x:Key="S.Realtime.ProfileSeconds">Около {0} с</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">Удалять перевод сразу после исчезновения оригинала</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">Перевод убирается сразу, как только исходный текст исчезает. Иногда перевод может ненадолго мигать.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">Скрывать перевод при прокрутке</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrollingHint">Перевод временно скрывается во время прокрутки экрана и снова появляется, когда прокрутка останавливается. Если отключить, перевод будет двигаться вместе с оригиналом, но из-за задержки обновления может ненадолго смещаться.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetector">Разрешение распознавания</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorHint">Повысьте, если мелкий текст распознаётся плохо; понизьте, если процессор или видеокарта слишком нагружены.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileDetectorAutoTip">85% для связного текста, 68% для отдельных надписей.</sys:String>

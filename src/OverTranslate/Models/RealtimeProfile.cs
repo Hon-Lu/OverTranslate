@@ -128,6 +128,18 @@ public sealed class RealtimeProfile
     public int? ClearAfterEmptyReads { get; set; }
 
     /// <summary>
+    /// 滾動時隱藏譯文: true to take a translation off the screen while its text is moving too fast
+    /// to be followed on the way, and draw it again where the text comes to rest; false to keep it
+    /// drawn where its text is at every frame, trailing it by up to a frame. Every preset holds true.
+    /// </summary>
+    /// <remarks>
+    /// Drawing only: either way the text is followed, dropped once it leaves the block or is lost,
+    /// and not read while the picture moves — see Services.Realtime.RealtimeScrollFollow. Both
+    /// directions of text.
+    /// </remarks>
+    public bool? HideWhileScrolling { get; set; }
+
+    /// <summary>
     /// 辨識解析度's 自動｜手動: true for 自動, false for <see cref="DetectorPercent"/>. Kept apart
     /// from the percentage as <see cref="SettleAutomatic"/> is from its seconds.
     /// </summary>
@@ -196,6 +208,7 @@ public sealed class RealtimeProfile
             SettleSeconds = OwnSettleSeconds is { } seconds ? Math.Min(seconds, MaxSettleSeconds) : template.SettleSeconds,
             ClearAfterEmptyReads = Math.Clamp(
                 ClearAfterEmptyReads ?? template.ClearAfterEmptyReads!.Value, MinClearAfterEmptyReads, MaxClearAfterEmptyReads),
+            HideWhileScrolling = HideWhileScrolling ?? template.HideWhileScrolling,
             DetectorAutomatic = StoredDetectorAutomatic ?? template.DetectorAutomatic,
             DetectorPercent = OwnDetectorPercent is { } percent
                 ? Math.Clamp(percent, MinDetectorPercent, MaxDetectorPercent)
@@ -374,6 +387,7 @@ public static class RealtimePresets
             SettleAutomatic = id == StandardId,
             SettleSeconds = id == SubtitleId ? 0 : ItemsSettleSeconds,
             ClearAfterEmptyReads = RealtimeProfile.MaxClearAfterEmptyReads,
+            HideWhileScrolling = true,
             DetectorAutomatic = id == StandardId,
             DetectorPercent = id == InterfaceId ? PanelPercent : StripPercent,
             IgnoreSmallPercent = 0,
