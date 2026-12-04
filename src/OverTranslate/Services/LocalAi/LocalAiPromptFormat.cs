@@ -16,6 +16,12 @@ internal static class LocalAiPromptFormat
 {
     private const string Message = "{msg}";
 
+    /// <summary>
+    /// A model of no format written here — one someone put in the custom folder. Its message goes
+    /// through the chat template in its own file instead (<see cref="LocalAiCompletion.SendChatAsync"/>).
+    /// </summary>
+    internal const string ModelTemplate = "";
+
     private static readonly Dictionary<string, string> Formats = new(StringComparer.Ordinal)
     {
         // The model turn is opened with nothing in it, which leaves thinking off: thinking is what

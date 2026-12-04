@@ -118,6 +118,7 @@
     <sys:String x:Key="S.Error.LocalAiNoGpu">未偵測到獨立顯示卡，無法使用此翻譯功能。</sys:String>
     <sys:String x:Key="S.Error.LocalAiTimeout">本機模型在 {0} 秒內沒有回應。可在「翻譯服務設定」調整逾時秒數。</sys:String>
     <sys:String x:Key="S.Error.LocalAiNoTranslation">本機模型未回傳譯文。</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">無法啟動此模型，可能是格式不受支援或顯示卡 VRAM 不足。</sys:String>
     <sys:String x:Key="S.Error.OpenAiBadUrl">OpenAI Compatible API 位址必須是有效的 HTTP 或 HTTPS 網址。</sys:String>
     <sys:String x:Key="S.Error.OpenAiNoModel">尚未指定模型名稱。請在「翻譯服務設定」中填入要使用的模型。</sys:String>
     <sys:String x:Key="S.Error.UnknownError">未知錯誤</sys:String>
@@ -739,6 +740,11 @@
     <sys:String x:Key="S.LocalAi.CardRunning">{0} · 執行中</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescHy7B">專用翻譯模型 · 針對中文翻譯最佳化</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">通用語言模型 · 涵蓋 140 多種語言</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">自訂模型</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomHint">將 .gguf 檔案放入模型資料夾即可使用。</sys:String>
+    <sys:String x:Key="S.LocalAi.Checking">確認中</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnusable">無法使用</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportNote">也可將 {0} 放入模型資料夾。</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">一般翻譯</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 翻譯</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">翻譯輔助</sys:String>

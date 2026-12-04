@@ -74,6 +74,29 @@ public class LocalAiProviderTests
     }
 
     [Fact]
+    public async Task AModelOfTheUsersOwn_IsSpokenToThroughItsOwnTemplate_WithTheSameInstruction()
+    {
+        var server = new Server((_, _) => (HttpStatusCode.OK,
+            JsonSerializer.Serialize(new { choices = new[] { new { message = new { role = "assistant", content = "你好" } } } })));
+        var listed = new Server((_, _) => Reply("你好"));
+
+        var (blocks, _) = await Provider(server, new Backend(LocalAiPromptFormat.ModelTemplate))
+            .TranslateAsync([Block("Hello")], "EN-US", "ZH-HANT", "");
+        await Provider(listed).TranslateAsync([Block("Hello")], "EN-US", "ZH-HANT", "");
+
+        Assert.Equal("你好", blocks[0].TranslatedText);
+        var body = server.Bodies[0];
+        Assert.False(body.TryGetProperty("prompt", out _));
+        var message = Assert.Single(body.GetProperty("messages").EnumerateArray());
+        Assert.Equal("user", message.GetProperty("role").GetString());
+        // The same instruction a model of the list gets, without the markers around it.
+        var wrapped = listed.Bodies[0].GetProperty("prompt").GetString()!;
+        Assert.Equal(wrapped, "<|startoftext|>" + message.GetProperty("content").GetString() + "<|extra_0|>");
+        Assert.True(body.GetProperty("max_tokens").GetInt32() > 0);
+        Assert.Equal("secret", server.Keys[0]);
+    }
+
+    [Fact]
     public async Task AStyle_GoesInsideTheInstruction_NeverOnALineOfItsOwn()
     {
         var server = new Server((_, _) => Reply("x"));

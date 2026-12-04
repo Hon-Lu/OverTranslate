@@ -38,7 +38,7 @@ internal static class LocalAiServerProcess
         var device = LocalAiGpu.ChooseDevice(await ListDevicesAsync(serverPath, token).ConfigureAwait(false), cards)
                      ?? throw new LocalAiNoGpuException("llama-server lists none of the dedicated GPUs");
 
-        var server = Running.Start(serverPath, launch.ModelPath, device);
+        var server = Running.Start(serverPath, launch.ModelPath, device, launch.Chat);
         try
         {
             await WaitHealthyAsync(server, token).ConfigureAwait(false);
@@ -164,7 +164,7 @@ internal static class LocalAiServerProcess
             }
         }
 
-        internal static Running Start(string serverPath, string modelPath, string device)
+        internal static Running Start(string serverPath, string modelPath, string device, bool chat)
         {
             var port = FreePort();
             var apiKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -174,6 +174,9 @@ internal static class LocalAiServerProcess
                 .Append(" --device ").Append(device)
                 .Append(" --host 127.0.0.1 --port ").Append(port)
                 .Append(" -c 4096 -ngl 99 -np 2 -kvu --no-webui")
+                // A model talked to through its own template is told not to think, whatever it is:
+                // a translation waits on every token of it.
+                .Append(chat ? " --reasoning off" : "")
                 .ToString();
 
             var info = Hidden(serverPath, arguments);

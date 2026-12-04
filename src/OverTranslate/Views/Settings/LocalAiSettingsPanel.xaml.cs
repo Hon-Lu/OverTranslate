@@ -47,6 +47,7 @@ public partial class LocalAiSettingsPanel : UserControl
     private DateTime _lastProgress;
     private LocalAiFileState? _shownState;
     private bool _detailsOpen;
+    private System.IO.FileSystemWatcher? _watcher;
 
     /// <summary>Deleting a model was asked for; the question is drawn over the whole panel.</summary>
     internal event EventHandler<LocalAiModel>? DeleteModelRequested;
@@ -102,6 +103,8 @@ public partial class LocalAiSettingsPanel : UserControl
 
         Render();
         _ = LoadGpusAsync();
+        WatchCustomFolder();
+        _ = Service.Store.ScanCustomAsync();
     }
 
     /// <summary>Writes what is still waiting and stops following the service.</summary>
@@ -112,6 +115,37 @@ public partial class LocalAiSettingsPanel : UserControl
         if (!_open) return;
         _open = false;
         Service.Changed -= OnServiceChanged;
+        _watcher?.Dispose();
+        _watcher = null;
+    }
+
+    /// <summary>
+    /// Looks at the custom folder again whenever something in it changes while the window is open,
+    /// so a file put there shows up in the list without reopening anything.
+    /// </summary>
+    private void WatchCustomFolder()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        var store = Service.Store;
+        if (!Services.Assets.AssetsRelocation.IsAccessible || !store.EnsureCustomFolder()) return;
+        try
+        {
+            var watcher = new System.IO.FileSystemWatcher(store.CustomFolder)
+            {
+                NotifyFilter = System.IO.NotifyFilters.FileName | System.IO.NotifyFilters.Size | System.IO.NotifyFilters.LastWrite,
+            };
+            watcher.Created += (_, _) => _ = store.ScanCustomAsync();
+            watcher.Changed += (_, _) => _ = store.ScanCustomAsync();
+            watcher.Deleted += (_, _) => _ = store.ScanCustomAsync();
+            watcher.Renamed += (_, _) => _ = store.ScanCustomAsync();
+            watcher.EnableRaisingEvents = true;
+            _watcher = watcher;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            // Without it the folder is still looked at on opening the window and the list.
+        }
     }
 
     private async Task LoadGpusAsync()
@@ -156,7 +190,7 @@ public partial class LocalAiSettingsPanel : UserControl
             model is not null,
             _gpus is not null,
             _gpus is { Count: > 0 },
-            model is not null && store.IsDownloaded(model),
+            model is not null && store.CanRun(model),
             thisOne && store.Phase == LocalAiDownloadPhase.Downloading,
             thisOne && store.Phase == LocalAiDownloadPhase.Verifying,
             model is not null && Service.LastDownloadFailure?.Model.Id == model.Id,
@@ -213,13 +247,18 @@ public partial class LocalAiSettingsPanel : UserControl
                 break;
             case LocalAiFileState.Failed:
                 FailedText.Text = FailureText(Service.LastDownloadFailure!.Value.Error);
+                // When the server cannot be reached the file can still come some other way.
+                ImportNote.Text = LocalizationService.Format("S.LocalAi.ImportNote", model!.File);
+                ImportPanel.Visibility = Show(!model.IsCustom && !Service.Store.IsAvailable(model));
                 break;
             case LocalAiFileState.Ready:
                 RenderReady(model!);
                 break;
         }
 
-        DeleteModelLink.Visibility = Show(model is not null && Service.Store.IsDownloaded(model));
+        DeleteModelLink.Visibility = Show(model is not null && !model.IsCustom && Service.Store.IsDownloaded(model));
+        // The user's own file is the user's to remove: the folder is offered in place of deleting it.
+        OpenFolderLink.Visibility = Show(model is { IsCustom: true });
     }
 
     private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
@@ -243,7 +282,8 @@ public partial class LocalAiSettingsPanel : UserControl
         var free = store.FreeSpace();
 
         RuntimeNote.Text = LocalizationService.Format("S.LocalAi.RuntimeNote", (int)Math.Round((store.Runtime?.Runtime.Size ?? 0) / 1e6));
-        RuntimeNote.Visibility = Show(state == LocalAiFileState.NotDownloaded && store.RuntimeDownloadSize > 0);
+        // A model already here is downloading only the runtime, which the button's size then is.
+        RuntimeNote.Visibility = Show(state == LocalAiFileState.NotDownloaded && store.RuntimeDownloadSize > 0 && !store.IsAvailable(model));
 
         SpaceNote.Text = free is { } space ? LocalizationService.Format("S.LocalAi.FreeSpace", space.Drive, Whole(space.FreeBytes)) : "";
         SpaceNote.Visibility = Show(state == LocalAiFileState.NotDownloaded && free is not null);
@@ -383,6 +423,12 @@ public partial class LocalAiSettingsPanel : UserControl
         rows.AddRange(catalog.Recommended.Select(item => RowFor(item, downloaded)));
         rows.Add(Heading(LocalizationService.Get("S.LocalAi.OtherVersions"), first: false));
         rows.AddRange(catalog.Others.Select(item => RowFor(item, downloaded)));
+        var custom = Service.Store.Custom;
+        if (custom.Count > 0)
+        {
+            rows.Add(Heading(LocalizationService.Get("S.LocalAi.CustomModels"), first: false));
+            rows.AddRange(custom.Select(RowForCustom));
+        }
 
         _loadingList = true;
         ModelList.ItemsSource = rows;
@@ -425,6 +471,52 @@ public partial class LocalAiSettingsPanel : UserControl
             BadgeBackground = Resource(fits ? "MangaCardReadyBg" : "AppWarningSubtle"),
             BadgeForeground = Resource(fits ? "AppSuccess" : "AppWarning"),
         };
+    }
+
+    /// <summary>Whether a file of the custom folder can be picked: one to run, no larger than the card.</summary>
+    internal static bool CanChoose(LocalAiCustomFile file, IReadOnlyList<LocalAiGpuDevice>? cards) =>
+        file.Status == LocalAiCustomStatus.Usable && Fits(file.Model, cards);
+
+    private ModelRow RowForCustom(LocalAiCustomFile file)
+    {
+        var model = file.Model;
+        var canChoose = CanChoose(file, _gpus);
+        var (badge, accent) = file.Status switch
+        {
+            LocalAiCustomStatus.Checking => (LocalizationService.Get("S.LocalAi.Checking"), true),
+            LocalAiCustomStatus.Unusable => (LocalizationService.Get("S.LocalAi.CustomUnusable"), false),
+            _ when !Fits(model, _gpus) => (LocalizationService.Get("S.LocalAi.NotEnoughVram"), false),
+            _ => ("", false),
+        };
+        return new ModelRow
+        {
+            Source = model,
+            Name = model.Name,
+            File = $"{(model.Size / 1e9).ToString("F2", CultureInfo.InvariantCulture)} GB",
+            // Nothing was measured for it: its own size is the least it takes, not an estimate.
+            Vram = "\u2014",
+            CanChoose = canChoose,
+            NameBrush = Resource(canChoose ? "AppTextPrimary" : "AppTextSecondary"),
+            Badge = badge,
+            BadgeBackground = Resource(accent ? "AppAccentSubtle" : "AppWarningSubtle"),
+            BadgeForeground = Resource(accent ? "AppAccent" : "AppWarning"),
+        };
+    }
+
+    private void ModelPickerButton_Checked(object sender, RoutedEventArgs e) => _ = Service.Store.ScanCustomAsync();
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        ModelPickerButton.IsChecked = false;
+        var store = Service.Store;
+        if (!store.EnsureCustomFolder()) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(store.CustomFolder) { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
     }
 
     private void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -29,7 +29,29 @@ internal sealed record LocalAiModel(
     [property: JsonPropertyName("sha256")] string Sha256,
     [property: JsonPropertyName("vramMiB")] int VramMiB,
     [property: JsonPropertyName("format")] string Format,
-    [property: JsonPropertyName("descriptionKey")] string? DescriptionKey);
+    [property: JsonPropertyName("descriptionKey")] string? DescriptionKey)
+{
+    /// <summary>What the id of a model someone put in the custom folder starts with; the file's name follows.</summary>
+    internal const string CustomPrefix = "custom:";
+
+    /// <summary>A file someone put in the custom folder rather than one of the list's.</summary>
+    [JsonIgnore]
+    internal bool IsCustom => Id.StartsWith(CustomPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A model from a file in the custom folder. Nothing was measured for it: its VRAM is its file's
+    /// size, the least it can take, and it talks through the chat template inside the file
+    /// (<see cref="LocalAiPromptFormat.ModelTemplate"/>).
+    /// </summary>
+    internal static LocalAiModel Custom(string fileName, long size)
+    {
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        return new LocalAiModel(
+            CustomPrefix + fileName, name, name, Recommended: false, Repo: "", File: fileName, Url: "",
+            size, Sha256: "", (int)Math.Min(int.MaxValue, (size + (1 << 20) - 1) >> 20),
+            LocalAiPromptFormat.ModelTemplate, DescriptionKey: null);
+    }
+}
 
 /// <summary>
 /// The models 本機 AI 翻譯 offers and the llama.cpp build that runs them, as shipped beside the app.

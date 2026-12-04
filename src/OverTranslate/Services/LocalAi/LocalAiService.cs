@@ -51,11 +51,11 @@ internal sealed class LocalAiService : ILocalAiBackend
     private static LocalAiSettings Settings => SettingsService.Instance.Current.LocalAi;
 
     /// <summary>The model picked in settings, downloaded or not.</summary>
-    internal LocalAiModel? ChosenModel => Store.Catalog?.Find(Settings.ModelId);
+    internal LocalAiModel? ChosenModel => Store.Find(Settings.ModelId);
 
     /// <summary>The model in use, when it is here to use.</summary>
     internal LocalAiModel? ActiveModel =>
-        Store.Catalog?.Find(Settings.ModelId) is { } model && Store.IsDownloaded(model) ? model : null;
+        Store.Find(Settings.ModelId) is { } model && Store.CanRun(model) ? model : null;
 
     /// <summary>Why the last download failed, and of which model; cleared by the next attempt.</summary>
     internal (LocalAiModel Model, Exception Error)? LastDownloadFailure
@@ -140,7 +140,7 @@ internal sealed class LocalAiService : ILocalAiBackend
     /// <summary>Closes the model now. The next translation starts it again.</summary>
     internal void Release() => Host.Release();
 
-    private LocalAiLaunch LaunchFor(LocalAiModel model) => new(model.Id, Store.PathOf(model));
+    private LocalAiLaunch LaunchFor(LocalAiModel model) => new(model.Id, Store.PathOf(model), Chat: model.IsCustom);
 
     /// <inheritdoc/>
     public async Task<LocalAiReady> ReadyAsync(CancellationToken token)
@@ -149,7 +149,8 @@ internal sealed class LocalAiService : ILocalAiBackend
         if (gpus.Count == 0)
             throw new InvalidOperationException(LocalizationService.Get("S.Error.LocalAiNoGpu"));
 
-        if (Store.Catalog is null || ActiveModel is not { } model)
+        // A model put in by hand may be here without the runtime, which only a download brings.
+        if (Store.Catalog is null || ActiveModel is not { } model || !Store.CanRun(model))
         {
             if (Store.Downloading is not null)
                 throw new InvalidOperationException(LocalizationService.Format(
@@ -168,7 +169,9 @@ internal sealed class LocalAiService : ILocalAiBackend
         }
         catch (LocalAiStartFailedException ex)
         {
-            throw new InvalidOperationException(LocalizationService.Get("S.Error.LocalAiStartFailed"), ex);
+            // Nothing was measured for a model of the user's own: a smaller one is not the only cure.
+            throw new InvalidOperationException(
+                LocalizationService.Get(model.IsCustom ? "S.Error.LocalAiCustomStartFailed" : "S.Error.LocalAiStartFailed"), ex);
         }
     }
 

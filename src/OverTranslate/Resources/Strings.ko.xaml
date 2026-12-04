@@ -113,6 +113,7 @@
     <sys:String x:Key="S.Error.LocalAiNoGpu">외장 그래픽 카드가 감지되지 않아 이 번역 기능을 사용할 수 없습니다.</sys:String>
     <sys:String x:Key="S.Error.LocalAiTimeout">로컬 모델이 {0}초 안에 응답하지 않았습니다. 번역 서비스 설정에서 시간 제한을 바꿀 수 있습니다.</sys:String>
     <sys:String x:Key="S.Error.LocalAiNoTranslation">로컬 모델이 번역문을 반환하지 않았습니다.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">이 모델을 시작하지 못했습니다. 지원되지 않는 형식이거나 VRAM이 부족할 수 있습니다.</sys:String>
     <sys:String x:Key="S.Error.OpenAiBadUrl">OpenAI 호환 API 주소는 올바른 HTTP 또는 HTTPS URL이어야 합니다.</sys:String>
     <sys:String x:Key="S.Error.OpenAiNoModel">모델 이름이 설정되지 않았습니다. 번역 서비스 설정에서 사용할 모델을 입력하세요.</sys:String>
     <sys:String x:Key="S.Error.UnknownError">알 수 없는 오류</sys:String>
@@ -719,6 +720,11 @@
     <sys:String x:Key="S.LocalAi.CardRunning">{0} · 실행 중</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescHy7B">번역 전용 모델 · 중국어 번역에 최적화</sys:String>
     <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">범용 언어 모델 · 140개 이상의 언어 지원</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">사용자 지정 모델</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomHint">.gguf 파일을 모델 폴더에 넣으면 사용할 수 있습니다.</sys:String>
+    <sys:String x:Key="S.LocalAi.Checking">확인 중</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnusable">사용 불가</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportNote">{0} 파일을 모델 폴더에 직접 넣을 수도 있습니다.</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupFree">일반 번역</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupKeyed">AI 번역</sys:String>
     <sys:String x:Key="S.Settings.ProviderGroupAids">번역 보조</sys:String>
