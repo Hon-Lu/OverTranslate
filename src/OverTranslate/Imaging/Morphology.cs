@@ -203,6 +203,10 @@ internal static unsafe class Morphology
     }
 
     /// <summary>H_a from H_{a-1}: each pixel takes the extreme of its two neighbours (and itself, at the first step).</summary>
+    // Optimised from the first call: before the runtime gets round to these loops on its own they
+    // take some ten times as long, and the first scroll of a sitting redraws through them — measured
+    // at 40–60 ms a redraw against 3–7.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Widen<T>(T* previous, T* next, int w, bool max, bool centre) where T : unmanaged, INumber<T>
     {
         if (w == 1)
@@ -230,6 +234,7 @@ internal static unsafe class Morphology
         next[w - 1] = Pick(previous[w - 2], previous[w - 1], max);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Combine<T>(T* d, T* row, int w, bool max) where T : unmanaged, INumber<T>
     {
         int x = 0;

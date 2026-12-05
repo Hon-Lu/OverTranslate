@@ -155,6 +155,8 @@ internal static unsafe class Arithmetic
         }
     }
 
+    // Optimised from the first call — see Morphology.Widen.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Row<TOp, T>(T* a, T* b, T* d, int n) where TOp : IOperation where T : unmanaged
     {
         int x = 0;
@@ -167,6 +169,7 @@ internal static unsafe class Arithmetic
         for (; x < n; x++) d[x] = TOp.Apply(a[x], b[x]);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ScalarRow<TOp, T>(T* a, T value, T* d, int n) where TOp : IOperation where T : unmanaged
     {
         int x = 0;
