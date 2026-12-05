@@ -770,7 +770,6 @@ internal sealed class MangaOcrEngine : IDisposable
             return false;
         }
 
-        var threadsBefore = cpu ? MangaCpu.ThreadIds() : null;
         try
         {
             SessionOptions Options()
@@ -799,19 +798,35 @@ internal sealed class MangaOcrEngine : IDisposable
                 return options;
             }
 
+            // On the CPU each session's pool is put below normal priority as it is made (MangaCpu).
+            int threads = MangaCpu.Threads(Environment.ProcessorCount), lowered = 0;
+            T Made<T>(int sessions, Func<T> make)
+            {
+                if (!cpu) return make();
+                var before = MangaCpu.ThreadIds();
+                var made = make();
+                lowered += MangaCpu.LowerNewRuntimeThreads(before, sessions * (threads - 1));
+                return made;
+            }
+
             _loadedOn = device;
-            using (var detectorOptions = Options())
-                _detector = new MangaTextDetector(_store.PathOf("detector"), detectorOptions);
-            using (var columnOptions = Options())
-                _columns = new MangaColumnDetector(_store.PathOf("columns"), columnOptions);
-            _recognizer = new MangaTextRecognizer(
+            _detector = Made(1, () =>
+            {
+                using var detectorOptions = Options();
+                return new MangaTextDetector(_store.PathOf("detector"), detectorOptions);
+            });
+            _columns = Made(1, () =>
+            {
+                using var columnOptions = Options();
+                return new MangaColumnDetector(_store.PathOf("columns"), columnOptions);
+            });
+            _recognizer = Made(3, () => new MangaTextRecognizer(
                 _store.PathOf("encoder"), _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"),
-                _store.PathOf("vocabulary"), Options, cpu ? null : adapter!.Value.Index);
+                _store.PathOf("vocabulary"), Options, cpu ? null : adapter!.Value.Index));
 
             if (cpu)
                 Log.Info("Manga models loaded on the CPU ({Threads} threads each, {Lowered} below normal priority) in {Ms}ms",
-                    MangaCpu.Threads(Environment.ProcessorCount), MangaCpu.LowerNewRuntimeThreads(threadsBefore!),
-                    timer.ElapsedMilliseconds);
+                    threads, lowered, timer.ElapsedMilliseconds);
             else
                 Log.Info("Manga models loaded on {Adapter} (device {Index}) in {Ms}ms",
                     adapter!.Value.Name, adapter.Value.Index, timer.ElapsedMilliseconds);

@@ -47,8 +47,9 @@ internal static class MangaCpu
     }
 
     /// <summary>
-    /// Puts the threads ONNX Runtime started since <paramref name="before"/> — the sessions' thread
-    /// pools — below normal priority, and says how many there were.
+    /// Puts the threads ONNX Runtime started since <paramref name="before"/> — the pools of the
+    /// sessions made meanwhile — below normal priority, and says how many: all
+    /// <paramref name="expected"/> of them, or none when that is not how many were found.
     /// </summary>
     /// <remarks>
     /// <para>ONNX Runtime has no setting for its threads' priority. They are told from the threads
@@ -57,10 +58,12 @@ internal static class MangaCpu
     /// session at four threads, all there), while .NET's own begin in coreclr.dll. onnxruntime.dll
     /// itself is counted too, for a build with the C runtime linked in.</para>
     ///
-    /// <para>Only threads that appeared during the load: one some other native code started in that
-    /// second would be lowered with them, which costs it nothing it needs.</para>
+    /// <para>Only threads that appeared while the sessions were made, and only when there are as
+    /// many as the pools hold: a realtime session starting at the same moment starts native threads
+    /// of its own that begin in the same place (MEASURED: 24 found for 15), and lowering those would
+    /// slow what they do. A count that does not match lowers nothing, and the load says so.</para>
     /// </remarks>
-    internal static int LowerNewRuntimeThreads(HashSet<int> before)
+    internal static int LowerNewRuntimeThreads(HashSet<int> before, int expected)
     {
         var ranges = new List<(ulong Start, ulong End)>();
         foreach (var name in new[] { "ucrtbase.dll", "onnxruntime.dll" })
@@ -71,27 +74,34 @@ internal static class MangaCpu
         }
         if (ranges.Count == 0) return 0;
 
-        int lowered = 0;
-        using var process = Process.GetCurrentProcess();
-        foreach (ProcessThread thread in process.Threads)
+        var found = new List<IntPtr>();
+        try
         {
-            if (before.Contains(thread.Id)) continue;
-            var handle = OpenThread(ThreadQueryInformation | ThreadSetInformation, false, (uint)thread.Id);
-            if (handle == IntPtr.Zero) continue;
-            try
+            using var process = Process.GetCurrentProcess();
+            foreach (ProcessThread thread in process.Threads)
             {
-                if (NtQueryInformationThread(handle, ThreadQuerySetWin32StartAddress, out var address, IntPtr.Size, IntPtr.Zero) != 0)
-                    continue;
-                if (!ranges.Any(range => (ulong)address >= range.Start && (ulong)address < range.End)) continue;
-                if (SetThreadPriority(handle, ThreadPriorityBelowNormal)) lowered++;
+                if (before.Contains(thread.Id)) continue;
+                var handle = OpenThread(ThreadQueryInformation | ThreadSetInformation, false, (uint)thread.Id);
+                if (handle == IntPtr.Zero) continue;
+                if (NtQueryInformationThread(handle, ThreadQuerySetWin32StartAddress, out var address, IntPtr.Size, IntPtr.Zero) == 0 &&
+                    ranges.Any(range => (ulong)address >= range.Start && (ulong)address < range.End))
+                    found.Add(handle);
+                else
+                    CloseHandle(handle);
             }
-            finally
-            {
-                CloseHandle(handle);
-            }
-        }
 
-        return lowered;
+            if (found.Count != expected)
+            {
+                Log.Info("ONNX Runtime threads left at normal priority: {Found} started, {Expected} expected", found.Count, expected);
+                return 0;
+            }
+
+            return found.Count(handle => SetThreadPriority(handle, ThreadPriorityBelowNormal));
+        }
+        finally
+        {
+            foreach (var handle in found) CloseHandle(handle);
+        }
     }
 
     /// <summary>
