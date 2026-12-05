@@ -1,0 +1,46 @@
+<Window x:Class="OverTranslate.Views.Realtime.RealtimeDockHandleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        AllowsTransparency="True"
+        Background="Transparent"
+        SizeToContent="Manual">
+
+    <!-- The handle the docked floating bar leaves on the right edge of the screen (#459): the bar's
+         own colour and border, rounded on the left and flush with the edge on the right. Drawn in a
+         14x44 box and stretched to the window, which is sized in pixels for the monitor it is on —
+         see RealtimeDockHandleWindow.Place — so it comes out the same on a monitor at another scale
+         from the one WPF measured it against. No Width or Height on the window for that reason:
+         WPF would size it from them at its own idea of the scale. -->
+    <Viewbox Stretch="Fill">
+        <Border x:Name="Root"
+                Width="14" Height="44"
+                Background="{DynamicResource ToolbarBg}"
+                BorderBrush="{DynamicResource ToolbarBorder}"
+                BorderThickness="1,1,0,1"
+                CornerRadius="6,0,0,6"
+                Cursor="Arrow"
+                MouseLeftButtonDown="Root_MouseLeftButtonDown"
+                MouseMove="Root_MouseMove"
+                MouseLeftButtonUp="Root_MouseLeftButtonUp"
+                LostMouseCapture="Root_LostMouseCapture">
+            <!-- The arrow is the bar's status light as well: it takes the status dot's colour, so a
+                 session that has failed shows red here with the bar tucked away. Drawn rather than
+                 typed for the reason the old collapse chevron was (#319): the font's chevrons are the
+                 thinnest marks there are at this size, and Windows 10 falls back to another font for
+                 them. The geometry is set in code. -->
+            <Path x:Name="Arrow"
+                  Width="14" Height="44"
+                  Stretch="None"
+                  StrokeThickness="1.6"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round"
+                  Stroke="{DynamicResource AppAccent}"/>
+        </Border>
+    </Viewbox>
+</Window>

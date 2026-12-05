@@ -50,6 +50,7 @@
     <!-- ── Tray menu ── -->
     <sys:String x:Key="S.Tray.OpenWindow">번역 창 열기</sys:String>
     <sys:String x:Key="S.Tray.RealtimeWindow">실시간 번역 창</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">플로팅 바 표시</sys:String>
     <sys:String x:Key="S.Tray.Settings">설정</sys:String>
     <sys:String x:Key="S.Tray.Exit">종료</sys:String>
 
@@ -437,6 +438,9 @@
     <sys:String x:Key="S.Realtime.EditBlocks">블록 편집</sys:String>
     <sys:String x:Key="S.Realtime.CollapseBar">플로팅 바 접기</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">플로팅 바 펼치기</sys:String>
+    <sys:String x:Key="S.Realtime.DockBar">오른쪽에 도킹</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">오른쪽에 도킹: 켜면 플로팅 바를 화면 오른쪽 가장자리에 도킹합니다. 화살표를 클릭해 펼치거나 접을 수 있습니다</sys:String>
+    <sys:String x:Key="S.Realtime.DockOnHint">오른쪽에 도킹: 끄면 플로팅 바를 원래 위치로 되돌립니다</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">“{0}”에 대한 결과가 없습니다</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">영역 선택을 멈추고 아래 화면 조작하기</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOn">영역 선택 다시 시작</sys:String>

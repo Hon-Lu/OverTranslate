@@ -12,9 +12,6 @@ namespace OverTranslate.Views.Realtime;
 /// <para>The card grows towards the middle of the screen: over the bar where it sits in the lower
 /// half, which is where it starts, and under it once it has been dragged up into the upper half.
 /// There is no selection here to keep clear of, and the middle is where there is room.</para>
-///
-/// <para>The collapsed capsule's dot is left to the capsule's own tooltip: it is not a button, and
-/// what a collapsed capsule shows there is the words it has no room for, not a name.</para>
 /// </remarks>
 public partial class RealtimeControlWindow
 {
@@ -62,8 +59,8 @@ public partial class RealtimeControlWindow
         Labels.Add(ProfilesBtn,
             () => LocalizationService.Get("S.Realtime.ProfileMenu"),
             () => LocalizationService.Get("S.Realtime.ProfilePanelHint"));
-        Labels.Add(CollapseBtn, () => LocalizationService.Get(
-            _collapsed ? "S.Realtime.ExpandBar" : "S.Realtime.CollapseBar"));
+        // 停駐於右側, with what a press does now under the name — from the tooltip, as 原文對照's.
+        Labels.Add(DockBtn, DockName, () => StripLeadingName(DockBtn.ToolTip as string, DockName()));
         Labels.Add(RunCloseBtn, () => LocalizationService.Get("S.Realtime.StopSession"));
     }
 

@@ -80,6 +80,21 @@
                     </StackPanel>
                 </Button>
 
+                <!-- 顯示浮動視窗列 (#459): the way back for a docked floating bar the user cannot find —
+                     undocked and put where it can be reached. Only while a realtime session is up. -->
+                <Button x:Name="ShowBarBtn"
+                        Style="{StaticResource TrayMenuItem}"
+                        Visibility="Collapsed"
+                        Click="ShowBarBtn_Click">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="14" Text="&#xE8A0;"
+                                   Width="22" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppTextSecondary}"/>
+                        <TextBlock Text="{DynamicResource S.Tray.ShowControlBar}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
                 <!-- 設定 -->
                 <Button x:Name="SettingsBtn"
                         Style="{StaticResource TrayMenuItem}"

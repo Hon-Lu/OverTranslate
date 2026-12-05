@@ -50,6 +50,7 @@
     <!-- ── Tray menu ── -->
     <sys:String x:Key="S.Tray.OpenWindow">翻訳ウィンドウを開く</sys:String>
     <sys:String x:Key="S.Tray.RealtimeWindow">リアルタイム翻訳ウィンドウ</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">フローティングバーを表示</sys:String>
     <sys:String x:Key="S.Tray.Settings">設定</sys:String>
     <sys:String x:Key="S.Tray.Exit">終了</sys:String>
 
@@ -437,6 +438,9 @@
     <sys:String x:Key="S.Realtime.EditBlocks">ブロックを編集</sys:String>
     <sys:String x:Key="S.Realtime.CollapseBar">フローティングバーを折りたたむ</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">フローティングバーを展開</sys:String>
+    <sys:String x:Key="S.Realtime.DockBar">右側にドッキング</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">右側にドッキング：オンにすると、フローティングバーを画面の右端にドッキングします。矢印をクリックして展開または折りたたみます</sys:String>
+    <sys:String x:Key="S.Realtime.DockOnHint">右側にドッキング：オフにすると、フローティングバーを元の位置に戻します</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">「{0}」は見つかりません</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">範囲選択を止めて下のアプリを操作する</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOn">範囲選択を再開</sys:String>

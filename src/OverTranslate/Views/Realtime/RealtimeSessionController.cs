@@ -260,7 +260,13 @@ internal sealed class RealtimeSessionController
         foreach (var block in _blockWindows.Values)
             if (block.IsVisible) Raise(block);
         if (_edit is { } edit) Raise(edit);
-        if (_control is { } control) Raise(control);
+        if (_control is { } control)
+        {
+            Raise(control);
+            // Its own window, owned by the bar: Windows keeps it over the bar, but said here as well
+            // so a tick never depends on that.
+            if (control.DockHandle is { IsVisible: true } handle) Raise(handle);
+        }
 
         // Every tooltip after every window: the control bar is owned by the edit layer, and
         // raising it brings the layer up too — over any tooltip of the layer's raised before it.
@@ -557,8 +563,9 @@ internal sealed class RealtimeSessionController
         control.FramingRestoreRequested += (_, id) => ApplyFraming(id, restore: true);
         control.FramingSkipRequested += (_, _) => SkipFraming();
         control.SetCompareDisplay(_compareDisplay);
-        control.SetCollapsed(SettingsService.Instance.Current.Realtime.ControlBarCollapsed);
-        control.CollapsedChanged += (_, collapsed) => SaveControlBarCollapsed(collapsed);
+        var realtime = SettingsService.Instance.Current.Realtime;
+        control.SetDock(realtime.ControlBarDocked, realtime.ControlBarDockOpen, realtime.ControlBarDockTop);
+        control.DockChanged += (_, dock) => SaveControlBarDock(dock);
         control.LanguagesChangeRequested += (_, pair) => ChangeLanguages(pair.Source, pair.Target);
         control.ProviderChangeRequested += (_, provider) => ChangeProvider(provider);
         control.AppearanceChanged += (_, _) => ApplyAppearance();
@@ -977,6 +984,7 @@ internal sealed class RealtimeSessionController
         if (_control is { } control)
         {
             AlwaysOnTop.Reassert(control);
+            if (control.DockHandle is { IsVisible: true } handle) AlwaysOnTop.Reassert(handle);
             // Says the click did something even when nothing was covering the bar, which is the
             // more common case: a user who tries this is looking for a sign of life.
             control.ShowMessage(LocalizationService.Get("S.Realtime.MovedToFront"));
@@ -1123,6 +1131,8 @@ internal sealed class RealtimeSessionController
         // holding a shortcut waiting for the screen to freeze.
         List<Window> layers = [.. _blockWindows.Values];
         layers.Add(control);
+        // The docked bar's handle goes with it: the capture is of the screen, and would freeze it in.
+        if (control.DockHandle is { IsVisible: true } handle) layers.Add(handle);
         WindowScreenPresence.HideAndWaitForScreen(layers);
 
         Log.Info("Realtime session yielded to a capture (paused by the capture: {Paused})",
@@ -1163,6 +1173,7 @@ internal sealed class RealtimeSessionController
 
         control.Show();
         AlwaysOnTop.Reassert(control);
+        if (control.DockHandle is { IsVisible: true } handle) AlwaysOnTop.Reassert(handle);
         _stayOnTop.Start();
 
         if (interlude.PauseWatching) TogglePause();
@@ -1498,12 +1509,30 @@ internal sealed class RealtimeSessionController
             block.Bounds.X + offsets[index].X, block.Bounds.Y + offsets[index].Y))];
     }
 
-    private static void SaveControlBarCollapsed(bool collapsed)
+    private static void SaveControlBarDock(RealtimeBarDockChange dock)
     {
         var settings = SettingsService.Instance;
-        if (settings.Current.Realtime.ControlBarCollapsed == collapsed) return;
-        settings.Current.Realtime.ControlBarCollapsed = collapsed;
+        var realtime = settings.Current.Realtime;
+        if (realtime.ControlBarDocked == dock.Docked &&
+            realtime.ControlBarDockOpen == dock.Open &&
+            realtime.ControlBarDockTop == dock.Top) return;
+
+        realtime.ControlBarDocked = dock.Docked;
+        realtime.ControlBarDockOpen = dock.Open;
+        realtime.ControlBarDockTop = dock.Top;
         settings.Save();
+    }
+
+    /// <summary>
+    /// The tray's 顯示浮動視窗列: the floating bar undocked and put where it can be seen and reached —
+    /// the way back for a bar docked against an edge the user can no longer find (#459).
+    /// </summary>
+    public void ShowControlBar()
+    {
+        if (_control is not { } control) return;
+
+        Log.Info("Realtime bar shown from the tray");
+        control.ShowFromTray();
     }
 
     /// <summary>

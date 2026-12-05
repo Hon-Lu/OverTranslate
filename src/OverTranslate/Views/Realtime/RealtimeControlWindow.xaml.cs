@@ -126,10 +126,6 @@ public partial class RealtimeControlWindow : Window
     // What the session last said through SetBusy; the dot also pulses while the models load.
     private bool _busy;
 
-    // Whether the capsule is folded down to its dot, toggle and ✕. Edit mode ignores it: the bar
-    // there is the framing controls, every one of which is in use while framing.
-    private bool _collapsed;
-
     // Whether the edit layer is still taking the mouse. Owned here rather than by the layer: the
     // button that changes it lives on this bar, and the bar has to say so in its own hint text.
     private bool _crosshairEnabled = true;
@@ -178,7 +174,7 @@ public partial class RealtimeControlWindow : Window
         ApplyPauseButton();
         ApplyHideButton();
         ApplyCrosshairButton();
-        ApplyCollapsed();
+        ApplyDockButton();
         RestoreText();
         InitializeLabels();
 
@@ -191,6 +187,7 @@ public partial class RealtimeControlWindow : Window
         Closed += (_, _) =>
         {
             _scaleFixupSettle.Stop();
+            CloseDock();
             ClosePanel("bar closed");
             CloseAppearance();
             CloseProfiles();
@@ -201,6 +198,9 @@ public partial class RealtimeControlWindow : Window
         // would be a panel for a bar that is not there. The same for 顯示外觀 and 翻譯區域預設.
         IsVisibleChanged += (_, _) =>
         {
+            // The handle goes and comes back with the bar: a capture standing the session down hides
+            // the bar, and the handle of a bar that is not there would open nothing.
+            SyncHandleVisibility();
             if (IsVisible) return;
             ClosePanel("bar hidden");
             CloseAppearance();
@@ -269,12 +269,6 @@ public partial class RealtimeControlWindow : Window
     /// to reach whichever layers are up, none of which this window owns.
     /// </summary>
     public event EventHandler? CompareDisplayToggleRequested;
-
-    /// <summary>
-    /// Raised with the capsule's new state when the user collapses or expands it, for the session
-    /// to keep between sittings. Not raised by <see cref="SetCollapsed"/>.
-    /// </summary>
-    public event EventHandler<bool>? CollapsedChanged;
 
     /// <summary>
     /// Raised with the pair the user picked in the translation panel — the half they did not touch
@@ -523,15 +517,14 @@ public partial class RealtimeControlWindow : Window
         if (!_messageShowing) RestoreText();
     }
 
-    // The service and the pair in a line: the button's name for a screen reader, and the collapsed
-    // capsule's tooltip. The label card works it out as it opens — see TranslationButtonTitle.
+    // The service and the pair in a line: the button's name for a screen reader. The label card
+    // works it out as it opens — see TranslationButtonTitle.
     private string Summary() => RealtimeTranslationButtonRule.Summary(
         Models.LanguageData.GetProviderDisplay(_provider), SourceLangText.Text, TargetLangText.Text);
 
     private void ApplySummary()
     {
         System.Windows.Automation.AutomationProperties.SetName(TranslationBtn, Summary());
-        UpdateCollapsedToolTip();
     }
 
     /// <summary>
@@ -605,6 +598,7 @@ public partial class RealtimeControlWindow : Window
 
     public void SetMode(RealtimeControlMode mode)
     {
+        var dockWasShown = DockShown;
         _mode = mode;
         ClosePanel($"mode {mode}");
         CloseAppearance();
@@ -631,6 +625,9 @@ public partial class RealtimeControlWindow : Window
         _failure.Set(null);
         RestoreText();
         SetBusy(false);
+
+        // Framing floats; a docked capsule goes back to its edge — see ApplyModeToDock.
+        ApplyModeToDock(dockWasShown);
 
         // The capsule is far narrower than the bar, so the window's size changes under a position
         // that was valid for the other mode.
@@ -675,84 +672,6 @@ public partial class RealtimeControlWindow : Window
         }
     }
 
-    /// <summary>
-    /// Folds the running capsule down to its dot, the expand button and ✕, or opens it again.
-    /// </summary>
-    /// <remarks>
-    /// <para>For a session left running over a game or a video, where even the capsule is in the
-    /// way. What stays is chosen so collapsed is a state the user can live in rather than pass
-    /// through: the dot still pulses and still turns red on a failure, which is the one thing worth
-    /// noticing from across the screen, and ✕ is there so ending the session does not mean opening
-    /// it first. Everything else — the translation button, 截圖翻譯, 暫停, 編輯 — is one press away. 暫停 is
-    /// left out on purpose: it has its own shortcut, and a fourth button would undo most of what
-    /// collapsing saves.</para>
-    ///
-    /// <para>The words the capsule would have shown move to its tooltip, so a red dot can still be
-    /// read without expanding. No size animation: this is a layered window, and stepping its size
-    /// frame by frame costs more than the motion is worth. The right edge is pinned as the width
-    /// changes, so the toggle and ✕ stay under the pointer either way.</para>
-    /// </remarks>
-    public void SetCollapsed(bool collapsed)
-    {
-        if (_collapsed == collapsed) return;
-        _collapsed = collapsed;
-        ApplyCollapsed();
-    }
-
-    // In the glyph's 14×14 box: 4.5 wide and 10 tall, centred on (7, 7) so the ink sits on the
-    // button's centre in both directions.
-    private static readonly Geometry CollapseChevron = FreezeGeometry("M4.75,2 L9.25,7 L4.75,12");
-    private static readonly Geometry ExpandChevron = FreezeGeometry("M9.25,2 L4.75,7 L9.25,12");
-
-    private static Geometry FreezeGeometry(string data)
-    {
-        var geometry = Geometry.Parse(data);
-        geometry.Freeze();
-        return geometry;
-    }
-
-    private void ApplyCollapsed()
-    {
-        RunDetails.Visibility = _collapsed ? Visibility.Collapsed : Visibility.Visible;
-        CollapsedDot.Visibility = _collapsed ? Visibility.Visible : Visibility.Collapsed;
-
-        // › to fold towards the right edge, ‹ to grow back out to the left.
-        CollapseGlyph.Data = _collapsed ? ExpandChevron : CollapseChevron;
-        var label = LocalizationService.Get(_collapsed ? "S.Realtime.ExpandBar" : "S.Realtime.CollapseBar");
-        CollapseBtn.ToolTip = label;
-        System.Windows.Automation.AutomationProperties.SetName(CollapseBtn, label);
-
-        UpdateCollapsedToolTip();
-
-        // Its button has gone with the rest of the capsule.
-        if (_collapsed)
-        {
-            ClosePanel("bar collapsed");
-            CloseAppearance();
-            CloseProfiles();
-            CloseFramings();
-        }
-    }
-
-    /// <summary>
-    /// Puts whatever the capsule's text slot is saying on the capsule's tooltip while that slot is
-    /// hidden. The buttons keep their own tooltips; this one answers for the dot and the space
-    /// around it.
-    /// </summary>
-    private void UpdateCollapsedToolTip()
-    {
-        if (!_collapsed)
-        {
-            RunPanel.ToolTip = null;
-            return;
-        }
-
-        var status = RunStatusText.Visibility == Visibility.Visible ? RunStatusText.Text
-            : _isPaused ? PausedStatus
-            : null;
-        RunPanel.ToolTip = status is null ? Summary() : $"{status} · {Summary()}";
-    }
-
     // Spaced either side of the slash: at 12px the bare 1/1 reads as one glyph cluster rather than
     // as a count out of a limit, which is the one thing this line is here to say. Named, too: the
     // limit is no longer one the user set on the page, so a bare 1 / 3 could as well be a step or a
@@ -772,25 +691,22 @@ public partial class RealtimeControlWindow : Window
         // A pass cancelled by 暫停 can report itself busy on its way out; the dot is saying
         // something else now.
         var pulsing = (_busy || _isLoadingModels) && !_isPaused;
-        foreach (var dot in new UIElement[] { StatusDot, CollapsedDot })
+        if (pulsing)
         {
-            if (pulsing)
+            StatusDot.BeginAnimation(OpacityProperty, new DoubleAnimation
             {
-                dot.BeginAnimation(OpacityProperty, new DoubleAnimation
-                {
-                    From = 1,
-                    To = 0.3,
-                    Duration = new Duration(TimeSpan.FromMilliseconds(620)),
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
-                continue;
-            }
-
-            dot.BeginAnimation(OpacityProperty, null);
-            dot.Opacity = 1;
+                From = 1,
+                To = 0.3,
+                Duration = new Duration(TimeSpan.FromMilliseconds(620)),
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            });
+            return;
         }
+
+        StatusDot.BeginAnimation(OpacityProperty, null);
+        StatusDot.Opacity = 1;
     }
 
     /// <summary>
@@ -822,7 +738,6 @@ public partial class RealtimeControlWindow : Window
             // a glance from across a full-screen window, so a failure is worth spending its colour
             // on; it goes back to accent when the message does.
             SetDotState(kind == RealtimeMessageKind.Failure);
-            UpdateCollapsedToolTip();
         }
 
         _messageShowing = true;
@@ -862,6 +777,7 @@ public partial class RealtimeControlWindow : Window
     {
         Topmost = false;
         Topmost = true;
+        if (_handle is { IsVisible: true } handle) AlwaysOnTop.Reassert(handle);
         if (_appearance is { } panel) AlwaysOnTop.Reassert(panel);
         if (_panel is { } translation) AlwaysOnTop.Reassert(translation);
     }
@@ -881,7 +797,6 @@ public partial class RealtimeControlWindow : Window
 
         ApplyRunBody(null);
         SetDotState(failed: false);
-        UpdateCollapsedToolTip();
     }
 
     /// <summary>
@@ -1422,7 +1337,10 @@ public partial class RealtimeControlWindow : Window
             ? "AppError"
             : _isPaused ? "AppTextSecondary" : "AppAccent";
         StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
-        CollapsedDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+
+        // The docked handle's arrow is the same light, for a bar tucked away behind it (#459).
+        _dotBrushKey = brush;
+        _handle?.SetArrowBrush(brush);
     }
 
     private void ApplyPauseButton()
@@ -1489,6 +1407,13 @@ public partial class RealtimeControlWindow : Window
 
     private void ClampIntoScreen()
     {
+        // Docked, the place is the edge — and the height along it the user picked.
+        if (DockShown)
+        {
+            PlaceDocked();
+            return;
+        }
+
         int x = Math.Clamp(
             _position.X, _screenBounds.Left, Math.Max(_screenBounds.Left, _screenBounds.Right - PhysicalWidth));
         int y = Math.Clamp(
@@ -1511,6 +1436,9 @@ public partial class RealtimeControlWindow : Window
         // for the lists: put away rather than dragged along, where the bar could end up under it.
         CloseAppearance();
         CloseProfiles();
+
+        // Docked, the bar stays against its handle: the handle is what moves it, up and down the edge.
+        if (DockShown) return;
 
         _isDragging = true;
         _dragStartMouse = System.Windows.Forms.Control.MousePosition;
@@ -1560,12 +1488,6 @@ public partial class RealtimeControlWindow : Window
         RestoreText();
 
         CrosshairToggleRequested?.Invoke(this, _crosshairEnabled);
-    }
-
-    private void CollapseBtn_Click(object sender, RoutedEventArgs e)
-    {
-        SetCollapsed(!_collapsed);
-        CollapsedChanged?.Invoke(this, _collapsed);
     }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);

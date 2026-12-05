@@ -49,6 +49,7 @@
     <!-- ── Tray menu ── -->
     <sys:String x:Key="S.Tray.OpenWindow">Open translation window</sys:String>
     <sys:String x:Key="S.Tray.RealtimeWindow">Realtime window</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">Show floating bar</sys:String>
     <sys:String x:Key="S.Tray.Settings">Settings</sys:String>
     <sys:String x:Key="S.Tray.Exit">Exit</sys:String>
 
@@ -433,6 +434,9 @@ Actually used this time: {2}</sys:String>
     <sys:String x:Key="S.Realtime.EditBlocks">Edit blocks</sys:String>
     <sys:String x:Key="S.Realtime.CollapseBar">Collapse the floating bar</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">Expand the floating bar</sys:String>
+    <sys:String x:Key="S.Realtime.DockBar">Dock to the right</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">Dock to the right: turn on to dock the floating bar to the right edge of the screen; click the arrow to expand or collapse it</sys:String>
+    <sys:String x:Key="S.Realtime.DockOnHint">Dock to the right: turn off to return the floating bar to its original position</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">No results for “{0}”</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">Pause framing and use the app underneath</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOn">Resume framing</sys:String>

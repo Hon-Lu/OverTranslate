@@ -49,6 +49,7 @@
     <!-- ── Tray menu ── -->
     <sys:String x:Key="S.Tray.OpenWindow">打开翻译窗口</sys:String>
     <sys:String x:Key="S.Tray.RealtimeWindow">实时翻译窗口</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">显示浮动窗口栏</sys:String>
     <sys:String x:Key="S.Tray.Settings">设置</sys:String>
     <sys:String x:Key="S.Tray.Exit">退出</sys:String>
 
@@ -433,6 +434,9 @@
     <sys:String x:Key="S.Realtime.EditBlocks">编辑翻译区块</sys:String>
     <sys:String x:Key="S.Realtime.CollapseBar">收起浮动窗口栏</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">展开浮动窗口栏</sys:String>
+    <sys:String x:Key="S.Realtime.DockBar">停靠于右侧</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">停靠于右侧：开启后，浮动窗口栏将停靠于屏幕右侧，点击箭头可展开或收起</sys:String>
+    <sys:String x:Key="S.Realtime.DockOnHint">停靠于右侧：关闭后，浮动窗口栏将恢复至原来的位置</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">找不到“{0}”</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">暂停框选，改为操作下方画面</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOn">恢复框选</sys:String>
