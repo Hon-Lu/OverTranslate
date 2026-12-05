@@ -546,7 +546,10 @@ public partial class RealtimeBlockWindow : Window
         // very number the hiding was meant to leave on show. So it is drawn as it always was.
         // Covered means covered enough that it could no longer be read (see HidesRow): a box that
         // only reaches into the margin of the row below leaves that row's figures as they are.
-        HashSet<int> leftOut = [.. Enumerable.Range(0, _lines.Count).Where(index => _lines[index].Hidden)];
+        // A line with no place on the page (DrawableBox) is left out the same way, so the repair
+        // under the bands is not asked to erase it either.
+        HashSet<int> leftOut = [.. Enumerable.Range(0, _lines.Count)
+            .Where(index => _lines[index].Hidden || !DrawableBox.Holds(_lines[index]))];
         var visuals = BuildVisuals(canvasWidth, canvasHeight, frame, leftOut).ToList();
         if (leftOut.Count > 0)
         {
@@ -1120,6 +1123,7 @@ public partial class RealtimeBlockWindow : Window
             // above and every neighbour's room below still counts it.
             if (leftOut.Contains(lineIndex)) continue;
             if (string.IsNullOrWhiteSpace(block.TranslatedText)) continue;
+            if (!DrawableBox.Holds(block)) continue;
 
             // RunsAcross is the reading stage saying this block is horizontal writing that happened
             // to be on a vertical page — a name plate, a caption box, a scene label. It falls

@@ -564,6 +564,9 @@ public partial class OverlayWindow : Window
             if (string.IsNullOrWhiteSpace(block.TranslatedText)) continue;
             // Left as it is on screen, but still counted as a neighbour — see TranslatedBlock.Hidden.
             if (block.Hidden) continue;
+            // No place on the page to draw it — see DrawableBox. Skipped here, not taken out of the
+            // list, so every other block keeps the index its piece is tracked by.
+            if (!DrawableBox.Holds(block)) continue;
             using var piece = TrackPiece(index);
             // Before the tilt: a turned column group is still a column group, and what decides how
             // it is set across is its shape, not its angle.
@@ -1218,6 +1221,7 @@ public partial class OverlayWindow : Window
             if (string.IsNullOrWhiteSpace(block.TranslatedText))
                 continue;
             if (block.Hidden) continue;
+            if (!DrawableBox.Holds(block)) continue;
             using var piece = TrackPiece(index);
             // Horizontal writing on a vertical page, or a target not written downwards: the
             // ordinary path sets it across.
@@ -1545,16 +1549,19 @@ public partial class OverlayWindow : Window
         IReadOnlySet<int> filtered = ReferenceEquals(_filteredSource, _currentOcrBlocks) ? _filteredGroups : new HashSet<int>();
         var groups = OcrDebugBoxes.GroupBoxes(_currentOcrBlocks);
 
+        // A box that is no place on the page is left undrawn — see DrawableBox. Here too, by index,
+        // so the grey of a left-out group still lands on its own box.
         if (debug.ShowGroupBoxes)
             for (var i = 0; i < groups.Count; i++)
-                DebugCanvas.Children.Add(CreateDebugBox(groups[i], selScreenX, selScreenY,
-                    filtered.Contains(i) ? FilteredGroupBoxColor : TextGroupBoxColor, dashed: true));
+                if (DrawableBox.Holds(groups[i]))
+                    DebugCanvas.Children.Add(CreateDebugBox(groups[i], selScreenX, selScreenY,
+                        filtered.Contains(i) ? FilteredGroupBoxColor : TextGroupBoxColor, dashed: true));
 
         // A left-out group's lines are grey too, thin and solid as every line box is: one rule for
         // both kinds of box, grey is left out. A paler blue was tried and vanished over blue pictures.
         if (debug.ShowLineBoxes)
             for (var i = 0; i < _currentOcrBlocks.Count; i++)
-                foreach (var box in OcrDebugBoxes.LineBoxes([_currentOcrBlocks[i]]))
+                foreach (var box in OcrDebugBoxes.LineBoxes([_currentOcrBlocks[i]]).Where(DrawableBox.Holds))
                     DebugCanvas.Children.Add(CreateDebugBox(box, selScreenX, selScreenY,
                         filtered.Contains(i) ? FilteredGroupBoxColor : OcrLineBoxColor, dashed: false));
 

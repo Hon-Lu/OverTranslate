@@ -162,11 +162,16 @@ internal static class AcrossInColumnsLayout
         Func<string, double, double?, Size> measure,
         bool keepSize = false)
     {
-        sourceWidth = Math.Max(1, sourceWidth);
-        sourceHeight = Math.Max(1, sourceHeight);
-        emergencyFontSize = Math.Max(1, emergencyFontSize);
-        readableFontSize = Math.Max(emergencyFontSize, readableFontSize);
-        preferredFontSize = Math.Max(readableFontSize, preferredFontSize);
+        // Every figure finite before any is measured. Math.Max lets NaN through, and the measurement
+        // is a TextBlock's, which refuses a NaN width outright (#454); an infinite one would leave
+        // the bisection below halving a span that never shrinks. The callers keep such a block away
+        // from here (DrawableBox) — this is the layout not trusting that it always will.
+        sourceWidth = AtLeast(1, sourceWidth);
+        sourceHeight = AtLeast(1, sourceHeight);
+        emergencyFontSize = AtLeast(1, emergencyFontSize);
+        readableFontSize = AtLeast(emergencyFontSize, readableFontSize);
+        preferredFontSize = AtLeast(readableFontSize, preferredFontSize);
+        room = new(AtLeast(0, room.Left), AtLeast(0, room.Right), AtLeast(0, room.Below));
 
         double widest = sourceWidth + room.Left + room.Right;
         double comfortable = keepSize ? widest : Math.Min(widest, sourceWidth + preferredFontSize * 2);
@@ -244,6 +249,9 @@ internal static class AcrossInColumnsLayout
 
             return (size, high, highHeight);
         }
+
+        // The floor for anything that is not a finite number.
+        static double AtLeast(double floor, double value) => double.IsFinite(value) ? Math.Max(floor, value) : floor;
 
         double LongestWord(double size)
         {
