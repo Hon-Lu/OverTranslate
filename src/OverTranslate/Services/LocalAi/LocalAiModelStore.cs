@@ -91,6 +91,7 @@ internal sealed partial class LocalAiModelStore
             Runtime?.Relocate(runtimeRoot);
         }
 
+        ForgetCustom();
         RaiseChanged();
     }
 
@@ -104,10 +105,7 @@ internal sealed partial class LocalAiModelStore
 
     internal string PathOf(LocalAiModel model) => Path.Combine(FolderOf(model), model.File);
 
-    /// <summary>
-    /// Where someone puts a model of their own, or one of the list's fetched some other way
-    /// (<see cref="ScanCustomAsync"/>).
-    /// </summary>
+    /// <summary>Where someone puts models of their own (<see cref="ScanCustomAsync"/>).</summary>
     internal string CustomFolder => Path.Combine(Root, "custom");
 
     /// <summary>Whether <paramref name="model"/> is here to run: downloaded, or a file in the custom folder.</summary>
@@ -116,6 +114,9 @@ internal sealed partial class LocalAiModelStore
 
     /// <summary>Whether <paramref name="model"/> can run now: it is here, and so is the runtime.</summary>
     internal bool CanRun(LocalAiModel model) => IsAvailable(model) && Runtime is { IsReady: true };
+
+    /// <summary>Whether the runtime is all that keeps <paramref name="model"/> from running.</summary>
+    internal bool LacksOnlyRuntime(LocalAiModel model) => IsAvailable(model) && Runtime is not { IsReady: true };
 
     /// <summary>The model being fetched, while one is.</summary>
     internal LocalAiModel? Downloading { get; private set; }
@@ -163,8 +164,8 @@ internal sealed partial class LocalAiModelStore
         Catalog is null ? [] : [.. Catalog.Models.Where(IsDownloaded)];
 
     /// <summary>
-    /// How many bytes getting <paramref name="model"/> will fetch: the model, and the runtime when it
-    /// is not here yet. What a failed attempt already fetched is not taken off: the button says the
+    /// How many bytes getting <paramref name="model"/> will fetch: the model, unless it is here
+    /// already, and the runtime when it is not here yet. What a failed attempt already fetched is not taken off: the button says the
     /// size of the model, not the size of the rest.
     /// </summary>
     internal long DownloadSize(LocalAiModel model) => (IsAvailable(model) ? 0 : model.Size) + RuntimeDownloadSize;
@@ -174,12 +175,13 @@ internal sealed partial class LocalAiModelStore
 
     /// <summary>
     /// Fetches <paramref name="model"/> and whatever it needs, and checks it. A model already here —
-    /// put in the custom folder — only has the runtime fetched.
+    /// downloaded before, or a custom one — only has the runtime fetched.
     /// </summary>
     /// <exception cref="OperationCanceledException">Cancelled; nothing of it is left.</exception>
     internal async Task DownloadAsync(LocalAiModel model, CancellationToken cancellationToken = default)
     {
         if (Runtime is not { } runtime) throw new InvalidOperationException("no local AI model list");
+        // Not fetched again, and so not removed by a cancel either.
         var fetchModel = !IsAvailable(model);
         if (fetchModel && model.IsCustom) throw new FileNotFoundException("the custom model file is gone", PathOf(model));
 

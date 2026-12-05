@@ -610,6 +610,8 @@ public partial class SettingsPage : UserControl
             (null, { } model) when service.Host.State == Services.LocalAi.LocalAiServerState.Running =>
                 (LocalizationService.Format("S.LocalAi.CardRunning", model.ShortName), "AppSuccess"),
             (null, { } model) => (LocalizationService.Format("S.LocalAi.CardReady", model.ShortName), "AppSuccess"),
+            _ when service.ChosenModel is { } chosen && service.Store.LacksOnlyRuntime(chosen) =>
+                (LocalizationService.Get("S.LocalAi.ChipNoRuntime"), "AppWarning"),
             _ => (LocalizationService.Get("S.LocalAi.CardNoModel"), "AppWarning"),
         };
 
