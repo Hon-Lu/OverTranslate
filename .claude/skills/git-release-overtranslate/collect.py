@@ -2,14 +2,17 @@
 
     python .claude/skills/git-release-overtranslate/collect.py <from-tag> <to-tag>
 
-輸出三段：合併進來的 PR 分支（功能的天然分組）、留下來的 feat/fix commit、
-以及被濾掉的數量。發布說明是寫給使用者看的，所以這裡濾掉的是他們感覺不到的
+輸出四段：合併進來的 PR 分支（功能的天然分組）、外部貢獻者、留下來的
+feat/fix commit，以及被濾掉的數量。發布說明是寫給使用者看的，所以這裡濾掉的是他們感覺不到的
 改動——重構、測試、文件、內部量測工具。濾掉的只印數量不印內容：真的要看，
 `git log` 就在手邊，把幾十行雜訊印在正文旁邊只會讓人重新讀一遍。
 """
 import re
 import subprocess
 import sys
+
+# 倉庫擁有者。合併訊息「from <帳號>/<分支>」的帳號不是它，就是從 fork 來的外部貢獻。
+OWNER = "Hon-Lu"
 
 # 只動內部結構的類型。fix 與 feat 一律留著，由人判斷。
 NOISE_TYPES = ("chore:", "test:", "docs:", "refactor:", "style:", "build:", "ci:")
@@ -48,6 +51,12 @@ def main():
     merges = [l for l in run("log", "--oneline", "--no-decorate", "--merges", rng).splitlines()
               if "from" in l]
 
+    contributors = []
+    for line in merges:
+        m = re.search(r"#(\d+) from ([^/\s]+)/", line)
+        if m and m.group(2).lower() != OWNER.lower():
+            contributors.append((m.group(2), m.group(1)))
+
     kept, dropped = [], 0
     for line in lines:
         msg = line.split(" ", 1)[1] if " " in line else ""
@@ -63,6 +72,10 @@ def main():
     print(f"## 合併進來的分支（{len(merges)}）\n")
     for line in merges:
         print("  " + re.sub(r"Merge pull request ", "", line))
+
+    print(f"\n## 外部貢獻者（{len(contributors)}）\n")
+    for login, pr in contributors:
+        print(f"  @{login}  #{pr}")
 
     print(f"\n## 使用者看得到的變更（{len(kept)}）\n")
     for line in kept:
