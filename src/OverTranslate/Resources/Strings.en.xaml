@@ -836,7 +836,12 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Settings.NotePrefix" xml:space="preserve">Note: </sys:String>
     <sys:String x:Key="S.Settings.ModelsLocationHint">You can change the model location under Advanced on the Settings page.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDesc2">Needs 1 GB of VRAM; 2 GB recommended.</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">No DirectX 12 GPU; standard recognition is used.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">No DirectX 12 GPU; runs on the CPU, more slowly.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1Cpu">Made for vertical Japanese manga: fuller.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Cpu">Slower on the CPU.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDevice">Run on</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceGpu">GPU</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceCpu">CPU</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureVertical">Vertical Japanese</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureMissed">Fewer misses</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureFast">Faster</sys:String>
@@ -851,7 +856,6 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDisabled">Off</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsNoGpu">Unavailable</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFailed">Download failed</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsUnsupported">Not supported</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsOutdated">Update available</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsUpdated">Models updated. Using the default model for now.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsProgress">{0} / {1} MB · {2}%</sys:String>

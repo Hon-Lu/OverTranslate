@@ -830,7 +830,12 @@
     <sys:String x:Key="S.Settings.NotePrefix" xml:space="preserve">Примечание: </sys:String>
     <sys:String x:Key="S.Settings.ModelsLocationHint">Расположение моделей можно изменить на странице настроек в разделе «Дополнительно».</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDesc2">Требуется 1 ГБ видеопамяти, рекомендуется 2 ГБ.</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">Нет видеокарты с DirectX 12; используется стандартное распознавание.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">Нет видеокарты с DirectX 12; работает на процессоре, медленнее.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1Cpu">Созданы для японской манги с вертикальным текстом: полнее.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Cpu">На процессоре распознавание медленнее.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDevice">Устройство</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceGpu">Видеокарта</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceCpu">ЦП</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureVertical">Вертикальный японский</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureMissed">Меньше пропусков</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureFast">Быстрее</sys:String>
@@ -845,7 +850,6 @@
     <sys:String x:Key="S.Settings.MangaModelsDisabled">Выкл.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsNoGpu">Недоступно</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFailed">Ошибка загрузки</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsUnsupported">Не поддерживается</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsOutdated">Есть обновление</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsUpdated">Модели обновлены. Пока используется стандартная модель.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsProgress">{0} / {1} МБ · {2}%</sys:String>

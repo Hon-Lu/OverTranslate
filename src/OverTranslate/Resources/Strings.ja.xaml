@@ -838,7 +838,12 @@
     <sys:String x:Key="S.Settings.NotePrefix">注：</sys:String>
     <sys:String x:Key="S.Settings.ModelsLocationHint">モデルの保存場所は、設定ページの「詳細設定」で変更できます。</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDesc2">VRAM 1 GB 以上が必要、2 GB 推奨。</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">DirectX 12 非対応のため、通常の認識を使います。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">DirectX 12 非対応のため CPU で実行します（低速）。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1Cpu">日本語マンガの縦書き専用。より完全に。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Cpu">CPU では認識が遅くなります。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDevice">実行デバイス</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceGpu">GPU</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceCpu">CPU</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureVertical">日本語縦書き</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureMissed">漏れが少ない</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureFast">より高速</sys:String>
@@ -853,7 +858,6 @@
     <sys:String x:Key="S.Settings.MangaModelsDisabled">オフ</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsNoGpu">使用不可</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFailed">ダウンロード失敗</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsUnsupported">非対応</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsOutdated">新バージョンあり</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsUpdated">モデル更新あり。再ダウンロードまで標準モデルを使用。</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsProgress">{0} / {1} MB · {2}%</sys:String>

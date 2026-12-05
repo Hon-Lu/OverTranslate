@@ -24,6 +24,8 @@ public partial class MangaModelCard : UserControl
     public MangaModelCard()
     {
         InitializeComponent();
+        MangaDeviceSwitch.SetLabels("S.Settings.MangaModelsDeviceGpu", "S.Settings.MangaModelsDeviceCpu");
+        MangaDeviceSwitch.SelectionChanged += MangaDeviceSwitch_SelectionChanged;
 
         // Subscribed while shown, like the page it sits on: static events holding an instance
         // handler have to let go of it when the page is navigated away from.
@@ -65,24 +67,19 @@ public partial class MangaModelCard : UserControl
         /// <summary>Downloaded, but they would not load or read here (a driver, a device lost).</summary>
         Unusable,
         Failed,
-        /// <summary>No hardware adapter DirectML can use, known before downloading anything.</summary>
-        Unsupported,
     }
 
-    /// <summary>What the card shows, from the store, the machine and the last download.</summary>
-    /// <param name="device"><see cref="Services.Ocr.Manga.MangaOcrEngine.DeviceSupport"/>.</param>
+    /// <summary>What the card shows, from the store, the engine and the last download.</summary>
     /// <param name="engine"><see cref="Services.Ocr.Manga.MangaOcrEngine.Unavailable"/>.</param>
     /// <param name="otherVersion"><see cref="Services.Ocr.Manga.MangaModelStore.HasOtherVersion"/>.</param>
     internal static MangaCardState StateOf(
         Services.Ocr.Manga.MangaModelState store,
-        Services.Ocr.Manga.MangaUnavailable device,
         Services.Ocr.Manga.MangaUnavailable engine,
         bool downloadFailed,
         bool otherVersion = false) => store switch
     {
         Services.Ocr.Manga.MangaModelState.Unavailable => MangaCardState.Hidden,
         Services.Ocr.Manga.MangaModelState.Downloading => MangaCardState.Downloading,
-        _ when device != Services.Ocr.Manga.MangaUnavailable.None => MangaCardState.Unsupported,
         Services.Ocr.Manga.MangaModelState.Ready => engine switch
         {
             Services.Ocr.Manga.MangaUnavailable.None => MangaCardState.Ready,
@@ -118,7 +115,6 @@ public partial class MangaModelCard : UserControl
         var storeState = store.State;
         var state = StateOf(
             storeState,
-            manga?.DeviceSupport ?? Services.Ocr.Manga.MangaUnavailable.None,
             manga?.Unavailable ?? Services.Ocr.Manga.MangaUnavailable.None,
             _mangaModelsFailure is not null,
             store.HasOtherVersion);
@@ -137,7 +133,6 @@ public partial class MangaModelCard : UserControl
             MangaCardState.Disabled => ("S.Settings.MangaModelsDisabled", "#8E8E93"),
             MangaCardState.Unusable => ("S.Settings.MangaModelsNoGpu", "#FFB800"),
             MangaCardState.Failed => ("S.Settings.MangaModelsFailed", "#FF453A"),
-            MangaCardState.Unsupported => ("S.Settings.MangaModelsUnsupported", "#8E8E93"),
             MangaCardState.Outdated => ("S.Settings.MangaModelsOutdated", "#FFB800"),
             _ => ("S.Settings.MangaModelsNotDownloaded", "#8E8E93"),
         };
@@ -149,28 +144,35 @@ public partial class MangaModelCard : UserControl
         MangaChipDot.Stroke = hollow ? dotBrush : null;
         MangaChipDot.StrokeThickness = hollow ? 1.3 : 0;
 
-        var unsupported = state == MangaCardState.Unsupported;
+        // 執行裝置, and what it changes on the card: on the CPU nothing about speed or video memory.
+        var gpuProblem = manga?.GpuProblem;
+        var cpu = manga?.RunsOn == Models.MangaModelDevice.Cpu;
+        MangaDeviceRow.Visibility = manga is null ? Visibility.Collapsed : Visibility.Visible;
+        MangaDeviceSwitch.SetPartEnabled(0, gpuProblem is null);
+        MangaDeviceSwitch.IsSecondSelected = cpu;
+        MangaCardDesc1.SetResourceReference(TextBlock.TextProperty,
+            cpu ? "S.Settings.MangaModelsDesc1Cpu" : "S.Settings.MangaModelsDesc1");
+        MangaFeatureFastPill.Visibility = cpu ? Visibility.Collapsed : Visibility.Visible;
         MangaCardDesc2.SetResourceReference(System.Windows.Documents.Run.TextProperty,
-            unsupported ? "S.Settings.MangaModelsDesc2Unsupported" : "S.Settings.MangaModelsDesc2");
-        var unreachable = !unsupported && storeState == Services.Ocr.Manga.MangaModelState.NotDownloaded &&
+            gpuProblem is not null ? "S.Settings.MangaModelsDesc2Unsupported"
+            : cpu ? "S.Settings.MangaModelsDesc2Cpu"
+            : "S.Settings.MangaModelsDesc2");
+
+        var unreachable = storeState == Services.Ocr.Manga.MangaModelState.NotDownloaded &&
                           !Services.Assets.AssetsRelocation.IsAccessible;
-        MangaModelsDownloadBtn.IsEnabled = !unsupported && !unreachable;
+        MangaModelsDownloadBtn.IsEnabled = !unreachable;
         MangaModelsUnreachableNote.Visibility = unreachable ? Visibility.Visible : Visibility.Collapsed;
-        MangaModelsDownloadIcon.Visibility = unsupported ? Visibility.Collapsed : Visibility.Visible;
-        MangaModelsDownloadText.Margin = new Thickness(unsupported ? 0 : 8, 0, 0, 0);
-        MangaModelsDownloadText.Text = unsupported
-            ? LocalizationService.Get("S.Settings.MangaModelsUnsupported")
-            : LocalizationService.Format("S.Settings.MangaModelsDownload", Math.Round(total / megabyte));
+        MangaModelsDownloadText.Text = LocalizationService.Format("S.Settings.MangaModelsDownload", Math.Round(total / megabyte));
         MangaModelsUpdatedNote.Visibility = state == MangaCardState.Outdated ? Visibility.Visible : Visibility.Collapsed;
-        MangaModelsUnsupportedDeleteBtn.Visibility =
-            unsupported && storeState == Services.Ocr.Manga.MangaModelState.Ready ? Visibility.Visible : Visibility.Collapsed;
 
         var fraction = total > 0 ? Math.Clamp((double)store.DownloadedBytes / total, 0, 1) : 0;
         MangaModelsProgressText.Text = LocalizationService.Format(
             "S.Settings.MangaModelsProgress",
             Math.Round(store.DownloadedBytes / megabyte), Math.Round(total / megabyte), (int)(100 * fraction));
 
-        var adapter = manga?.AdapterName ?? "GPU";
+        var adapter = cpu
+            ? LocalizationService.Get("S.Settings.MangaModelsDeviceCpu")
+            : manga?.AdapterName ?? "GPU";
         MangaModelsStatus.Text = state switch
         {
             MangaCardState.Ready => LocalizationService.Get("S.Settings.MangaModelsEnabled"),
@@ -221,7 +223,7 @@ public partial class MangaModelCard : UserControl
 
         FrameworkElement foot = state switch
         {
-            MangaCardState.NotDownloaded or MangaCardState.Outdated or MangaCardState.Unsupported => MangaModelsDownloadPanel,
+            MangaCardState.NotDownloaded or MangaCardState.Outdated => MangaModelsDownloadPanel,
             MangaCardState.Downloading => MangaModelsProgressPanel,
             _ => MangaModelsStatusBox,
         };
@@ -364,20 +366,11 @@ public partial class MangaModelCard : UserControl
         _mangaModelsFailure = null;
         try
         {
-            // Refused, without a request, on a machine that could not run them; the button is
-            // disabled there, so this is only the backstop.
-            if (AppServices.Ocr.Manga is { } manga)
-                await manga.DownloadModelsAsync();
-            else
-                await AppServices.MangaModels.DownloadAsync();
+            await AppServices.MangaModels.DownloadAsync();
         }
         catch (OperationCanceledException)
         {
             // Cancelled by the link under the bar; the store has removed what arrived.
-        }
-        catch (NotSupportedException)
-        {
-            // Not supported here; the card already says so.
         }
         catch (Exception ex)
         {
@@ -390,6 +383,12 @@ public partial class MangaModelCard : UserControl
     }
 
     private bool _syncingSwitch;
+
+    // The engine follows the setting: the loaded models are let go of and the next page loads them
+    // on the device picked — see MangaModelOptions and MangaOcrEngine.Device.
+    private void MangaDeviceSwitch_SelectionChanged(object? sender, bool second) =>
+        SettingsService.Instance.UpdateMangaModelOptions(
+            device: second ? Models.MangaModelDevice.Cpu : Models.MangaModelDevice.Gpu);
 
     private void MangaModelsSwitch_Changed(object sender, RoutedEventArgs e)
     {
