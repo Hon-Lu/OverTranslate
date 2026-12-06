@@ -4,8 +4,8 @@ using OverTranslate.Services.Ocr.Manga;
 namespace OverTranslate.Services;
 
 /// <summary>
-/// Keeps 使用漫畫直排模型 in the settings file and the engine that obeys it in step, and tells the
-/// hints under the source pickers when anything they depend on has moved.
+/// Keeps 使用漫畫直排模型 and 執行裝置 in the settings file and the engine that obeys them in step,
+/// and tells the hints under the source pickers when anything they depend on has moved.
 /// </summary>
 /// <remarks>
 /// <para>The engine holds the switch at run time and the settings file keeps it between runs. Either
@@ -35,6 +35,8 @@ internal static class MangaModelOptions
 
         if (manga is not null)
         {
+            // The device is only ever set on the card; the engine just follows it.
+            manga.Device = settings.Current.MangaDevice;
             // A switch left off for models no longer here — deleted by hand, or by an older build —
             // is back on, as a delete from the card would have left it.
             if (_lastState == MangaModelState.Ready)
@@ -47,7 +49,11 @@ internal static class MangaModelOptions
 
         settings.MangaModelOptionsChanged += (_, _) =>
         {
-            if (manga is not null) manga.Enabled = settings.Current.UseMangaModels;
+            if (manga is not null)
+            {
+                manga.Enabled = settings.Current.UseMangaModels;
+                manga.Device = settings.Current.MangaDevice;
+            }
             Raise();
         };
 
@@ -72,7 +78,6 @@ internal static class MangaModelOptions
             vertical,
             sourceLanguage,
             AppServices.MangaModels.State,
-            manga?.DeviceSupport ?? MangaUnavailable.None,
             manga?.Unavailable ?? MangaUnavailable.None,
             !followsCaptureSwitch || SettingsService.Instance.Current.Capture.ShowModelHint,
             AppServices.MangaModels.HasOtherVersion);
@@ -85,7 +90,6 @@ internal static class MangaModelOptions
         return MangaModelHints.ForRealtimePage(
             sourceLanguage,
             AppServices.MangaModels.State,
-            manga?.DeviceSupport ?? MangaUnavailable.None,
             manga?.Unavailable ?? MangaUnavailable.None,
             AppServices.MangaModels.HasOtherVersion);
     }

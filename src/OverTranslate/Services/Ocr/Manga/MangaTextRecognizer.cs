@@ -83,7 +83,7 @@ internal sealed class MangaTextRecognizer : IDisposable
 
     internal MangaTextRecognizer(
         string encoderPath, string crossPath, string stepPath, string vocabularyPath,
-        Func<SessionOptions> options, int deviceId)
+        Func<SessionOptions> options, int? deviceId)
     {
         _vocabulary = File.ReadAllLines(vocabularyPath);
         try
@@ -91,7 +91,10 @@ internal sealed class MangaTextRecognizer : IDisposable
             _encoder = Open(encoderPath, options);
             _cross = Open(crossPath, options);
             _step = Open(stepPath, options);
-            _device = new OrtMemoryInfo("DML", OrtAllocatorType.DeviceAllocator, deviceId, OrtMemType.Default);
+            // Where the caches stay between steps: the GPU's memory, or the CPU's with no device id.
+            _device = deviceId is { } id
+                ? new OrtMemoryInfo("DML", OrtAllocatorType.DeviceAllocator, id, OrtMemType.Default)
+                : new OrtMemoryInfo(OrtMemoryInfo.allocatorCPU, OrtAllocatorType.ArenaAllocator, 0, OrtMemType.Default);
         }
         catch
         {

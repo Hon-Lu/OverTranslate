@@ -834,7 +834,12 @@
     <sys:String x:Key="S.Settings.NotePrefix">注：</sys:String>
     <sys:String x:Key="S.Settings.ModelsLocationHint">模型存放位置可在设置页的「高级设置」中修改。</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDesc2">需 1 GB 以上 VRAM，建议 2 GB。</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">显卡不支持 DirectX 12，将改用一般识别。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">显卡不支持 DirectX 12，仅能使用 CPU，识别速度较慢。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1Cpu">日文漫画竖排专用，识别更完整。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Cpu">CPU 识别速度较慢。</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDevice">运行设备</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceGpu">显卡</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceCpu">CPU</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureVertical">日文竖排</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureMissed">漏句更少</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFeatureFast">速度更快</sys:String>
@@ -849,7 +854,6 @@
     <sys:String x:Key="S.Settings.MangaModelsDisabled">已停用</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsNoGpu">无法使用</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsFailed">下载失败</sys:String>
-    <sys:String x:Key="S.Settings.MangaModelsUnsupported">不支持</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsOutdated">有新版本</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsUpdated">模型已更新，重新下载前暂用默认模型。</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsProgress">{0} / {1} MB · {2}%</sys:String>

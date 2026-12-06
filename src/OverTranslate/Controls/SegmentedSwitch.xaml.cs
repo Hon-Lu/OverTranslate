@@ -84,6 +84,17 @@ public partial class SegmentedSwitch : UserControl
         ThirdRadio.Visibility = Visibility.Visible;
     }
 
+    /// <summary>
+    /// Lets a part be picked or not. One that cannot is dimmed, as the page's disabled controls are;
+    /// it is still shown chosen if it is the chosen one.
+    /// </summary>
+    public void SetPartEnabled(int index, bool enabled)
+    {
+        var radio = index switch { 2 => ThirdRadio, 1 => SecondRadio, _ => FirstRadio };
+        radio.IsEnabled = enabled;
+        radio.Opacity = enabled ? 1 : 0.45;
+    }
+
     private int LastIndex =>
         ThirdRadio.Visibility == Visibility.Visible ? 2 : SecondRadio.Visibility == Visibility.Visible ? 1 : 0;
 

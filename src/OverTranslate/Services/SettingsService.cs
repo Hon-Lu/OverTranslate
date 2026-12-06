@@ -363,20 +363,22 @@ public class SettingsService
     }
 
     /// <summary>
-    /// Raised when 使用漫畫直排模型 or 顯示模型提示 changes. The first is set on the settings
-    /// page's card and put back on by a delete or a download; the second from the capture toolbar's
-    /// menu. The engine and every hint on screen follow both.
+    /// Raised when 使用漫畫直排模型, 執行裝置 or 顯示模型提示 changes. The first two are set on the
+    /// settings page's card, and the first is put back on by a delete or a download; the third from
+    /// the capture toolbar's menu. The engine and every hint on screen follow them.
     /// </summary>
     public event EventHandler? MangaModelOptionsChanged;
 
-    public void UpdateMangaModelOptions(bool? useModels = null, bool? showHint = null)
+    public void UpdateMangaModelOptions(bool? useModels = null, bool? showHint = null, MangaModelDevice? device = null)
     {
         var current = Current;
         var use = useModels ?? current.UseMangaModels;
         var show = showHint ?? current.Capture.ShowModelHint;
-        if (use == current.UseMangaModels && show == current.Capture.ShowModelHint) return;
+        var runOn = device ?? current.MangaDevice;
+        if (use == current.UseMangaModels && show == current.Capture.ShowModelHint && runOn == current.MangaDevice) return;
         current.UseMangaModels = use;
         current.Capture.ShowModelHint = show;
+        current.MangaDevice = runOn;
         Save();
         MangaModelOptionsChanged?.Invoke(this, EventArgs.Empty);
     }

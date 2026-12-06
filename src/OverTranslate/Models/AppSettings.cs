@@ -9,6 +9,10 @@ namespace OverTranslate.Models;
 // read, and is read as Google (LanguageData.CurrentProvider). GoogleChrome is 「(Beta)」.
 public enum TranslationProvider { Google, Google2, GoogleChrome, Bing, Microsoft, DeepL, OpenAI, Youdao, TranSmart, Yandex, LocalAI }
 
+/// <summary>What the manga models run on: <see cref="AppSettings.MangaDevice"/>.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum MangaModelDevice { Gpu, Cpu }
+
 public class AppSettings
 {
     /// <summary>
@@ -318,6 +322,13 @@ public class AppSettings
     /// <see cref="Services.MangaModelOptions"/>. Turned off mostly to give a game the video memory.
     /// </remarks>
     public bool UseMangaModels { get; set; } = true;
+
+    /// <summary>
+    /// What the manga models run on. The GPU unless the user picks the CPU on the card; on a
+    /// machine whose graphics cannot run them, the CPU whatever this says — it is left as it is, so a
+    /// GPU that can run them later is used again.
+    /// </summary>
+    public MangaModelDevice MangaDevice { get; set; } = MangaModelDevice.Gpu;
 
     /// <summary>Empty means "use ScreenshotSaveService.DefaultDirectory" (圖片\OverTranslate).</summary>
     public string ScreenshotSavePath { get; set; } = "";

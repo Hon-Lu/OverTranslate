@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.ML.OnnxRuntime;
 using NLog;
+using OverTranslate.Models;
 
 namespace OverTranslate.Services.Ocr.Manga;
 
@@ -11,9 +12,9 @@ namespace OverTranslate.Services.Ocr.Manga;
 internal enum MangaReadOutcome
 {
     Read,
-    /// <summary>Another page is being read on the GPU right now; only a realtime caller sees this.</summary>
+    /// <summary>Another page is being read by the models right now; only a realtime caller sees this.</summary>
     Busy,
-    /// <summary>No models, no usable GPU, or they failed: the caller reads with the column pipeline.</summary>
+    /// <summary>No models, switched off, or they failed: the caller reads with the column pipeline.</summary>
     Unavailable,
 }
 
@@ -22,12 +23,7 @@ internal enum MangaUnavailable
 {
     None,
     NotDownloaded,
-    /// <summary>
-    /// No graphics adapter, only a software one, the adapters could not be listed, or — found out as
-    /// they load — the one chosen has no Direct3D 12.
-    /// </summary>
-    NoGpu,
-    /// <summary>The adapter was there but the models would not load on it.</summary>
+    /// <summary>The models would not load on the device they were to run on.</summary>
     LoadFailed,
     /// <summary>They loaded, then failed while reading a page.</summary>
     ReadFailed,
@@ -44,20 +40,24 @@ internal sealed record MangaPage(
     LumaPage? Luma = null);
 
 /// <summary>
-/// The manga models on the GPU: loaded on first use, one page at a time, and let go when idle.
+/// The manga models on the GPU or the CPU: loaded on first use, one page at a time, and let go when
+/// idle.
 /// </summary>
 /// <remarks>
-/// <para>Everything runs on DirectML, on the adapter <see cref="DirectMlDevice"/> picks. When it
-/// picks none — no GPU, only WARP — or the models are not downloaded, or loading them or the
-/// DirectML runtime fails, the answer is <see cref="MangaReadOutcome.Unavailable"/> and the caller reads the page with
-/// the column pipeline instead. Not with these models on the CPU: every CPU configuration measured was
-/// 1.7–2.7 times slower than the column pipeline it would replace.</para>
+/// <para>On the GPU everything runs on DirectML, on the adapter <see cref="DirectMlDevice"/> picks;
+/// on the CPU, on ONNX Runtime's own provider as <see cref="MangaCpu"/> sets it up. The user picks
+/// (<see cref="Device"/>); a machine with no adapter DirectML could use — none, only WARP, or one
+/// without Direct3D 12 — runs them on the CPU whatever was picked (<see cref="GpuProblem"/>). When
+/// the models are not downloaded, switched off, or loading or reading with them fails, the answer is
+/// <see cref="MangaReadOutcome.Unavailable"/> and the caller reads the page with the column
+/// pipeline instead.</para>
 ///
-/// <para>A load or inference failure is remembered until the models change, so a machine whose GPU
-/// cannot run them pays for finding out once, not on every poll.</para>
+/// <para>A load or inference failure is remembered until the models or the device change, so a
+/// machine that cannot run them pays for finding out once, not on every poll.</para>
 ///
 /// <para>One page at a time: a DirectML session takes one Run at a time, and the batch already fills
-/// the GPU. Loaded, the models hold about 380MB of video memory and up to about 1GB while a page is
+/// the GPU; on the CPU one page already has the threads it is given. On the GPU, loaded, the models
+/// hold about 380MB of video memory and up to about 1GB while a page is
 /// read — CRAFT 45MB of the first and, once it has run, 195MB more of the second; released, none.
 /// They are released <see cref="IdleReleaseDelay"/> after the last page, as the column pipeline's
 /// runtime is, unless a realtime session is holding them warm.</para>
@@ -69,6 +69,7 @@ internal sealed class MangaOcrEngine : IDisposable
 
     private readonly MangaModelStore _store;
     private readonly Func<(DirectMlDevice.Adapter? Adapter, string? Reason)> _chooseAdapter;
+    private readonly Func<DirectMlDevice.Adapter, string?> _direct3D12Problem;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly System.Threading.Timer _idleRelease;
     private readonly TimeSpan _idleReleaseDelay;
@@ -80,26 +81,34 @@ internal sealed class MangaOcrEngine : IDisposable
     private MangaTextDetector? _detector;
     private MangaTextRecognizer? _recognizer;
     private MangaColumnDetector? _columns;
+    // What the loaded sessions run on.
+    private MangaModelDevice _loadedOn;
     // Guarded by _sync.
     private (MangaUnavailable Kind, string Reason)? _failure;
     private bool _keepWarm;
     private bool _disposed;
     private bool _enabled = true;
     private (DirectMlDevice.Adapter? Adapter, string? Reason)? _adapter;
+    // The chosen adapter's Direct3D 12 answer, once asked; see GpuProblem.
+    private (bool Asked, string? Problem) _direct3D12;
+    private MangaModelDevice _device = MangaModelDevice.Gpu;
     private bool _loading;
     // The reason NoteColumnsInstead last logged.
     private string? _columnsInsteadLogged;
 
     /// <param name="beforeLoad">For tests: runs as a load starts.</param>
     /// <param name="idleReleaseDelay">For tests: <see cref="IdleReleaseDelay"/> otherwise.</param>
+    /// <param name="direct3D12Problem">For tests: <see cref="DirectMlDevice.Direct3D12Problem"/> otherwise.</param>
     internal MangaOcrEngine(
         MangaModelStore store,
         Func<(DirectMlDevice.Adapter? Adapter, string? Reason)>? chooseAdapter = null,
         Action? beforeLoad = null,
-        TimeSpan? idleReleaseDelay = null)
+        TimeSpan? idleReleaseDelay = null,
+        Func<DirectMlDevice.Adapter, string?>? direct3D12Problem = null)
     {
         _store = store;
         _chooseAdapter = chooseAdapter ?? DirectMlDevice.Choose;
+        _direct3D12Problem = direct3D12Problem ?? DirectMlDevice.Direct3D12Problem;
         _beforeLoad = beforeLoad;
         _idleReleaseDelay = idleReleaseDelay ?? IdleReleaseDelay;
         _idleRelease = new System.Threading.Timer(_ => ReleaseIfIdle());
@@ -146,9 +155,7 @@ internal sealed class MangaOcrEngine : IDisposable
         lock (_sync)
         {
             if (_failure is { } failure) return failure;
-            var device = Device();
-            if (device.Kind != MangaUnavailable.None) return device;
-            return _enabled ? device : (MangaUnavailable.Disabled, "switched off in settings");
+            return _enabled ? (MangaUnavailable.None, null) : (MangaUnavailable.Disabled, "switched off in settings");
         }
     }
 
@@ -189,51 +196,76 @@ internal sealed class MangaOcrEngine : IDisposable
     internal event EventHandler? EnabledChanged;
 
     /// <summary>
-    /// Whether this machine has anything the models could run on — a hardware adapter DirectML can
-    /// use — asked before they are downloaded: <see cref="MangaUnavailable.None"/>, or
-    /// <see cref="MangaUnavailable.NoGpu"/>.
+    /// What the user picked for the models to run on. Changed, the loaded sessions are let go of —
+    /// at once when no page holds them, otherwise as that page ends, which finishes on the old
+    /// device — and the next page loads them on the new one. A failure met on the old device is
+    /// forgotten: the new one is a different question.
     /// </summary>
-    /// <remarks>
-    /// <para>The same check that decides it after the download (<see cref="DirectMlDevice.Choose"/>:
-    /// DXGI's adapters with WARP and software ones left out; DirectML.dll is not needed to ask), so a
-    /// machine told "not supported" here is one the models would never have run on, and 341 MB are
-    /// not fetched to find that out. It takes milliseconds and is asked once per run.</para>
-    ///
-    /// <para>Video memory is not part of it. Integrated graphics report 128–512 MB of their own and
-    /// borrow the rest from system memory; judged by the number they report, machines that can run
-    /// the models would be turned away. The card only recommends an amount.</para>
-    /// </remarks>
-    internal MangaUnavailable DeviceSupport
+    internal MangaModelDevice Device
     {
         get
         {
-            lock (_sync) return Device().Kind;
+            lock (_sync) return _device;
+        }
+        set
+        {
+            lock (_sync)
+            {
+                if (_device == value) return;
+                _device = value;
+                _failure = null;
+            }
+
+            UnloadIfIdle();
+        }
+    }
+
+    /// <summary>
+    /// What the models run on: <see cref="Device"/>, or the CPU when the GPU cannot run them
+    /// (<see cref="GpuProblem"/>).
+    /// </summary>
+    internal MangaModelDevice RunsOn
+    {
+        get
+        {
+            lock (_sync) return RunsOnUnderSync();
         }
     }
 
     // Under _sync.
-    private (MangaUnavailable Kind, string? Reason) Device()
-    {
-        _adapter ??= _chooseAdapter();
-        return _adapter.Value.Reason switch
-        {
-            null => (MangaUnavailable.None, null),
-            var reason => (MangaUnavailable.NoGpu, reason),
-        };
-    }
+    private MangaModelDevice RunsOnUnderSync() =>
+        _device == MangaModelDevice.Cpu || GpuProblemUnderSync() is not null ? MangaModelDevice.Cpu : MangaModelDevice.Gpu;
 
     /// <summary>
-    /// Downloads the models, unless this machine could not run them (<see cref="DeviceSupport"/>), in
-    /// which case nothing is fetched and <see cref="NotSupportedException"/> is thrown.
+    /// Why the models cannot run on the GPU here, or null when they can: no adapter, only a
+    /// software one, or one without Direct3D 12. Asked once per run.
     /// </summary>
-    internal Task DownloadModelsAsync(CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// <para>Video memory is not part of it. Integrated graphics report 128–512 MB of their own and
+    /// borrow the rest from system memory; judged by the number they report, machines that can run
+    /// the models would be turned away. The card only recommends an amount.</para>
+    ///
+    /// <para>Direct3D 12 is asked only of a GPU that is still in the running, and only once: asking
+    /// loads the graphics driver, about 150ms.</para>
+    /// </remarks>
+    internal string? GpuProblem
     {
-        if (DeviceSupport != MangaUnavailable.None)
-            throw new NotSupportedException("no hardware adapter DirectML can use");
-        return _store.DownloadAsync(cancellationToken);
+        get
+        {
+            lock (_sync) return GpuProblemUnderSync();
+        }
     }
 
-    /// <summary>The adapter the models run on, for the settings page to name.</summary>
+    // Under _sync.
+    private string? GpuProblemUnderSync()
+    {
+        _adapter ??= _chooseAdapter();
+        if (_adapter.Value.Adapter is not { } adapter) return _adapter.Value.Reason;
+        if (!_direct3D12.Asked) _direct3D12 = (true, _direct3D12Problem(adapter));
+        return _direct3D12.Problem;
+    }
+
+    /// <summary>The adapter the models run on when they run on the GPU, for the settings page to name.</summary>
     internal string? AdapterName
     {
         get
@@ -367,8 +399,9 @@ internal sealed class MangaOcrEngine : IDisposable
     // The end of a page: the gate is given back and the idle countdown starts.
     private void EndRead()
     {
-        // Switched off while this page was being read: nothing is waiting for the models now.
-        if (!Enabled) Unload();
+        // Switched off while this page was being read: nothing is waiting for the models now. Or
+        // moved to the other device: the next page loads them there.
+        if (!Enabled || (_detector is not null && _loadedOn != RunsOn)) Unload();
         _gate.Release();
         lock (_sync)
             if (!_keepWarm && !_disposed)
@@ -392,12 +425,20 @@ internal sealed class MangaOcrEngine : IDisposable
         }
     }
 
+    // Under _gate. On the CPU, with the calling thread below normal priority like the rest (MangaCpu).
+    private T OnDevice<T>(Func<T> work) => _loadedOn == MangaModelDevice.Cpu ? MangaCpu.Below(work) : work();
+
     // Under _gate. Null when the models would not load or inference failed.
     private MangaDetection? DetectUnderGate(Bitmap bitmap)
     {
         if (!EnsureLoaded())
             return null;
+        return OnDevice(() => DetectLoaded(bitmap));
+    }
 
+    // Under _gate, loaded.
+    private MangaDetection? DetectLoaded(Bitmap bitmap)
+    {
         try
         {
             var area = new Rectangle(0, 0, bitmap.Width, bitmap.Height);
@@ -445,7 +486,13 @@ internal sealed class MangaOcrEngine : IDisposable
     // one shape, so one run on a blank block builds all of them. MEASURED on an RTX 3070, first run
     // against the next: the detector 490ms against 34, CRAFT 83 against 9, the recogniser 240 against
     // 110 — what a realtime session's first page paid on top.
-    private void WarmUp()
+    private void WarmUp() => OnDevice(() =>
+    {
+        WarmUpLoaded();
+        return true;
+    });
+
+    private void WarmUpLoaded()
     {
         const int side = 32;
         var blank = new byte[side * side * 3];
@@ -465,7 +512,10 @@ internal sealed class MangaOcrEngine : IDisposable
     }
 
     // Under _gate. One reading for each index asked, empty ones included; null when inference failed.
-    private MangaBlock[]? ReadUnderGate(MangaDetection page, IReadOnlyList<int> which)
+    private MangaBlock[]? ReadUnderGate(MangaDetection page, IReadOnlyList<int> which) =>
+        OnDevice(() => ReadLoaded(page, which));
+
+    private MangaBlock[]? ReadLoaded(MangaDetection page, IReadOnlyList<int> which)
     {
         try
         {
@@ -500,7 +550,7 @@ internal sealed class MangaOcrEngine : IDisposable
     }
 
     // A device lost or out of memory mid-page. This page goes to the column pipeline, and so does
-    // every one after it until the models change: a GPU that failed once will fail again.
+    // every one after it until the models or the device change: a GPU that failed once will fail again.
     private void ReadFailed(OnnxRuntimeException ex)
     {
         Fail(MangaUnavailable.ReadFailed, $"inference failed: {Readable(ex.Message)}", ex);
@@ -676,21 +726,27 @@ internal sealed class MangaOcrEngine : IDisposable
     // Under _gate. Warmed up too (see WarmUp), when asked, before IsLoading says it is done.
     private bool EnsureLoaded(bool warmUp = false)
     {
-        if (_detector is not null) return true;
-
-        DirectMlDevice.Adapter adapter;
+        MangaModelDevice device;
+        DirectMlDevice.Adapter? adapter;
         lock (_sync)
         {
-            _adapter ??= _chooseAdapter();
-            if (_adapter.Value.Adapter is not { } chosen) return false;
-            adapter = chosen;
-            _loading = true;
+            device = RunsOnUnderSync();
+            // Asked only when the GPU is in the running; with the CPU picked it may never have been.
+            adapter = device == MangaModelDevice.Gpu ? _adapter!.Value.Adapter : null;
         }
 
+        // Loaded on the device that was picked before: let go of, and loaded again on this one.
+        if (_detector is not null)
+        {
+            if (_loadedOn == device) return true;
+            Unload();
+        }
+
+        lock (_sync) _loading = true;
         try
         {
             _beforeLoad?.Invoke();
-            if (!Load(adapter)) return false;
+            if (!Load(device, adapter)) return false;
             if (warmUp) WarmUp();
             return _detector is not null;
         }
@@ -700,18 +756,15 @@ internal sealed class MangaOcrEngine : IDisposable
         }
     }
 
-    // Under _gate.
-    private bool Load(DirectMlDevice.Adapter adapter)
+    // Under _gate. The adapter is there whenever the device is the GPU.
+    private bool Load(MangaModelDevice device, DirectMlDevice.Adapter? adapter)
     {
         var timer = Stopwatch.StartNew();
-        if (DirectMlDevice.Direct3D12Problem(adapter) is { } direct3D)
-        {
-            Fail(MangaUnavailable.NoGpu, direct3D, null);
-            return false;
-        }
+        var cpu = device == MangaModelDevice.Cpu;
+        var where = cpu ? "the CPU" : adapter!.Value.Name;
 
         // Before any DirectML session, and none at all without it: see DirectMlDevice.
-        if (DirectMlDevice.Load(_store.RuntimePath, _store.Manifest?.DirectMl?.Files[0]) is { } runtimeProblem)
+        if (!cpu && DirectMlDevice.Load(_store.RuntimePath, _store.Manifest?.DirectMl?.Files[0]) is { } runtimeProblem)
         {
             Fail(MangaUnavailable.LoadFailed, $"DirectML could not be loaded: {runtimeProblem}", null);
             return false;
@@ -721,6 +774,7 @@ internal sealed class MangaOcrEngine : IDisposable
         {
             SessionOptions Options()
             {
+                if (cpu) return MangaCpu.Options();
                 var options = new SessionOptions
                 {
                     GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
@@ -733,7 +787,7 @@ internal sealed class MangaOcrEngine : IDisposable
                 };
                 try
                 {
-                    options.AppendExecutionProvider_DML(adapter.Index);
+                    options.AppendExecutionProvider_DML(adapter!.Value.Index);
                 }
                 catch
                 {
@@ -744,16 +798,38 @@ internal sealed class MangaOcrEngine : IDisposable
                 return options;
             }
 
-            using (var detectorOptions = Options())
-                _detector = new MangaTextDetector(_store.PathOf("detector"), detectorOptions);
-            using (var columnOptions = Options())
-                _columns = new MangaColumnDetector(_store.PathOf("columns"), columnOptions);
-            _recognizer = new MangaTextRecognizer(
-                _store.PathOf("encoder"), _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"),
-                _store.PathOf("vocabulary"), Options, adapter.Index);
+            // On the CPU each session's pool is put below normal priority as it is made (MangaCpu).
+            int threads = MangaCpu.Threads(Environment.ProcessorCount), lowered = 0;
+            T Made<T>(int sessions, Func<T> make)
+            {
+                if (!cpu) return make();
+                var before = MangaCpu.ThreadIds();
+                var made = make();
+                lowered += MangaCpu.LowerNewRuntimeThreads(before, sessions * (threads - 1));
+                return made;
+            }
 
-            Log.Info("Manga models loaded on {Adapter} (device {Index}) in {Ms}ms",
-                adapter.Name, adapter.Index, timer.ElapsedMilliseconds);
+            _loadedOn = device;
+            _detector = Made(1, () =>
+            {
+                using var detectorOptions = Options();
+                return new MangaTextDetector(_store.PathOf("detector"), detectorOptions);
+            });
+            _columns = Made(1, () =>
+            {
+                using var columnOptions = Options();
+                return new MangaColumnDetector(_store.PathOf("columns"), columnOptions);
+            });
+            _recognizer = Made(3, () => new MangaTextRecognizer(
+                _store.PathOf("encoder"), _store.PathOf("decoder-cross"), _store.PathOf("decoder-step"),
+                _store.PathOf("vocabulary"), Options, cpu ? null : adapter!.Value.Index));
+
+            if (cpu)
+                Log.Info("Manga models loaded on the CPU ({Threads} threads each, {Lowered} below normal priority) in {Ms}ms",
+                    threads, lowered, timer.ElapsedMilliseconds);
+            else
+                Log.Info("Manga models loaded on {Adapter} (device {Index}) in {Ms}ms",
+                    adapter!.Value.Name, adapter.Value.Index, timer.ElapsedMilliseconds);
             return true;
         }
         catch (Exception ex) when (ex is OnnxRuntimeException or System.IO.IOException or
@@ -761,7 +837,7 @@ internal sealed class MangaOcrEngine : IDisposable
                                        System.IO.InvalidDataException or EntryPointNotFoundException or
                                        DllNotFoundException)
         {
-            Fail(MangaUnavailable.LoadFailed, $"loading on {adapter.Name} failed: {Readable(ex.Message)}", ex);
+            Fail(MangaUnavailable.LoadFailed, $"loading on {where} failed: {Readable(ex.Message)}", ex);
             Unload();
             return false;
         }

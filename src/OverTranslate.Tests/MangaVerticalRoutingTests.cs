@@ -64,15 +64,19 @@ public sealed class MangaVerticalRoutingTests : IDisposable
     }
 
     [Fact]
-    public async Task NoHardwareGpu_ReadsTheColumns_WithoutTryingToLoad()
+    public async Task NoHardwareGpu_RunsOnTheCpu_AndFallsBackWhenThatFails()
     {
         var store = Store();
         await store.DownloadAsync();
         using var manga = new MangaOcrEngine(store, NoGpu);
 
-        Assert.Equal("only a software adapter (WARP)", manga.UnavailableReason);
-        Assert.Equal(MangaUnavailable.NoGpu, manga.Unavailable);
+        // Nothing stands in the way beforehand: the CPU is tried.
+        Assert.Null(manga.UnavailableReason);
+        Assert.Equal(OverTranslate.Models.MangaModelDevice.Cpu, manga.RunsOn);
         Assert.Equal(Signature(await Columnsread(null)), Signature(await Columnsread(manga)));
+        // These files are not models: the CPU load fails, and the page was read with the columns.
+        Assert.Equal(MangaUnavailable.LoadFailed, manga.Unavailable);
+        Assert.StartsWith("loading on the CPU failed", manga.UnavailableReason);
     }
 
     [Fact]
@@ -80,9 +84,7 @@ public sealed class MangaVerticalRoutingTests : IDisposable
     {
         var store = Store();
         await store.DownloadAsync();
-        // A reason no other test gives, so a test running beside this one cannot add to the count.
-        var reason = "only a software adapter (" + Guid.NewGuid().ToString("N") + ")";
-        using var manga = new MangaOcrEngine(store, () => (null, reason));
+        using var manga = new MangaOcrEngine(store, NoGpu);
 
         var target = new NLog.Targets.MemoryTarget { Layout = "${level}|${message}" };
         var config = NLog.LogManager.Configuration ?? new NLog.Config.LoggingConfiguration();
@@ -102,8 +104,11 @@ public sealed class MangaVerticalRoutingTests : IDisposable
             NLog.LogManager.Configuration = config;
         }
 
-        // Switched off says nothing new here: no GPU is still the reason given first.
-        var logged = target.Logs.Where(line => line.Contains(reason)).ToList();
+        // The failed load is the reason, and switched off says nothing new: the failure is still the
+        // reason given first. Its message names this test's own folder, so no test beside it adds.
+        var reason = manga.UnavailableReason!;
+        Assert.Contains(_root, reason);
+        var logged = target.Logs.Where(line => line.StartsWith("Info|") && line.Contains(_root)).ToList();
         Assert.Equal([$"Info|Vertical Japanese is read with the column pipeline: \"{reason}\""], logged);
     }
 
@@ -296,79 +301,60 @@ public sealed class MangaVerticalRoutingTests : IDisposable
         (new DirectMlDevice.Adapter(0, "Some GPU", 0x10DE, 1, false, 8L << 30), null);
 
     [Fact]
-    public async Task WithAGpu_TheModelsCanBeDownloaded()
-    {
-        var server = new Serve();
-        using var manga = new MangaOcrEngine(Store(server), AGpu);
-
-        Assert.Equal(MangaUnavailable.None, manga.DeviceSupport);
-        await manga.DownloadModelsAsync();
-
-        Assert.Equal(Roles.Length, server.Requests);
-    }
-
-    [Fact]
-    public async Task WithoutAGpu_NothingIsDownloaded_AndItIsKnownBeforehand()
+    public async Task WithoutAGpu_TheModelsCanStillBeDownloaded()
     {
         var server = new Serve();
         var store = Store(server);
         using var manga = new MangaOcrEngine(store, NoGpu);
 
-        // Asked with nothing downloaded: the answer does not wait for 301 MB.
-        Assert.Equal(MangaModelState.NotDownloaded, store.State);
-        Assert.Equal(MangaUnavailable.NoGpu, manga.DeviceSupport);
+        await store.DownloadAsync();
 
-        await Assert.ThrowsAsync<NotSupportedException>(() => manga.DownloadModelsAsync());
-        Assert.Equal(0, server.Requests);
-        Assert.False(Directory.Exists(Path.Combine(_root, "v1")));
+        Assert.Equal(Roles.Length, server.Requests);
+        Assert.Equal(MangaUnavailable.None, manga.Unavailable);
     }
 
     [Fact]
-    public void TheAdapterCheck_RunsOnce()
+    public void TheGpuCheck_RunsOnce()
     {
-        var asked = 0;
-        using var manga = new MangaOcrEngine(Store(new Serve()), () => { asked++; return NoGpu(); });
+        int adapters = 0, direct3D12 = 0;
+        using var manga = new MangaOcrEngine(Store(new Serve()), () => { adapters++; return AGpu(); },
+            direct3D12Problem: _ => { direct3D12++; return null; });
 
-        _ = manga.DeviceSupport;
-        _ = manga.DeviceSupport;
-        _ = manga.Unavailable;
+        _ = manga.GpuProblem;
+        _ = manga.RunsOn;
+        _ = manga.RunsOn;
+        _ = manga.AdapterName;
 
-        Assert.Equal(1, asked);
+        Assert.Equal(1, adapters);
+        Assert.Equal(1, direct3D12);
     }
 
     [Theory]
-    // Nothing downloaded: a GPU means it can be; none means it cannot.
-    [InlineData("NotDownloaded", "None", "NotDownloaded", false, "NotDownloaded")]
-    [InlineData("NotDownloaded", "NoGpu", "NotDownloaded", false, "Unsupported")]
-    [InlineData("NotDownloaded", "None", "NotDownloaded", true, "Failed")]
-    // Downloaded on a machine that no longer has a GPU: not supported, still deletable.
-    [InlineData("Ready", "NoGpu", "NoGpu", false, "Unsupported")]
-    // Downloaded and a GPU, but loading or reading failed: the existing 無法使用.
-    [InlineData("Ready", "None", "LoadFailed", false, "Unusable")]
-    [InlineData("Ready", "None", "ReadFailed", false, "Unusable")]
-    [InlineData("Ready", "None", "None", false, "Ready")]
+    [InlineData("NotDownloaded", "NotDownloaded", false, "NotDownloaded")]
+    [InlineData("NotDownloaded", "NotDownloaded", true, "Failed")]
+    // Downloaded, but loading or reading failed: 無法使用.
+    [InlineData("Ready", "LoadFailed", false, "Unusable")]
+    [InlineData("Ready", "ReadFailed", false, "Unusable")]
+    [InlineData("Ready", "None", false, "Ready")]
     // Switched off on the card: its own state, not 無法使用.
-    [InlineData("Ready", "None", "Disabled", false, "Disabled")]
-    [InlineData("Downloading", "None", "NotDownloaded", false, "Downloading")]
-    [InlineData("Unavailable", "NoGpu", "NotDownloaded", false, "Hidden")]
-    public void TheCard_ShowsWhatTheMachineAndTheStoreSay(
-        string store, string device, string engine, bool failed, string expected) =>
+    [InlineData("Ready", "Disabled", false, "Disabled")]
+    [InlineData("Downloading", "NotDownloaded", false, "Downloading")]
+    [InlineData("Unavailable", "NotDownloaded", false, "Hidden")]
+    public void TheCard_ShowsWhatTheEngineAndTheStoreSay(
+        string store, string engine, bool failed, string expected) =>
         Assert.Equal(expected,
             OverTranslate.Views.Settings.MangaModelCard.StateOf(
-                Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(device),
-                Enum.Parse<MangaUnavailable>(engine), failed).ToString());
+                Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(engine), failed).ToString());
 
     [Theory]
     // An earlier version here, this one not: 已更新, with the download button.
-    [InlineData("NotDownloaded", "None", "NotDownloaded", false, "Outdated")]
-    // A failed download says why first; a machine that cannot run them says that.
-    [InlineData("NotDownloaded", "None", "NotDownloaded", true, "Failed")]
-    [InlineData("NotDownloaded", "NoGpu", "NotDownloaded", false, "Unsupported")]
-    [InlineData("Downloading", "None", "NotDownloaded", false, "Downloading")]
+    [InlineData("NotDownloaded", "NotDownloaded", false, "Outdated")]
+    // A failed download says why first.
+    [InlineData("NotDownloaded", "NotDownloaded", true, "Failed")]
+    [InlineData("Downloading", "NotDownloaded", false, "Downloading")]
     public void TheCard_WithAnotherVersionHere_SaysTheModelsWereUpdated(
-        string store, string device, string engine, bool failed, string expected) =>
+        string store, string engine, bool failed, string expected) =>
         Assert.Equal(expected,
             OverTranslate.Views.Settings.MangaModelCard.StateOf(
-                Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(device),
-                Enum.Parse<MangaUnavailable>(engine), failed, otherVersion: true).ToString());
+                Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(engine), failed, otherVersion: true).ToString());
 }
