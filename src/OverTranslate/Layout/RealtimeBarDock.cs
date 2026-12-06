@@ -30,8 +30,21 @@ internal static class RealtimeBarDock
     public const double HandleWidth = 14;
     public const double HandleHeight = 44;
 
-    /// <summary>The gap between the opened bar and the handle, in DIP.</summary>
-    public const double Gap = 3;
+    /// <summary>
+    /// The gap between the opened bar and the handle, in DIP: wide enough that a press aimed at the
+    /// bar's last button does not land on the handle, narrow enough that the two still read as one.
+    /// </summary>
+    public const double Gap = 8;
+
+    /// <summary>
+    /// The handle's opacity while the bar is tucked away and the pointer is not on it: out of the way
+    /// over whatever is underneath, still there to be found. Fully opaque under the pointer, while
+    /// pressed, and while the bar is open beside it.
+    /// </summary>
+    public const double HandleIdleOpacity = 0.5;
+
+    /// <summary>The handle fading between idle and fully opaque.</summary>
+    public static readonly TimeSpan HandleFadeDuration = TimeSpan.FromMilliseconds(120);
 
     /// <summary>
     /// How far the pointer has to travel on the handle before a press is a drag rather than a click,
@@ -128,6 +141,17 @@ internal static class RealtimeBarDock
         int bottom = workArea.Bottom - (handleHeight - handleHeight / 2);
         return bottom < top ? workArea.Top + workArea.Height / 2 : Math.Clamp(centreY, top, bottom);
     }
+
+    /// <summary>How opaque the handle is drawn: see <see cref="HandleIdleOpacity"/>.</summary>
+    public static double HandleOpacity(bool open, bool hot) => open || hot ? 1.0 : HandleIdleOpacity;
+
+    /// <summary>
+    /// The handle's centre for a drag along the edge — on the handle, or on the opened bar — that
+    /// started with the handle at <paramref name="startCentre"/> and the pointer at
+    /// <paramref name="pressStart"/>. Only the height is taken: the dock never leaves the edge.
+    /// </summary>
+    public static int DraggedCentre(int startCentre, Point pressStart, Point now, Rectangle workArea, double scale) =>
+        ClampCentre(startCentre + (now.Y - pressStart.Y), workArea, HandlePixelHeight(scale));
 
     /// <summary>The handle, flush with the right edge of the work area, centred on <paramref name="centreY"/>.</summary>
     public static Rectangle HandleRect(Rectangle workArea, int centreY, double scale)
