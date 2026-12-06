@@ -148,7 +148,7 @@ public class RealtimeBarDockTests
     }
 
     [Fact]
-    public void TheOpenBarEndsThreePixelsShortOfTheHandleAndIsCentredOnIt()
+    public void TheOpenBarEndsEightPixelsShortOfTheHandleAndIsCentredOnIt()
     {
         var handle = RealtimeBarDock.HandleRect(Work, 500, 1.0);
         // The window's margin for the shadow: the bar itself starts 14 in and 12 down.
@@ -156,7 +156,7 @@ public class RealtimeBarDockTests
 
         var window = RealtimeBarDock.BarPosition(handle, chrome, 1.0);
 
-        Assert.Equal(handle.Left - 3, window.X + chrome.Right);
+        Assert.Equal(handle.Left - 8, window.X + chrome.Right);
         Assert.Equal(handle.Top + handle.Height / 2, window.Y + chrome.Top + chrome.Height / 2);
     }
 
@@ -168,7 +168,94 @@ public class RealtimeBarDockTests
 
         var window = RealtimeBarDock.BarPosition(handle, chrome, 1.5);
 
-        Assert.Equal(handle.Left - 5, window.X + chrome.Right);
+        Assert.Equal(handle.Left - 12, window.X + chrome.Right);
+    }
+
+    /// <summary>A screen at 125% and one at 175%: the gap rounds to whole pixels, never to nothing.</summary>
+    [Theory]
+    [InlineData(1.25, 10)]
+    [InlineData(1.75, 14)]
+    [InlineData(2.0, 16)]
+    public void TheGapRoundsToWholePixelsAtEveryScale(double scale, int gap) =>
+        Assert.Equal(gap, RealtimeBarDock.GapPixels(scale));
+
+    /// <summary>
+    /// Opened against a handle at the top or the bottom of the work area, the bar is still centred on
+    /// the handle and the handle still whole inside: the bar is far shorter than the handle is tall
+    /// plus the margin its shadow leaves, so neither passes the work area's edge.
+    /// </summary>
+    [Theory]
+    [InlineData(-500, 1.0)]
+    [InlineData(5000, 1.0)]
+    [InlineData(-500, 1.5)]
+    [InlineData(5000, 1.5)]
+    public void AtTheEndsOfTheEdgeTheOpenBarStaysOnItsScreen(int centre, double scale)
+    {
+        var handle = RealtimeBarDock.HandleRect(Work, centre, scale);
+        var chrome = new Rectangle((int)(14 * scale), (int)(12 * scale), (int)(520 * scale), (int)(44 * scale));
+
+        var window = RealtimeBarDock.BarPosition(handle, chrome, scale);
+        var bar = new Rectangle(window.X + chrome.Left, window.Y + chrome.Top, chrome.Width, chrome.Height);
+
+        Assert.True(Work.Contains(handle));
+        Assert.True(Work.Contains(bar), $"{bar} outside {Work}");
+        Assert.True(bar.Right < handle.Left);
+    }
+
+    // ── Dragging along the edge ─────────────────────────────────────────────────────────────────
+
+    /// <summary>On the handle or on the opened bar, a drag sideways does nothing: the dock stays on the edge.</summary>
+    [Fact]
+    public void ADragOnlyMovesTheDockUpAndDown()
+    {
+        var start = new Point(1500, 400);
+
+        Assert.Equal(500, RealtimeBarDock.DraggedCentre(500, start, new Point(200, 400), Work, 1.0));
+        Assert.Equal(620, RealtimeBarDock.DraggedCentre(500, start, new Point(1900, 520), Work, 1.0));
+        Assert.Equal(380, RealtimeBarDock.DraggedCentre(500, start, new Point(-3000, 280), Work, 1.0));
+
+        // And the bar beside it stays against the handle, at the same distance from the edge.
+        var chrome = new Rectangle(14, 12, 520, 44);
+        var at500 = RealtimeBarDock.BarPosition(RealtimeBarDock.HandleRect(Work, 500, 1.0), chrome, 1.0);
+        var at620 = RealtimeBarDock.BarPosition(RealtimeBarDock.HandleRect(Work, 620, 1.0), chrome, 1.0);
+        Assert.Equal(at500.X, at620.X);
+        Assert.Equal(120, at620.Y - at500.Y);
+    }
+
+    [Theory]
+    [InlineData(1.0, 22)]
+    [InlineData(1.5, 33)]
+    public void ADragStopsAtTheTopAndBottomOfTheWorkArea(double scale, int half)
+    {
+        var start = new Point(1900, 500);
+
+        Assert.Equal(half, RealtimeBarDock.DraggedCentre(500, start, new Point(1900, -4000), Work, scale));
+        Assert.Equal(Work.Bottom - half, RealtimeBarDock.DraggedCentre(500, start, new Point(1900, 9000), Work, scale));
+    }
+
+    /// <summary>Where a drag left the dock is kept as the handle's own drags are, and comes back there.</summary>
+    [Fact]
+    public void WhereADragLeftTheDockIsKept()
+    {
+        var work = new Rectangle(-2560, 0, 2560, 1392);
+        var centre = RealtimeBarDock.DraggedCentre(700, new Point(-100, 700), new Point(-90, 910), work, 1.25);
+
+        var stored = RealtimeBarDock.StoreCentre(centre, work, 1.25);
+
+        Assert.Equal(910, centre);
+        Assert.Equal(910, RealtimeBarDock.RestoreCentre(stored, work, 1.25, fallbackCentre: 100));
+    }
+
+    // ── The handle's opacity ────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TheHandleIsHalfSeeThroughOnlyWhileTuckedAwayAndLeftAlone()
+    {
+        Assert.Equal(RealtimeBarDock.HandleIdleOpacity, RealtimeBarDock.HandleOpacity(open: false, hot: false));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: false, hot: true));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: false));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: true));
+        Assert.InRange(RealtimeBarDock.HandleIdleOpacity, 0.4, 0.7);
     }
 
     // ── Which right edge ────────────────────────────────────────────────────────────────────────
@@ -352,6 +439,25 @@ public class RealtimeBarDockTests
 
         Assert.Contains("QueueDockChanged();", body);
         Assert.DoesNotContain("RaiseDockChanged", body);
+    }
+
+    /// <summary>Only the opened bar is dragged along the edge; tucked away it takes no presses.</summary>
+    [Fact]
+    public void ABarDragAlongTheEdgeStartsOnlyWhenOpen()
+    {
+        var body = Body("private bool StartBarDockDrag()");
+
+        Assert.InRange(body.IndexOf("_dock != RealtimeBarDockState.Open) return false", StringComparison.Ordinal),
+            0, body.IndexOf("_barDockDragging = true", StringComparison.Ordinal));
+    }
+
+    /// <summary>A press on the bar that did not move it is not a change worth writing the settings file for.</summary>
+    [Fact]
+    public void ABarDragIsKeptOnlyIfItMovedTheDock()
+    {
+        var body = Body("private void EndBarDockDrag()");
+
+        Assert.Contains("if (_dockTop != _barDockDragStartTop) RaiseDockChanged();", body);
     }
 
     /// <summary>A handle hidden and shown again shows its old arrow for a frame, so it is closed instead.</summary>

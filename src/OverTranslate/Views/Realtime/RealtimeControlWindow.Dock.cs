@@ -345,20 +345,61 @@ public partial class RealtimeControlWindow
         FinishMotion();
         _panelClosedByPress = false;
         ClosePanel("press on the dock handle");
+        BeginDockDrag();
+    }
 
+    private void HandleDragged(int dy) =>
+        DragDock(System.Drawing.Point.Empty, new System.Drawing.Point(0, dy));
+
+    // Where the handle was as a drag along the edge started, on the handle or on the opened bar.
+    private void BeginDockDrag()
+    {
         var (work, scale) = DockArea();
         _handleDragStartCentre = RealtimeBarDock.RestoreCentre(_dockTop, work, scale, BarCentre());
     }
 
-    private void HandleDragged(int dy)
+    // The handle and the bar beside it, moved together up or down the edge, never off it.
+    private void DragDock(System.Drawing.Point pressStart, System.Drawing.Point now)
     {
         if (!DockShown) return;
 
         var (work, scale) = DockArea();
-        var centre = RealtimeBarDock.ClampCentre(
-            _handleDragStartCentre + dy, work, RealtimeBarDock.HandlePixelHeight(scale));
+        var centre = RealtimeBarDock.DraggedCentre(_handleDragStartCentre, pressStart, now, work, scale);
         _dockTop = RealtimeBarDock.StoreCentre(centre, work, scale);
         PlaceDocked();
+    }
+
+    // ── Dragging the opened bar ───────────────────────────────────────────────────────────────
+
+    private bool _barDockDragging;
+    private System.Drawing.Point _barDockDragStartMouse;
+    private double? _barDockDragStartTop;
+
+    /// <summary>
+    /// A press on the opened bar, off its buttons: the bar and its handle go up and down the edge with
+    /// the pointer, as they do from the handle. Tucked away, the bar takes no presses at all.
+    /// </summary>
+    private bool StartBarDockDrag()
+    {
+        if (_dock != RealtimeBarDockState.Open) return false;
+
+        FinishMotion();
+        BeginDockDrag();
+        _barDockDragging = true;
+        _barDockDragStartMouse = System.Windows.Forms.Control.MousePosition;
+        _barDockDragStartTop = _dockTop;
+        return true;
+    }
+
+    private void DragBarAlongDock() =>
+        DragDock(_barDockDragStartMouse, System.Windows.Forms.Control.MousePosition);
+
+    /// <summary>Let go, or the press was lost: kept as a drag on the handle is, if it moved the dock.</summary>
+    private void EndBarDockDrag()
+    {
+        if (!_barDockDragging) return;
+        _barDockDragging = false;
+        if (_dockTop != _barDockDragStartTop) RaiseDockChanged();
     }
 
     private void CloseDock()
