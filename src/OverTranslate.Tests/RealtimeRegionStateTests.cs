@@ -195,8 +195,10 @@ public class RealtimeRegionStateTests
     // A page of columns read by the general models: the other detector size is new information.
     [InlineData(true, false, true, true, "OtherSize")]
     [InlineData(true, false, true, false, "OtherSize")]
-    // The manga models have no other size to ask with, as before.
-    [InlineData(true, true, false, false, "ReuseLastRead")]
+    // The manga models have no other size to ask with: reuse over the identical picture only, as
+    // everything else — see RealtimeMangaConfirmationTests.
+    [InlineData(true, true, false, true, "ReuseLastRead")]
+    [InlineData(true, true, false, false, "Recognise")]
     // Everything else: reuse only over the identical picture.
     [InlineData(false, false, false, true, "ReuseLastRead")]
     [InlineData(false, false, false, false, "Recognise")]
