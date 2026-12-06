@@ -114,7 +114,7 @@ public partial class RealtimeDockHandleWindow : Window
     }
 
     /// <summary>
-    /// Half see-through while the bar is tucked away and nothing is on the handle; opaque under the
+    /// See-through while the bar is tucked away and nothing is on the handle; opaque under the
     /// pointer, while pressed and while the bar is open. Only the opacity: the bar does not come out
     /// for a pointer passing over (#459 turned that down).
     /// </summary>

@@ -249,13 +249,13 @@ public class RealtimeBarDockTests
     // ── The handle's opacity ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheHandleIsHalfSeeThroughOnlyWhileTuckedAwayAndLeftAlone()
+    public void TheHandleIsSeeThroughOnlyWhileTuckedAwayAndLeftAlone()
     {
         Assert.Equal(RealtimeBarDock.HandleIdleOpacity, RealtimeBarDock.HandleOpacity(open: false, hot: false));
         Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: false, hot: true));
         Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: false));
         Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: true));
-        Assert.InRange(RealtimeBarDock.HandleIdleOpacity, 0.4, 0.7);
+        Assert.InRange(RealtimeBarDock.HandleIdleOpacity, 0.5, 0.8);
     }
 
     // ── Which right edge ────────────────────────────────────────────────────────────────────────
