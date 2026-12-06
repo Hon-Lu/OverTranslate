@@ -270,8 +270,7 @@
     <sys:String x:Key="S.Toolbar.SpeakAutomatic">Cannot read aloud while the source language is Automatic. Choose the actual language first.</sys:String>
     <sys:String x:Key="S.Toolbar.SpeakNoText">No recognised text to read yet</sys:String>
     <sys:String x:Key="S.Toolbar.BackupBadge">⚡Backup</sys:String>
-    <sys:String x:Key="S.Toolbar.BackupTooltip">"{0}" could not translate everything, so "{1}" filled in the rest.
-Actually used this time: {2}</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupTooltip">"{0}" could not translate everything, so "{1}" filled in the rest. Actually used this time: {2}</sys:String>
 
     <!-- ── Capture overlay ── -->
     <sys:String x:Key="S.Capture.CancelTip">Cancel capture</sys:String>
@@ -303,8 +302,7 @@ Actually used this time: {2}</sys:String>
     <sys:String x:Key="S.Main.CopiedBody">The selected area was copied to the clipboard.</sys:String>
     <sys:String x:Key="S.Main.TextCopiedBody">The recognized text was copied to the clipboard.</sys:String>
     <sys:String x:Key="S.Main.TranslationCopiedBody">The translation was copied to the clipboard.</sys:String>
-    <sys:String x:Key="S.Main.CopiedAndSavedBody">Copied to the clipboard and saved to:
-{0}</sys:String>
+    <sys:String x:Key="S.Main.CopiedAndSavedBody">Copied to the clipboard and saved to: {0}</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedTitle">Copied (not saved)</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedBody">Copied to the clipboard, but could not be saved: {0}</sys:String>
     <sys:String x:Key="S.Main.CopyFailedTitle">Copy failed</sys:String>

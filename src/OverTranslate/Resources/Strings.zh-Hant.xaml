@@ -279,8 +279,7 @@
     <sys:String x:Key="S.Toolbar.SpeakAutomatic">原文語言為「自動」時無法朗讀，請先選擇實際的語言</sys:String>
     <sys:String x:Key="S.Toolbar.SpeakNoText">尚未辨識到可朗讀的文字</sys:String>
     <sys:String x:Key="S.Toolbar.BackupBadge">⚡備援</sys:String>
-    <sys:String x:Key="S.Toolbar.BackupTooltip">「{0}」未能完整翻譯，已由備援「{1}」進行部分翻譯。
-本次實際翻譯：{2}</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupTooltip">「{0}」未能完整翻譯，已由備援「{1}」進行部分翻譯。本次實際翻譯：{2}</sys:String>
 
     <!-- ── Capture overlay ── -->
     <sys:String x:Key="S.Capture.CancelTip">取消截圖</sys:String>
@@ -313,8 +312,7 @@
     <sys:String x:Key="S.Main.CopiedBody">已將框選截圖複製到剪貼簿。</sys:String>
     <sys:String x:Key="S.Main.TextCopiedBody">已將辨識文字複製到剪貼簿。</sys:String>
     <sys:String x:Key="S.Main.TranslationCopiedBody">已將譯文複製到剪貼簿。</sys:String>
-    <sys:String x:Key="S.Main.CopiedAndSavedBody">已複製到剪貼簿，並儲存至：
-{0}</sys:String>
+    <sys:String x:Key="S.Main.CopiedAndSavedBody">已複製到剪貼簿，並儲存至：{0}</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedTitle">已複製（儲存失敗）</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedBody">已複製到剪貼簿，但無法儲存到本機：{0}</sys:String>
     <sys:String x:Key="S.Main.CopyFailedTitle">複製失敗</sys:String>

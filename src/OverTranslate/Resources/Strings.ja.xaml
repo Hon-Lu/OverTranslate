@@ -271,8 +271,7 @@
     <sys:String x:Key="S.Toolbar.SpeakAutomatic">翻訳元の言語が「自動」のままでは読み上げられません。実際の言語を選んでください</sys:String>
     <sys:String x:Key="S.Toolbar.SpeakNoText">読み上げられるテキストがまだ認識されていません</sys:String>
     <sys:String x:Key="S.Toolbar.BackupBadge">⚡バックアップ</sys:String>
-    <sys:String x:Key="S.Toolbar.BackupTooltip">「{0}」ではすべてを翻訳できず、バックアップの「{1}」が残りを翻訳しました。
-今回実際に使用：{2}</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupTooltip">「{0}」ではすべてを翻訳できず、バックアップの「{1}」が残りを翻訳しました。今回実際に使用：{2}</sys:String>
 
     <!-- ── Capture overlay ── -->
     <sys:String x:Key="S.Capture.CancelTip">キャプチャをキャンセル</sys:String>
@@ -307,8 +306,7 @@
     <sys:String x:Key="S.Main.CopiedBody">選択範囲のスクリーンショットをクリップボードにコピーしました。</sys:String>
     <sys:String x:Key="S.Main.TextCopiedBody">認識したテキストをクリップボードにコピーしました。</sys:String>
     <sys:String x:Key="S.Main.TranslationCopiedBody">訳文をクリップボードにコピーしました。</sys:String>
-    <sys:String x:Key="S.Main.CopiedAndSavedBody">クリップボードにコピーし、次の場所に保存しました：
-{0}</sys:String>
+    <sys:String x:Key="S.Main.CopiedAndSavedBody">クリップボードにコピーし、次の場所に保存しました：{0}</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedTitle">コピーしました（保存は失敗）</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedBody">クリップボードにコピーしましたが、保存できませんでした：{0}</sys:String>
     <sys:String x:Key="S.Main.CopyFailedTitle">コピーに失敗しました</sys:String>
