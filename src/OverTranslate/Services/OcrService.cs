@@ -156,7 +156,18 @@ public class OcrService : IDisposable
     // alike — because the groups that collide need not have been grouped together. See
     // Ocr.TiltedOverlap.
     private static async Task<List<OcrTextBlock>> LevelCrowdedTilts(Task<List<OcrTextBlock>> groups) =>
-        TiltedOverlap.Level(await groups);
+        OnlyDrawable(TiltedOverlap.Level(await groups));
+
+    // Last, on every path out, the screenshot's and the live screen's alike: a block with a NaN or
+    // infinite box is no place on the page, and an overlay handed one tore the session down — see
+    // Layout.DrawableBox.
+    private static List<OcrTextBlock> OnlyDrawable(List<OcrTextBlock> blocks)
+    {
+        var kept = Layout.DrawableBox.Only(blocks, out int dropped);
+        if (dropped > 0)
+            Log.Warn("Dropped {Dropped} of {Count} recognised blocks with a NaN or infinite box", dropped, blocks.Count);
+        return kept;
+    }
 
     /// <summary>
     /// Recognises only if the engine has a free slot right now, returning null instead of queueing.
@@ -202,7 +213,7 @@ public class OcrService : IDisposable
             var columns = await TryRecognizeVerticalAsync(
                 _engine, bitmap, OcrLanguageRouter.Normalize(sourceLanguage), maxDetectSize, cancellationToken,
                 _manga);
-            return columns is null ? null : TiltedOverlap.Level(columns);
+            return columns is null ? null : OnlyDrawable(TiltedOverlap.Level(columns));
         }
 
         var blocks = await _engine.TryRecognizeAsync(
@@ -222,7 +233,7 @@ public class OcrService : IDisposable
         // There is no toolbar in front of a running video, so there is no CaptureLayoutMode to
         // honour here; taking one would mean a mode the user chose for a still capture silently
         // steering frames it was never asked about.
-        return TiltedOverlap.Level(GroupRealtime(blocks, bitmap.Height, profile, edges: new Ocr.PanelEdges(bitmap)));
+        return OnlyDrawable(TiltedOverlap.Level(GroupRealtime(blocks, bitmap.Height, profile, edges: new Ocr.PanelEdges(bitmap))));
     }
 
     /// <summary>

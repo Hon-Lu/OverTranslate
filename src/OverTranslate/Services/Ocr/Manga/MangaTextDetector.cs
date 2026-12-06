@@ -59,13 +59,30 @@ internal sealed class MangaTextDetector : IDisposable
         var boxes = outputs[names.IndexOf("boxes")].GetTensorDataAsSpan<float>();
         var scores = outputs[names.IndexOf("scores")].GetTensorDataAsSpan<float>();
 
+        return Kept(labels, boxes, scores, width, height);
+    }
+
+    /// <summary>The model's answers that clear the score floor and the minimum side, split by kind.</summary>
+    /// <remarks>
+    /// Every test is written so that NaN fails it. A comparison with NaN is false whichever way it
+    /// is put, and <c>Math.Max(0, NaN)</c> is NaN: written as "below the floor, skip" a NaN score
+    /// and a NaN box passed every test. On an AMD Vega 8 the model answers whole pages with NaN
+    /// (#454), and every one of those answers became a block with a NaN box, which the overlays
+    /// could not draw — see Layout.DrawableBox.
+    /// </remarks>
+    internal static MangaDetections Kept(
+        ReadOnlySpan<long> labels, ReadOnlySpan<float> boxes, ReadOnlySpan<float> scores, int width, int height)
+    {
         var found = new List<MangaBox>();
         for (int i = 0; i < scores.Length; i++)
         {
-            if (scores[i] < ScoreFloor) continue;
-            float x0 = Math.Max(0, boxes[i * 4]), y0 = Math.Max(0, boxes[i * 4 + 1]);
-            float x1 = Math.Min(width, boxes[i * 4 + 2]), y1 = Math.Min(height, boxes[i * 4 + 3]);
-            if (x1 - x0 < MinimumSide || y1 - y0 < MinimumSide) continue;
+            if (!(scores[i] >= ScoreFloor)) continue;
+            float left = boxes[i * 4], top = boxes[i * 4 + 1], right = boxes[i * 4 + 2], bottom = boxes[i * 4 + 3];
+            if (!float.IsFinite(left) || !float.IsFinite(top) || !float.IsFinite(right) || !float.IsFinite(bottom))
+                continue;
+            float x0 = Math.Max(0, left), y0 = Math.Max(0, top);
+            float x1 = Math.Min(width, right), y1 = Math.Min(height, bottom);
+            if (!(x1 - x0 >= MinimumSide && y1 - y0 >= MinimumSide)) continue;
             found.Add(new MangaBox((MangaBoxKind)labels[i], scores[i], RectangleF.FromLTRB(x0, y0, x1, y1)));
         }
 
