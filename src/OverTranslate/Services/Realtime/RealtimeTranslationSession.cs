@@ -829,6 +829,19 @@ public sealed class RealtimeTranslationSession
                 // Asked for by the screen rather than by the pixels: a page scrolled away and back
                 // is the picture that was read, and its translations are gone all the same.
                 if (redraw && reason == RealtimeReadReason.Nothing) reason = RealtimeReadReason.TextChanged;
+
+                // A line held back while it was typed out goes once the text has stopped changing,
+                // without reading it again: the read it came from is the finished line. Not when
+                // this poll reads the text anyway — that pass decides — and not later than the
+                // longest hold, should the text never be seen to stop. See RealtimeTypingHold.
+                if (pump.Holding && reason != RealtimeReadReason.TextChanged)
+                {
+                    if (state.TextStillSinceRead)
+                        pump.Settle(frame, follow.BeginRead(), "the text stopped changing");
+                    else if (pump.HeldFor >= RealtimeTypingHold.LongestHold)
+                        pump.Settle(frame, follow.BeginRead(), "held for the longest it waits");
+                }
+
                 if (reason == RealtimeReadReason.Nothing)
                 {
                     // The text went, and the picture has held still since: the translation of it
@@ -1295,6 +1308,15 @@ public sealed class RealtimeTranslationSession
         // are not, which stops a line drifting away one tolerated character at a time.
         if (!merged.Changed && !redraw)
         {
+            // Read the same again: a line held back while it was typed out has finished. Not when the
+            // read only lost to what is shown — that is mostly a line typed on by a character or two
+            // that the merge waits to see twice, and sending now would send it without them. A
+            // reading that keeps wobbling still goes at the longest hold.
+            if (!reread)
+                pump.Settle(frame, readFrom, "read the same again");
+            else if (pump.HeldFor >= RealtimeTypingHold.LongestHold)
+                pump.Settle(frame, readFrom, "held for the longest it waits");
+
             // Only worth a line when a reading was actually turned down; a pass that merely read the
             // same words again is the ordinary case and says nothing.
             if (reread)
@@ -1510,21 +1532,23 @@ public sealed class RealtimeTranslationSession
     /// 過濾數字與縮寫 — see <see cref="ResolvedProfile.FilterNumbersAndAbbreviations"/>. Off, every
     /// line is asked for and drawn, as before it existed.
     /// </param>
+    /// <param name="hold">
+    /// The lines still being typed out: not asked for, and drawn as the reading of them last sent —
+    /// see <see cref="RealtimeTypingHold"/>.
+    /// </param>
     private async Task<List<TranslatedBlock>?> TranslateAsync(
         List<OcrTextBlock> blocks,
         string sourceLanguage,
         string targetLanguage,
         bool filter,
         int generation,
+        RealtimeTypingHold.Decision hold,
         CancellationToken token)
     {
         if (!_translationCache.IsCurrent(generation)) return null;
 
-        // The service is part of the key: it cannot change mid-session today, but a cache that
-        // silently outlived a change of engine would serve the old engine's wording forever.
-        var withContext = _provider is Models.TranslationProvider.OpenAI or Models.TranslationProvider.LocalAI;
-        var cacheKeyPrefix = $"{_provider}|{sourceLanguage}|{targetLanguage}|" +
-                             (withContext ? GlossaryKey(targetLanguage) + "|" : "");
+        var withContext = WithContext;
+        var cacheKeyPrefix = CacheKeyPrefix(sourceLanguage, targetLanguage);
 
         // Every line this pass is waiting for, by key: the ones it sends and the ones another pass
         // already has on their way. One per key, so a line read twice in one region goes once.
@@ -1535,6 +1559,8 @@ public sealed class RealtimeTranslationSession
         {
             // Nothing in it to translate, so nothing is asked for it — see RealtimeHiddenText.
             if (LeftOut(block, filter)) continue;
+            // Still being typed: asked for once it stops — see RealtimeTypingHold.
+            if (hold.IsHeld(block.Text)) continue;
             var key = cacheKeyPrefix + block.Text;
             if (_translationCache.TryGet(key, generation, out _)) continue;
             if (!withContext)
@@ -1571,9 +1597,12 @@ public sealed class RealtimeTranslationSession
         if (!_translationCache.IsCurrent(generation)) return null;
 
         return blocks
-            .Select(block => ForOverlay(block,
-                _translationCache.TryGet(cacheKeyPrefix + block.Text, generation, out var translated) ? translated : null,
-                filter))
+            .Select(block => hold.ShownAs.TryGetValue(block.Text, out var sent)
+                ? WhileTyped(block,
+                    _translationCache.TryGet(cacheKeyPrefix + sent, generation, out var standIn) ? standIn : null)
+                : ForOverlay(block,
+                    _translationCache.TryGet(cacheKeyPrefix + block.Text, generation, out var translated) ? translated : null,
+                    filter))
             .ToList();
 
         async Task SendAsync()
@@ -1622,6 +1651,36 @@ public sealed class RealtimeTranslationSession
             if (withContext) _history.Add(round, () => _translationCache.IsCurrent(generation));
         }
     }
+
+    // 「OpenAI 相容」 and 本機 AI are sent the screen and the session's history with each request.
+    private bool WithContext => _provider is Models.TranslationProvider.OpenAI or Models.TranslationProvider.LocalAI;
+
+    // What a line's translation is cached under. The service is part of the key: it cannot change
+    // mid-session today, but a cache that silently outlived a change of engine would serve the old
+    // engine's wording forever.
+    private string CacheKeyPrefix(string sourceLanguage, string targetLanguage) =>
+        $"{_provider}|{sourceLanguage}|{targetLanguage}|" +
+        (WithContext ? GlossaryKey(targetLanguage) + "|" : "");
+
+    /// <summary>
+    /// Whether <paramref name="text"/> would be asked for if it were sent now: not left out, and
+    /// not translated in this session yet. What <see cref="RealtimeTypingHold"/> asks of each line.
+    /// </summary>
+    private bool NeedsSending(OcrTextBlock block, string cacheKeyPrefix, bool filter, int generation) =>
+        !LeftOut(block, filter) && !_translationCache.TryGet(cacheKeyPrefix + block.Text, generation, out _);
+
+    /// <summary>
+    /// A line held back while it is typed out, as the overlay is handed it: the translation of the
+    /// reading of it last sent, or, until that has come back, the line left as it is on screen.
+    /// </summary>
+    /// <remarks>
+    /// Never marked untranslated: it is not waiting on an answer that failed, and marked so the pump
+    /// would ask for it again — the request the hold is there to save.
+    /// </remarks>
+    internal static TranslatedBlock WhileTyped(OcrTextBlock block, string? lastSentTranslation) =>
+        lastSentTranslation is not null
+            ? Translated(block, lastSentTranslation, untranslated: false)
+            : Translated(block, block.Text, untranslated: false, hidden: true);
 
     /// <summary>
     /// A recognised line as the overlay is handed it: translated, hidden, or in its original
@@ -1704,13 +1763,45 @@ public sealed class RealtimeTranslationSession
 
         private readonly RealtimeRetryBackoff _retry = new();
 
+        // The lines still being typed out — see RealtimeTypingHold. Only ever touched from the
+        // region's poll loop, which is where every pass is posted and every settle asked for.
+        private readonly RealtimeTypingHold _hold = new();
+
+        // The last pass posted, for a settle to send again once its held lines have stopped.
+        private List<OcrTextBlock> _lastPosted = [];
+
         /// <summary>Claims the number identifying this pass in the order the region was read.</summary>
         public long NextPass() => _order.NextPass();
 
+        /// <summary>Whether the last pass left a line held back while it was typed out.</summary>
+        public bool Holding => _hold.Holding;
+
+        /// <summary>How long a line has been held back; zero while none is.</summary>
+        public TimeSpan HeldFor => _hold.HeldFor(Now);
+
+        private static TimeSpan Now => Stopwatch.GetElapsedTime(0);
+
+        /// <summary>
+        /// Sends the lines the last pass held back, now that they have stopped changing: the region
+        /// has been read the same again, or its text has not changed since the read. Nothing when
+        /// nothing is held.
+        /// </summary>
+        /// <param name="frame">This poll's frame — the picture the held lines were read from, still.</param>
+        public void Settle(Bitmap frame, RealtimeScrollFollow.ReadStart readFrom, string why)
+        {
+            if (!_hold.Holding) return;
+            Log.Debug("Realtime region {Region} sends the line(s) it held while typed: {Why}", region.Id, why);
+            Post(NextPass(), _lastPosted, 0, frame, readFrom, settled: true);
+        }
+
         /// <summary>Translates a pass's lines and draws them, both without holding up the caller.</summary>
         /// <param name="frame">The frame the lines were read from; not kept.</param>
+        /// <param name="settled">
+        /// The lines are known to have stopped changing, so none is held — see <see cref="Settle"/>.
+        /// </param>
         public void Post(
-            long pass, List<OcrTextBlock> blocks, int ocrMs, Bitmap frame, RealtimeScrollFollow.ReadStart readFrom)
+            long pass, List<OcrTextBlock> blocks, int ocrMs, Bitmap frame, RealtimeScrollFollow.ReadStart readFrom,
+            bool settled = false)
         {
             if (!session._translationSlots.Wait(0))
             {
@@ -1742,6 +1833,21 @@ public sealed class RealtimeTranslationSession
             // reach the screen.
             var generation = session._translationCache.Generation;
 
+            // Which lines are still being typed out, decided here on the poll loop in the order the
+            // passes were read; the rest are sent as they always were.
+            var filter = region.Profile.FilterNumbersAndAbbreviations;
+            var prefix = session.CacheKeyPrefix(sourceLanguage, targetLanguage);
+            var byText = new Dictionary<string, OcrTextBlock>(StringComparer.Ordinal);
+            foreach (var block in blocks) byText.TryAdd(block.Text, block);
+            bool NeedsSending(string text) => session.NeedsSending(byText[text], prefix, filter, generation);
+            var lines = blocks.Select(block => block.Text).ToList();
+            var hold = settled
+                ? _hold.Settle(lines, NeedsSending, Now)
+                : _hold.Decide(lines, NeedsSending, Now);
+            _lastPosted = blocks;
+            if (hold.Holds)
+                Log.Debug("Realtime region {Region} holds {Count} line(s) still being typed", region.Id, hold.ShownAs.Count);
+
             // Not Task.Run(_, token): a token already cancelled skips the body entirely, and the
             // slot taken out above would never be given back.
             _ = Task.Run(async () =>
@@ -1751,7 +1857,7 @@ public sealed class RealtimeTranslationSession
                 {
                     session.SetBusy(true);
                     var translated = await session.TranslateAsync(
-                        blocks, sourceLanguage, targetLanguage, region.Profile.FilterNumbersAndAbbreviations, generation, token);
+                        blocks, sourceLanguage, targetLanguage, filter, generation, hold, token);
                     var translateMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
                     // A cancelled token is a run that has been stopped — paused, or started again on
@@ -1822,6 +1928,9 @@ public sealed class RealtimeTranslationSession
             int? generation = null)
         {
             if (!_order.TryClaim(pass)) return false;
+
+            // Cleared: nothing is up to be typed on from.
+            if (lines.Count == 0) _hold.Reset();
 
             follow.Publish(pass, lines, generation ?? session._translationCache.Generation);
             // The region shows what it should again, so a translation that failed before is over.

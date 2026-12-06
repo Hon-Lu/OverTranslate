@@ -167,6 +167,31 @@ internal static class TextSimilarity
     }
 
     /// <summary>
+    /// Whether <paramref name="grown"/> is <paramref name="earlier"/> with anything at all typed on
+    /// after it: the same front as <see cref="IsContinuationOf"/> accepts, but a single character
+    /// past it is enough.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="IsContinuationOf"/> asks whether a longer reading should replace one already up,
+    /// and wants several characters of growth before it believes it. This asks only whether a line
+    /// is still being typed out between two reads a poll apart, where a slow typewriter adds one or
+    /// two — see <see cref="RealtimeTypingHold"/>.
+    /// </remarks>
+    public static bool IsTypedOnFrom(string grown, string earlier)
+    {
+        var longer = NormaliseWhitespace(grown);
+        var start = NormaliseWhitespace(earlier);
+
+        if (start.Length == 0 || longer.Length <= start.Length) return false;
+
+        var matched = start.Length < MinLengthForTolerance
+            ? (longer.StartsWith(start, StringComparison.Ordinal) ? start.Length : -1)
+            : BestMatchingPrefix(start, longer,
+                Math.Max(MinPrefixDifference, (int)(start.Length * MaxPrefixDifferenceRatio)));
+        return matched >= 0 && longer.Length > matched;
+    }
+
+    /// <summary>
     /// How far the shown line may differ from the front of a longer reading and still be its
     /// beginning, as a share of the shown line's length — see <see cref="IsContinuationOf"/>.
     /// </summary>
