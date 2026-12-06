@@ -1092,11 +1092,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                 scale.DstWidth, scale.DstHeight,
                 scale.ScaleWidth, scale.ScaleHeight,
                 options.BoxThresh, options.BoxScoreThresh, options.UnClipRatio);
-            return (IReadOnlyList<RapidOcrNet.TextBox>)DetectorPostProcessMethod.Invoke(detector, new object[]
-            {
-                output, scale.DstHeight, scale.DstWidth, scale,
-                options.BoxScoreThresh, options.BoxThresh, options.UnClipRatio,
-            })!;
+            return PostProcess(detector, output, scale, options);
         }
         catch (Exception ex)
         {
@@ -1121,11 +1117,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         try
         {
             using var results = RunDetector(detector, input);
-            return (IReadOnlyList<RapidOcrNet.TextBox>)DetectorPostProcessMethod.Invoke(detector, new object[]
-            {
-                results[0], scale.DstHeight, scale.DstWidth, scale,
-                options.BoxScoreThresh, options.BoxThresh, options.UnClipRatio,
-            })!;
+            return PostProcess(detector, results[0], scale, options);
         }
         catch (Exception ex)
         {
@@ -1133,6 +1125,20 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             return null;
         }
     }
+
+    /// <summary>
+    /// The library's own post-processing of the detector's map into boxes, run on
+    /// <see cref="DetectorPostProcessThread"/> so its working array is found again rather than allocated.
+    /// </summary>
+    private static IReadOnlyList<RapidOcrNet.TextBox> PostProcess(
+        TextDetector detector, Microsoft.ML.OnnxRuntime.DisposableNamedOnnxValue output, ScaleParam scale,
+        RapidOcrOptions options) =>
+        DetectorPostProcessThread.Run(() => (IReadOnlyList<RapidOcrNet.TextBox>)DetectorPostProcessMethod.Invoke(
+            detector, new object[]
+            {
+                output, scale.DstHeight, scale.DstWidth, scale,
+                options.BoxScoreThresh, options.BoxThresh, options.UnClipRatio,
+            })!);
 
     /// <summary>The picture resized to the detector's input and normalised as the library does.</summary>
     private static DetectorInputTensor DetectorInput(TextDetector detector, SKBitmap bitmap, ScaleParam scale)
