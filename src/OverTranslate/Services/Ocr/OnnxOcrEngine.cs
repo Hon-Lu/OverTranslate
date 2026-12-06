@@ -639,8 +639,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                     // edge-punctuation regression came back byte-identical with the map kept.
                     ? DetectKeepingProbability(
                         detector, _detectorBitmap, scale, _options, out probability, carveColumns: false)
-                    : detector.GetTextBoxes(
-                        _detectorBitmap, scale, _options.BoxScoreThresh, _options.BoxThresh, _options.UnClipRatio)) ?? [];
+                    : Detect(detector, _detectorBitmap, scale, _options)) ?? [];
             Probability = keepProbability ? probability : null;
 
             if (_verticalText)
@@ -1079,25 +1078,8 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         probability = null;
         try
         {
-            Microsoft.ML.OnnxRuntime.Tensors.Tensor<float> input;
-            using (var resized = bitmap.Resize(
-                new SKSizeI(scale.DstWidth, scale.DstHeight), (SKSamplingOptions)NetworkSamplingField.GetValue(null)!))
-            {
-                input = (Microsoft.ML.OnnxRuntime.Tensors.Tensor<float>)SubtractMeanNormalizeMethod.Invoke(null, new object[]
-                {
-                    resized,
-                    DetectorMeanField.GetValue(detector)!,
-                    DetectorNormField.GetValue(detector)!,
-                })!;
-            }
-
-            var session = (Microsoft.ML.OnnxRuntime.InferenceSession)DetectorSessionField.GetValue(detector)!;
-            var inputs = new[]
-            {
-                Microsoft.ML.OnnxRuntime.NamedOnnxValue.CreateFromTensor(
-                    (string)DetectorInputNameField.GetValue(detector)!, input),
-            };
-            using var results = session.Run(inputs);
+            using var input = DetectorInput(detector, bitmap, scale);
+            using var results = RunDetector(detector, input);
             var output = results.First();
             var dense = output.AsTensor<float>() as Microsoft.ML.OnnxRuntime.Tensors.DenseTensor<float>;
             var map = dense is not null ? dense.Buffer.ToArray() : output.AsEnumerable<float>().ToArray();
@@ -1124,13 +1106,59 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         }
     }
 
+    /// <summary>
+    /// <see cref="TextDetector.GetTextBoxes"/> with its input normalised into reused memory — see
+    /// <see cref="DetectorInputTensor"/>; every other step is the library's own.
+    /// </summary>
+    /// <remarks>
+    /// Failure is answered as the library answers it: a picture it cannot normalise throws, and a
+    /// run or post-processing that fails gives no boxes.
+    /// </remarks>
+    private static IReadOnlyList<RapidOcrNet.TextBox>? Detect(
+        TextDetector detector, SKBitmap bitmap, ScaleParam scale, RapidOcrOptions options)
+    {
+        using var input = DetectorInput(detector, bitmap, scale);
+        try
+        {
+            using var results = RunDetector(detector, input);
+            return (IReadOnlyList<RapidOcrNet.TextBox>)DetectorPostProcessMethod.Invoke(detector, new object[]
+            {
+                results[0], scale.DstHeight, scale.DstWidth, scale,
+                options.BoxScoreThresh, options.BoxThresh, options.UnClipRatio,
+            })!;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "ONNX OCR detection failed");
+            return null;
+        }
+    }
+
+    /// <summary>The picture resized to the detector's input and normalised as the library does.</summary>
+    private static DetectorInputTensor DetectorInput(TextDetector detector, SKBitmap bitmap, ScaleParam scale)
+    {
+        using var resized = bitmap.Resize(
+            new SKSizeI(scale.DstWidth, scale.DstHeight), (SKSamplingOptions)NetworkSamplingField.GetValue(null)!);
+        return DetectorInputTensor.From(
+            resized, (float[])DetectorMeanField.GetValue(detector)!, (float[])DetectorNormField.GetValue(detector)!);
+    }
+
+    /// <summary>The detector model run on <paramref name="input"/>, which has to last only this call.</summary>
+    private static Microsoft.ML.OnnxRuntime.IDisposableReadOnlyCollection<Microsoft.ML.OnnxRuntime.DisposableNamedOnnxValue>
+        RunDetector(TextDetector detector, DetectorInputTensor input)
+    {
+        var session = (Microsoft.ML.OnnxRuntime.InferenceSession)DetectorSessionField.GetValue(detector)!;
+        var inputs = new[]
+        {
+            Microsoft.ML.OnnxRuntime.NamedOnnxValue.CreateFromTensor(
+                (string)DetectorInputNameField.GetValue(detector)!, input.Tensor),
+        };
+        return session.Run(inputs);
+    }
+
     private static readonly FieldInfo NetworkSamplingField =
         typeof(RapidOcr).Assembly.GetType("RapidOcrNet.OcrUtils")!
             .GetField("NetworkSampling", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
-
-    private static readonly MethodInfo SubtractMeanNormalizeMethod =
-        typeof(RapidOcr).Assembly.GetType("RapidOcrNet.OcrUtils")!
-            .GetMethod("SubtractMeanNormalize", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)!;
 
     private static readonly FieldInfo DetectorSessionField =
         typeof(TextDetector).GetField("_dbNet", BindingFlags.NonPublic | BindingFlags.Instance)!;
