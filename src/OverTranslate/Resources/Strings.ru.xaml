@@ -267,8 +267,7 @@
     <sys:String x:Key="S.Toolbar.SpeakAutomatic">Нельзя прочитать вслух, пока язык оригинала — «Авто». Сначала выберите конкретный язык.</sys:String>
     <sys:String x:Key="S.Toolbar.SpeakNoText">Распознанного текста для чтения пока нет</sys:String>
     <sys:String x:Key="S.Toolbar.BackupBadge">⚡Резерв</sys:String>
-    <sys:String x:Key="S.Toolbar.BackupTooltip">«{0}» не смог перевести все, поэтому остальное перевел «{1}».
-Фактически использовано в этот раз: {2}</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupTooltip">«{0}» не смог перевести все, поэтому остальное перевел «{1}». Фактически использовано в этот раз: {2}</sys:String>
 
     <!-- ── Capture overlay ── -->
     <sys:String x:Key="S.Capture.CancelTip">Отменить снимок</sys:String>
@@ -300,8 +299,7 @@
     <sys:String x:Key="S.Main.CopiedBody">Выделенная область скопирована в буфер обмена.</sys:String>
     <sys:String x:Key="S.Main.TextCopiedBody">Распознанный текст скопирован в буфер обмена.</sys:String>
     <sys:String x:Key="S.Main.TranslationCopiedBody">Перевод скопирован в буфер обмена.</sys:String>
-    <sys:String x:Key="S.Main.CopiedAndSavedBody">Скопировано в буфер обмена и сохранено в:
-{0}</sys:String>
+    <sys:String x:Key="S.Main.CopiedAndSavedBody">Скопировано в буфер обмена и сохранено в: {0}</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedTitle">Скопировано (не сохранено)</sys:String>
     <sys:String x:Key="S.Main.CopiedSaveFailedBody">Скопировано в буфер обмена, но сохранить не удалось: {0}</sys:String>
     <sys:String x:Key="S.Main.CopyFailedTitle">Ошибка копирования</sys:String>
