@@ -557,6 +557,34 @@ public class SettingsParsingTests
     }
 
     /// <summary>
+    /// 文字逐字顯示完畢後再翻譯: a file from before it has no value, and reads as the preset's — on;
+    /// a mode that turned it off keeps it off, and writing the settings back keeps it so.
+    /// </summary>
+    [Fact]
+    public void WaitForTyping_MissingReadsAsOnAndOffIsKept()
+    {
+        var settings = SettingsService.Parse(
+            """
+            {"Realtime":{"Profiles":[{"Id":"a","Name":"A","BasedOn":"standard","HideWhileScrolling":false},
+                                     {"Id":"b","Name":"B","BasedOn":"interface","WaitForTyping":false}]}}
+            """);
+
+        var old = settings.Realtime.Profiles.Single(profile => profile.Id == "a");
+        Assert.Null(old.WaitForTyping);
+        Assert.True(old.Filled().WaitForTyping);
+        Assert.True(settings.Realtime.ResolveProfile("a").WaitForTyping);
+        Assert.True(settings.Realtime.ResolveProfile(RealtimePresets.StandardId).WaitForTyping);
+
+        var off = settings.Realtime.Profiles.Single(profile => profile.Id == "b");
+        Assert.False(off.WaitForTyping);
+        Assert.Equal(ResolvedProfile.Interface with { Id = "b", WaitForTyping = false }, settings.Realtime.ResolveProfile("b"));
+
+        var again = SettingsService.Parse(SettingsService.Serialize(settings));
+        Assert.False(again.Realtime.Profiles.Single(profile => profile.Id == "b").WaitForTyping);
+        Assert.Null(again.Realtime.Profiles.Single(profile => profile.Id == "a").WaitForTyping);
+    }
+
+    /// <summary>
     /// 原文消失後立即清除譯文 replaced a 1–4 slider that was never released: a 3 or 4 written by it is
     /// kept in the file and reads as not ticked, the presets' 2.
     /// </summary>

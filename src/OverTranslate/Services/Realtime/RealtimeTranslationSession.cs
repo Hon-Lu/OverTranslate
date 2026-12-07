@@ -603,9 +603,10 @@ public sealed class RealtimeTranslationSession
     private static void LogProfiles(IReadOnlyList<RealtimeRegion> regions)
     {
         foreach (var region in regions)
-            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} scrollHide={ScrollHide:l} filter={Filter:l}",
+            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} scrollHide={ScrollHide:l} waitForTyping={WaitForTyping:l} filter={Filter:l}",
                 region.Id, region.Orientation, region.Profile.Describe(), region.Profile.Align,
                 region.Profile.HideWhileScrolling ? "on" : "off",
+                region.Profile.WaitForTyping ? "on" : "off",
                 region.Profile.FilterNumbersAndAbbreviations ? "on" : "off");
     }
 
@@ -1683,6 +1684,19 @@ public sealed class RealtimeTranslationSession
             : Translated(block, block.Text, untranslated: false, hidden: true);
 
     /// <summary>
+    /// Which of a pass's lines are held back while typed out: none with 文字逐字顯示完畢後再翻譯 off,
+    /// when the hold is not asked at all and the pass is sent as it was read, as before the hold
+    /// existed; otherwise what <paramref name="hold"/> decides, every line when
+    /// <paramref name="settled"/>.
+    /// </summary>
+    internal static RealtimeTypingHold.Decision HoldFor(
+        RealtimeTypingHold hold, bool waitForTyping, bool settled,
+        IReadOnlyList<string> lines, Func<string, bool> needsSending, TimeSpan now) =>
+        !waitForTyping ? RealtimeTypingHold.Decision.None
+            : settled ? hold.Settle(lines, needsSending, now)
+            : hold.Decide(lines, needsSending, now);
+
+    /// <summary>
     /// A recognised line as the overlay is handed it: translated, hidden, or in its original
     /// waiting for a translation that did not come.
     /// </summary>
@@ -1834,16 +1848,15 @@ public sealed class RealtimeTranslationSession
             var generation = session._translationCache.Generation;
 
             // Which lines are still being typed out, decided here on the poll loop in the order the
-            // passes were read; the rest are sent as they always were.
+            // passes were read; the rest are sent as they always were. With 文字逐字顯示完畢後再翻譯
+            // off nothing is held and the hold is never asked, so every pass is sent as it was read.
             var filter = region.Profile.FilterNumbersAndAbbreviations;
             var prefix = session.CacheKeyPrefix(sourceLanguage, targetLanguage);
             var byText = new Dictionary<string, OcrTextBlock>(StringComparer.Ordinal);
             foreach (var block in blocks) byText.TryAdd(block.Text, block);
             bool NeedsSending(string text) => session.NeedsSending(byText[text], prefix, filter, generation);
             var lines = blocks.Select(block => block.Text).ToList();
-            var hold = settled
-                ? _hold.Settle(lines, NeedsSending, Now)
-                : _hold.Decide(lines, NeedsSending, Now);
+            var hold = HoldFor(_hold, region.Profile.WaitForTyping, settled, lines, NeedsSending, Now);
             _lastPosted = blocks;
             if (hold.Holds)
                 Log.Debug("Realtime region {Region} holds {Count} line(s) still being typed", region.Id, hold.ShownAs.Count);

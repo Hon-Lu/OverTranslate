@@ -254,6 +254,59 @@ public class RealtimeTypingHoldTests
         Assert.False(drawn.Untranslated);
     }
 
+    // ── 文字逐字顯示完畢後再翻譯 on and off ──────────────────────────────────
+
+    // A typewriter line read over five polls, as the pump hands it on with the switch on or off.
+    private static (List<string> Sent, bool EverHeld, RealtimeTypingHold Hold) TypeOut(bool waitForTyping)
+    {
+        var hold = new RealtimeTypingHold();
+        var translated = new HashSet<string>(StringComparer.Ordinal);
+        var sent = new List<string>();
+        var now = TimeSpan.FromSeconds(10);
+        bool everHeld = false;
+        foreach (var line in new[] { "今日", "今日は晴", "今日は晴れで", "今日は晴れです。", "今日は晴れです。" })
+        {
+            var decision = RealtimeTranslationSession.HoldFor(
+                hold, waitForTyping, settled: false, [line], text => !translated.Contains(text), now);
+            everHeld |= decision.Holds;
+            if (!decision.IsHeld(line) && translated.Add(line)) sent.Add(line);
+            now += Poll;
+        }
+        return (sent, everHeld, hold);
+    }
+
+    [Fact]
+    public void SwitchOn_ALineBeingTypedIsHeldUntilItStops()
+    {
+        var (sent, everHeld, hold) = TypeOut(waitForTyping: true);
+
+        Assert.True(everHeld);
+        Assert.Equal(["今日", "今日は晴れです。"], sent);
+        Assert.False(hold.Holding);
+    }
+
+    [Fact]
+    public void SwitchOff_EveryReadingIsSentAsItComes_AndTheHoldIsNeverAsked()
+    {
+        var (sent, everHeld, hold) = TypeOut(waitForTyping: false);
+
+        Assert.False(everHeld);
+        Assert.Equal(["今日", "今日は晴", "今日は晴れで", "今日は晴れです。"], sent);
+        Assert.False(hold.Holding);
+        Assert.Equal(TimeSpan.Zero, hold.HeldFor(TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public void SwitchOff_ASettleHoldsNothingEither()
+    {
+        var hold = new RealtimeTypingHold();
+        var decision = RealtimeTranslationSession.HoldFor(
+            hold, waitForTyping: false, settled: true, ["今日は"], _ => true, TimeSpan.FromSeconds(1));
+
+        Assert.False(decision.Holds);
+        Assert.False(hold.Holding);
+    }
+
     // ── Typed on ─────────────────────────────────────────────────────────────
 
     [Theory]

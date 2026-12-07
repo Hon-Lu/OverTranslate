@@ -572,6 +572,8 @@
     <sys:String x:Key="S.Realtime.ProfileSettleAutoTip">まとまった文章は待たず、ばらばらの文字は約 0.15 秒待ちます。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSettleNone">待たない</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSeconds">約 {0} 秒</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileWaitForTyping">文字送りが終わってから翻訳</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileWaitForTypingHint">テキストが1文字ずつ表示される場合（会話ゲームの文字送りなど）、表示が終わるのを待ってから翻訳し、翻訳回数を減らします。一度に表示されるテキストには影響しません。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">原文が消えたらすぐに訳文を消す</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">原文が消えるとすぐに訳文を消します。状況によっては訳文が一瞬ちらつくことがあります。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">スクロール中は訳文を隠す</sys:String>
