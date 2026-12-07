@@ -210,6 +210,32 @@ public class RealtimeProfileSwitchTests
         Assert.False(restarted[0].Follow!.HideWhileMoving);
     }
 
+    /// <summary>
+    /// 文字逐字顯示完畢後再翻譯 is decided in the block's loop: turned off while running, that block
+    /// starts again on it at once — and only that block.
+    /// </summary>
+    [Fact]
+    public void Running_WaitForTypingTurnedOff_StartsTheBlockAgainOnIt()
+    {
+        using var ocr = new OcrService();
+        var session = new RealtimeTranslationSession(ocr, new TranslationService());
+        session.Start([Block(0, ResolvedProfile.Standard), Block(1, ResolvedProfile.Standard)],
+            Source, "ZH-HANT", TranslationProvider.Google, new NoPicture());
+        var before = Loops(session);
+
+        bool changed = false;
+        var log = SessionLog(() => changed = session.ChangeProfiles(
+            [Block(0, ResolvedProfile.Standard with { WaitForTyping = false }), Block(1, ResolvedProfile.Standard)]));
+        var after = Loops(session);
+        session.Stop(releaseRecogniser: true);
+
+        Assert.True(changed);
+        Assert.Contains(log, line => line.Contains("restarting at once, region(s) 0") && !line.Contains("0,1"));
+        Assert.Contains(log, line => line.StartsWith("Info|Realtime region 0") && line.Contains("waitForTyping=off"));
+        Assert.NotSame(before[0], after[0]);
+        Assert.Same(before[1], after[1]);
+    }
+
     [Fact]
     public void Paused_HideWhileScrolling_IsWhatTheLoopsStartOnWhenResumed()
     {

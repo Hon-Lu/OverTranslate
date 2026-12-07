@@ -440,6 +440,7 @@ internal sealed class RealtimeRegionState
         _pollsSinceLook++;
         _pollsSinceReading++;
         _stillPoll = false;
+        TextStillSinceRead = false;
         if (WaitingAfterFailure(capture)) return RealtimeReadReason.Nothing;
         var reason = Decide(capture, dialogue, captureEnds, textSettlePolls);
         // Whatever the pass then makes of it, the region has been handed to the reader — which is
@@ -450,6 +451,13 @@ internal sealed class RealtimeRegionState
         _stillPoll = reason == RealtimeReadReason.Nothing && _unsettledPolls == 0;
         return reason;
     }
+
+    /// <summary>
+    /// Whether the last <see cref="Examine"/> found the text read last unchanged: neither its strips
+    /// nor anything after its lines' ends have moved since. What says a line held back while it was
+    /// typed out has stopped — see <see cref="RealtimeTypingHold"/>.
+    /// </summary>
+    public bool TextStillSinceRead { get; private set; }
 
     /// <summary>
     /// Whether the translation still up after an empty reading should be taken down now, because
@@ -495,6 +503,7 @@ internal sealed class RealtimeRegionState
         var endsMoved = ends is not null && ends.DiffersInAnyCell(_endsRecorded);
         var endsSettled = endsMoved && !ends!.DiffersInAnyCell(_endsLastPoll);
         _endsLastPoll = ends;
+        TextStillSinceRead = IsWatchingText && !endsMoved && !Changed(_rendered);
 
         ReadingAgain = false;
         SamePictureAsRead = false;
