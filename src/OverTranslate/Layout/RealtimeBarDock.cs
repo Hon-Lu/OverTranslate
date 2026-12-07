@@ -41,7 +41,7 @@ internal static class RealtimeBarDock
     /// over whatever is underneath, still there to be found. Fully opaque under the pointer, while
     /// pressed, and while the bar is open beside it.
     /// </summary>
-    public const double HandleIdleOpacity = 0.7;
+    public const double HandleIdleOpacity = 0.5;
 
     /// <summary>The handle fading between idle and fully opaque.</summary>
     public static readonly TimeSpan HandleFadeDuration = TimeSpan.FromMilliseconds(120);
