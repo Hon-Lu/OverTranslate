@@ -27,6 +27,8 @@
                 MouseLeftButtonDown="Root_MouseLeftButtonDown"
                 MouseMove="Root_MouseMove"
                 MouseLeftButtonUp="Root_MouseLeftButtonUp"
+                MouseEnter="Root_MouseEnterOrLeave"
+                MouseLeave="Root_MouseEnterOrLeave"
                 LostMouseCapture="Root_LostMouseCapture">
             <!-- The arrow is the bar's status light as well: it takes the status dot's colour, so a
                  session that has failed shows red here with the bar tucked away. Drawn rather than

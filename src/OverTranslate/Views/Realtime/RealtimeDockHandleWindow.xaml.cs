@@ -31,6 +31,7 @@ public partial class RealtimeDockHandleWindow : Window
     private System.Drawing.Rectangle _bounds;
     private double _scale = 1.0;
 
+    private bool _open;
     private bool _pressed;
     private bool _dragging;
     private System.Drawing.Point _pressStart;
@@ -39,6 +40,7 @@ public partial class RealtimeDockHandleWindow : Window
     {
         InitializeComponent();
         SetOpen(false);
+        Root.Opacity = RealtimeBarDock.HandleOpacity(_open, hot: false);
 
         // Once more after WPF has shown it, which may size it from its own layout one last time.
         Loaded += (_, _) => Dispatcher.BeginInvoke(
@@ -101,13 +103,39 @@ public partial class RealtimeDockHandleWindow : Window
     /// <summary>‹ while the bar is tucked away, › while it is open: the way a click will move it.</summary>
     public void SetOpen(bool open)
     {
+        _open = open;
         Arrow.Data = open ? CloseArrow : OpenArrow;
+        ApplyOpacity();
 
         // No tooltip: the arrow says it. The name is for a screen reader, on the window, which is
         // what UI Automation sees of it.
         AutomationProperties.SetName(this, LocalizationService.Get(
             open ? "S.Realtime.CollapseBar" : "S.Realtime.ExpandBar"));
     }
+
+    /// <summary>
+    /// See-through while the bar is tucked away and nothing is on the handle; opaque under the
+    /// pointer, while pressed and while the bar is open. Only the opacity: the bar does not come out
+    /// for a pointer passing over (#459 turned that down).
+    /// </summary>
+    private void ApplyOpacity()
+    {
+        var target = RealtimeBarDock.HandleOpacity(_open, Root.IsMouseOver || _pressed);
+        if (Math.Abs(Root.Opacity - target) < 0.001 && !Root.HasAnimatedProperties) return;
+
+        // Not before the handle is first shown: it comes up at the opacity it is meant to have.
+        if (!IsLoaded)
+        {
+            Root.BeginAnimation(OpacityProperty, null);
+            Root.Opacity = target;
+            return;
+        }
+
+        Root.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+            target, new Duration(RealtimeBarDock.HandleFadeDuration)));
+    }
+
+    private void Root_MouseEnterOrLeave(object sender, MouseEventArgs e) => ApplyOpacity();
 
     /// <summary>The arrow in the status dot's colour, by the same resource key.</summary>
     public void SetArrowBrush(string resourceKey) =>
@@ -119,6 +147,7 @@ public partial class RealtimeDockHandleWindow : Window
         _dragging = false;
         _pressStart = System.Windows.Forms.Control.MousePosition;
         Root.CaptureMouse();
+        ApplyOpacity();
         Pressed?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
     }
@@ -164,6 +193,7 @@ public partial class RealtimeDockHandleWindow : Window
         _pressed = false;
         _dragging = false;
         if (Root.IsMouseCaptured) Root.ReleaseMouseCapture();
+        ApplyOpacity();
     }
 
     private static Geometry Freeze(string data)

@@ -1437,8 +1437,12 @@ public partial class RealtimeControlWindow : Window
         CloseAppearance();
         CloseProfiles();
 
-        // Docked, the bar stays against its handle: the handle is what moves it, up and down the edge.
-        if (DockShown) return;
+        // Docked, the bar stays against its handle: dragged, the two go up and down the edge together.
+        if (DockShown)
+        {
+            if (StartBarDockDrag()) ((UIElement)sender).CaptureMouse();
+            return;
+        }
 
         _isDragging = true;
         _dragStartMouse = System.Windows.Forms.Control.MousePosition;
@@ -1448,6 +1452,14 @@ public partial class RealtimeControlWindow : Window
 
     private void Chrome_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_barDockDragging)
+        {
+            // Let go somewhere the release never reached the bar.
+            if (e.LeftButton != MouseButtonState.Pressed) Chrome_MouseLeftButtonUp(sender, null);
+            else DragBarAlongDock();
+            return;
+        }
+
         if (!_isDragging) return;
 
         var mouse = System.Windows.Forms.Control.MousePosition;
@@ -1457,8 +1469,15 @@ public partial class RealtimeControlWindow : Window
         ClampIntoScreen();
     }
 
-    private void Chrome_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void Chrome_MouseLeftButtonUp(object sender, MouseButtonEventArgs? e)
     {
+        if (_barDockDragging)
+        {
+            EndBarDockDrag();
+            ((UIElement)sender).ReleaseMouseCapture();
+            return;
+        }
+
         if (!_isDragging) return;
         _isDragging = false;
         ((UIElement)sender).ReleaseMouseCapture();
