@@ -25,7 +25,6 @@
 // depend on the colour (the INSIDE tests, the offsets, the distance weight) is computed once per
 // neighbour instead of once per channel, a pixel whose whole neighbourhood is two pixels clear of
 // the frame takes a path without the frame tests, and the heap is a binary heap over structs.
-using System.Buffers;
 using System.Runtime.CompilerServices;
 
 namespace OverTranslate.Imaging;
@@ -279,7 +278,13 @@ internal static unsafe class Inpaint
     }
 
     /// <summary>A min-heap on (arrival time, insertion order): the same total order as upstream's priority queue.</summary>
-    private sealed class Heap(int capacity) : IDisposable
+    /// <remarks>
+    /// Its nodes are taken from <see cref="PixelStorage"/>, as the images round it are. They were
+    /// rented from the shared array pool, which on the repair's worker threads kept missing and
+    /// allocating instead: a megabyte or more a repair, ten repairs a second, all of it on the large
+    /// object heap until a full collection.
+    /// </remarks>
+    private sealed class Heap : IDisposable
     {
         private struct Node
         {
@@ -287,20 +292,30 @@ internal static unsafe class Inpaint
             public int Order, I, J;
         }
 
-        private Node[] _items = ArrayPool<Node>.Shared.Rent(capacity);
-        private int _count, _next;
+        private PixelStorage _storage;
+        private Node* _items;
+        private int _capacity, _count, _next;
+
+        public Heap(int capacity)
+        {
+            _storage = PixelStorage.Rent((long)capacity * sizeof(Node));
+            _items = (Node*)_storage.Pointer;
+            _capacity = capacity;
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static bool Less(in Node a, in Node b) => a.T < b.T || (a.T == b.T && a.Order < b.Order);
 
         public void Push(int i, int j, float t)
         {
-            if (_count == _items.Length)
+            if (_count == _capacity)
             {
-                var larger = ArrayPool<Node>.Shared.Rent(_items.Length * 2);
-                Array.Copy(_items, larger, _count);
-                ArrayPool<Node>.Shared.Return(_items);
-                _items = larger;
+                var larger = PixelStorage.Rent((long)_capacity * 2 * sizeof(Node));
+                Buffer.MemoryCopy(_items, larger.Pointer, (long)_capacity * 2 * sizeof(Node), (long)_count * sizeof(Node));
+                _storage.Release();
+                _storage = larger;
+                _items = (Node*)larger.Pointer;
+                _capacity *= 2;
             }
             var node = new Node { T = t, Order = _next++, I = i, J = j };
             int at = _count++;
@@ -338,6 +353,6 @@ internal static unsafe class Inpaint
             return true;
         }
 
-        public void Dispose() => ArrayPool<Node>.Shared.Return(_items);
+        public void Dispose() => _storage.Release();
     }
 }
