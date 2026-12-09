@@ -165,8 +165,12 @@ public sealed class OcrLanguagePackTests : IDisposable
         Assert.NotNull(manifest.File("recognizer"));
         Assert.NotNull(manifest.File("dictionary"));
         Assert.Null(manifest.DirectMl);
-        // A primary and a fallback, for every file.
-        Assert.All(manifest.Files, file => Assert.Equal(2, manifest.SourcesOf(file).Count));
+        // Hugging Face, the GitHub release and ModelScope, for every file.
+        Assert.All(manifest.Files, file => Assert.Equal(
+            [$"https://huggingface.co/hon-lu/ppocr-language-packs/resolve/main/{key}/{file.Name}",
+             $"https://github.com/Hon-Lu/OverTranslate-assets/releases/download/ppocr-language-packs/{file.Name}",
+             $"https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/ppocr-language-packs/{file.Name}"],
+            manifest.SourcesOf(file).Select(s => s.Url.AbsoluteUri)));
     }
 
     /// <summary>

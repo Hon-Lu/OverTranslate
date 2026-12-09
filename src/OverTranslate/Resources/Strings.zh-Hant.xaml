@@ -715,6 +715,10 @@
     <sys:String x:Key="S.LocalAi.NetworkError">無法連線至下載伺服器，請確認網路連線後重試。</sys:String>
     <sys:String x:Key="S.LocalAi.Retry">重試</sys:String>
     <sys:String x:Key="S.LocalAi.RetryNote">已下載的部分會保留，重試時會接續下載。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntime">匯入</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntimeNote">可手動下載 {0}，無須解壓縮，下載後直接匯入即可。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportWrongFile">檔案不符，請選擇 {0}。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportDamaged">檔案不完整，請重新下載。</sys:String>
     <sys:String x:Key="S.LocalAi.Running">執行中</sys:String>
     <sys:String x:Key="S.LocalAi.Stopped">未啟動</sys:String>
     <sys:String x:Key="S.LocalAi.Starting">啟動中…</sys:String>

@@ -51,7 +51,11 @@ public partial class LocalAiSettingsPanel : UserControl
     private IReadOnlyList<LocalAiGpuDevice>? _gpus;
     private DateTime _lastProgress;
     private LocalAiFileState? _shownState;
+    private bool _shownImportOffer;
     private bool _detailsOpen;
+    // What the last import from a file said was wrong with the file; null when nothing was.
+    private string? _importError;
+    private bool _importing;
     private bool _customSide;
     private LocalAiFolderWatcher? _watcher;
     private IReadOnlyList<LocalAiCustomFile>? _shownCustom;
@@ -192,11 +196,21 @@ public partial class LocalAiSettingsPanel : UserControl
             // at the custom folder is never skipped: it may come right after a render, and be the last.
             var state = StateNow();
             var customChanged = !ReferenceEquals(store.Custom, _shownCustom) || store.CustomReadable != _shownCustomReadable;
-            if (!customChanged && state == _shownState && DateTime.UtcNow - _lastProgress < ProgressEvery) return;
+            if (SkipsRender(customChanged, state == _shownState, Service.OffersRuntimeImport == _shownImportOffer,
+                    DateTime.UtcNow - _lastProgress)) return;
             Render();
         }, DispatcherPriority.Background);
 
     // ── What to show ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Whether a change can wait for the next render: only progress, which arrives many times a
+    /// second, is thinned out. Anything else that changes what is shown renders at once — the state,
+    /// the custom folder, and whether the runtime can be imported, which turns on with the state
+    /// already shown (a cancel says so a moment after the download has ended).
+    /// </summary>
+    internal static bool SkipsRender(bool customChanged, bool sameState, bool sameImportOffer, TimeSpan sinceLastRender) =>
+        !customChanged && sameState && sameImportOffer && sinceLastRender < ProgressEvery;
 
     /// <summary>What the 模型檔案 block shows, from the facts.</summary>
     /// <param name="gpuChecked">Whether the check for a card has finished.</param>
@@ -268,6 +282,7 @@ public partial class LocalAiSettingsPanel : UserControl
     {
         var state = StateNow();
         _shownState = state;
+        _shownImportOffer = Service.OffersRuntimeImport;
         _lastProgress = DateTime.UtcNow;
 
         var model = Shown;
@@ -288,6 +303,7 @@ public partial class LocalAiSettingsPanel : UserControl
         ProgressPanel.Visibility = Show(state is LocalAiFileState.Downloading or LocalAiFileState.Verifying);
         FailedPanel.Visibility = Show(state == LocalAiFileState.Failed);
         ReadyPanel.Visibility = Show(ShowsRun(state, model is null ? LocalAiServerState.Stopped : RunningState(model)));
+        RenderImport(state);
 
         switch (state)
         {
@@ -407,6 +423,93 @@ public partial class LocalAiSettingsPanel : UserControl
             BlockedNote.Text = LocalizationService.Format("S.LocalAi.NoSpace", lacking.Drive, OneDecimal(store.SpaceNeeded(model)), OneDecimal(lacking.FreeBytes));
             BlockedNote.SetResourceReference(TextBlock.ForegroundProperty, "AppWarning");
         }
+    }
+
+    /// <summary>
+    /// 匯入, beside 重試 or the download button: only once getting the runtime failed or was
+    /// cancelled, and it is still not here. A download that goes well never shows it.
+    /// </summary>
+    private void RenderImport(LocalAiFileState state)
+    {
+        var offers = Service.OffersRuntimeImport && state is LocalAiFileState.NotDownloaded or LocalAiFileState.Failed &&
+                     Service.Store.Runtime is not null;
+        ImportAfterCancelButton.Visibility = Show(offers && state == LocalAiFileState.NotDownloaded);
+        ImportAfterFailureButton.Visibility = Show(offers && state == LocalAiFileState.Failed);
+        ImportAfterCancelButton.IsEnabled = ImportAfterFailureButton.IsEnabled = !_importing;
+        ImportPanel.Visibility = Show(offers);
+        if (!offers)
+        {
+            _importError = null;
+            return;
+        }
+
+        // 可手動下載 {檔名}，無須解壓縮，下載後直接匯入即可。 with the name a link to the release page.
+        var runtime = Service.Store.Runtime!.Runtime;
+        var format = LocalizationService.Get("S.LocalAi.ImportRuntimeNote");
+        var at = format.IndexOf("{0}", StringComparison.Ordinal);
+        ImportNote.Inlines.Clear();
+        if (at < 0)
+        {
+            ImportNote.Inlines.Add(new System.Windows.Documents.Run(format));
+        }
+        else
+        {
+            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(runtime.ZipName))
+            {
+                NavigateUri = runtime.ReleasePage,
+            };
+            link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "AppAccent");
+            link.RequestNavigate += ReleasePage_RequestNavigate;
+            ImportNote.Inlines.Add(new System.Windows.Documents.Run(format[..at]));
+            ImportNote.Inlines.Add(link);
+            ImportNote.Inlines.Add(new System.Windows.Documents.Run(format[(at + 3)..]));
+        }
+
+        ImportError.Text = _importError ?? "";
+        ImportError.Visibility = Show(_importError is not null);
+    }
+
+    private static void ReleasePage_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+        }
+
+        e.Handled = true;
+    }
+
+    private async void ImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_importing || Service.Store.Runtime?.Runtime is not { } runtime) return;
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "ZIP (*.zip)|*.zip" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+        _importing = true;
+        _importError = null;
+        Render();
+        try
+        {
+            _importError = await Service.ImportRuntimeAsync(dialog.FileName) switch
+            {
+                LocalAiImportResult.WrongFile => LocalizationService.Format("S.LocalAi.ImportWrongFile", runtime.ZipName),
+                LocalAiImportResult.Damaged => LocalizationService.Get("S.LocalAi.ImportDamaged"),
+                _ => null,
+            };
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException or InvalidOperationException)
+        {
+            _importError = FailureText(ex);
+        }
+        finally
+        {
+            _importing = false;
+        }
+
+        if (_open) Render();
     }
 
     private void ChangeLocation_Click(object sender, RoutedEventArgs e) =>
@@ -737,8 +840,11 @@ public partial class LocalAiSettingsPanel : UserControl
 
     private void DownloadButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_chosen is { } model && Service.Store.Downloading is null)
+        if (_chosen is { } model && Service.Store.Downloading is null && !_importing)
+        {
+            _importError = null;
             _ = Service.DownloadAsync(model);
+        }
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => Service.Store.CancelDownload();

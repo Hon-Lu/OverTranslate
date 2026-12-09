@@ -29,6 +29,7 @@ internal sealed class LocalAiService : ILocalAiBackend
     private readonly object _sync = new();
     private Exception? _downloadFailure;
     private LocalAiModel? _failedModel;
+    private bool _cancelled;
 
     internal LocalAiService(LocalAiModelStore store)
     {
@@ -66,6 +67,39 @@ internal sealed class LocalAiService : ILocalAiBackend
         }
     }
 
+    /// <summary>
+    /// Whether the runtime can be imported from a file: only once getting it did not work — the
+    /// download failed, or was cancelled — and it is still not here. Never otherwise: a download
+    /// that goes well has no use for it.
+    /// </summary>
+    internal bool OffersRuntimeImport
+    {
+        get
+        {
+            if (Store.Runtime is not { IsReady: false }) return false;
+            lock (_sync) return _failedModel is not null || _cancelled;
+        }
+    }
+
+    /// <summary>Imports the runtime from a zip downloaded by hand; on success, what went wrong before is forgotten.</summary>
+    internal async Task<LocalAiImportResult> ImportRuntimeAsync(string path)
+    {
+        var result = await Store.ImportRuntimeAsync(path).ConfigureAwait(false);
+        if (result == LocalAiImportResult.Imported)
+        {
+            lock (_sync)
+            {
+                _failedModel = null;
+                _downloadFailure = null;
+                _cancelled = false;
+            }
+
+            RaiseChanged();
+        }
+
+        return result;
+    }
+
     /// <summary>The dedicated graphics cards, asked once for this run.</summary>
     internal Task<IReadOnlyList<LocalAiGpuDevice>> GpusAsync() => LocalAiGpu.DetectAsync();
 
@@ -79,6 +113,7 @@ internal sealed class LocalAiService : ILocalAiBackend
         {
             _failedModel = null;
             _downloadFailure = null;
+            _cancelled = false;
         }
 
         try
@@ -87,6 +122,8 @@ internal sealed class LocalAiService : ILocalAiBackend
         }
         catch (OperationCanceledException)
         {
+            lock (_sync) _cancelled = true;
+            RaiseChanged();
             return;
         }
         catch (Exception ex)

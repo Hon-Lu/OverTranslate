@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using OverTranslate.Services.Downloads;
 using OverTranslate.Services.LocalAi;
 using OverTranslate.Views.Settings;
 using Xunit;
@@ -110,7 +111,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
     private static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     private static LocalAiModel ListModel(byte[] weights) => new(
-        "listed", "Listed", "Listed", true, "r", "Listed-Q4.gguf", "https://models.example/listed.gguf",
+        "listed", "Listed", "Listed", true, "r", "Listed-Q4.gguf", ["https://models.example/listed.gguf"],
         weights.Length, Hash(weights), 1000, "hy-mt2-7b", null);
 
     private static byte[] RuntimeZip()
@@ -129,7 +130,7 @@ public sealed class LocalAiCustomModelsTests : IDisposable
     {
         var zip = runtimeZip ?? RuntimeZip();
         var runtime = new LocalAiRuntime("b1", zip.Length, Hash(zip), ["https://runtime.example/z.zip"]);
-        var downloader = new LocalAiDownloader();
+        var downloader = new Downloader();
         var runtimeStore = new LocalAiRuntimeStore(runtime, Path.Combine(_root, "rt"), downloader);
         if (runtimeReady)
         {

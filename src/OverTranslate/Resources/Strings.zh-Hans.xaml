@@ -691,6 +691,10 @@
     <sys:String x:Key="S.LocalAi.NetworkError">无法连接下载服务器，请确认网络连接后重试。</sys:String>
     <sys:String x:Key="S.LocalAi.Retry">重试</sys:String>
     <sys:String x:Key="S.LocalAi.RetryNote">已下载的部分会保留，重试时会继续下载。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntime">导入</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntimeNote">可手动下载 {0}，无需解压，下载后直接导入即可。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportWrongFile">文件不符，请选择 {0}。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportDamaged">文件不完整，请重新下载。</sys:String>
     <sys:String x:Key="S.LocalAi.Running">运行中</sys:String>
     <sys:String x:Key="S.LocalAi.Stopped">未启动</sys:String>
     <sys:String x:Key="S.LocalAi.Starting">启动中…</sys:String>

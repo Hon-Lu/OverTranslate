@@ -5,15 +5,28 @@ using System.Text.Json.Serialization;
 namespace OverTranslate.Services.LocalAi;
 
 /// <summary>The llama.cpp build the models run on: one zip, and where to get it.</summary>
-/// <param name="Urls">Tried in order: the official release first, the application's own copy behind it.</param>
+/// <param name="Urls">
+/// Where it can be fetched from: the official release first, then the application's own copies.
+/// The fastest is used (<see cref="Downloads.Downloader"/>); the order is for when nothing tells them apart.
+/// </param>
 internal sealed record LocalAiRuntime(
     [property: JsonPropertyName("version")] string Version,
     [property: JsonPropertyName("size")] long Size,
     [property: JsonPropertyName("sha256")] string Sha256,
-    [property: JsonPropertyName("urls")] IReadOnlyList<string> Urls);
+    [property: JsonPropertyName("urls")] IReadOnlyList<string> Urls)
+{
+    /// <summary>The zip's file name, as every source names it: what someone downloading it by hand looks for.</summary>
+    [JsonIgnore]
+    internal string ZipName => Path.GetFileName(new Uri(Urls[0]).AbsolutePath);
+
+    /// <summary>The release page of the application's own copy, for downloading it by hand.</summary>
+    [JsonIgnore]
+    internal Uri ReleasePage => new($"https://github.com/Hon-Lu/OverTranslate-assets/releases/tag/llama-cpp-{Version}");
+}
 
 /// <summary>One model of the list.</summary>
 /// <param name="ShortName">What the service menus and the 設定 card call it.</param>
+/// <param name="Urls">Where the file can be fetched from, each pinned to a commit; empty for a custom model.</param>
 /// <param name="VramMiB">What llama-fit-params projects at the app's launch parameters — see tools/LocalAiCatalog.</param>
 /// <param name="Format">Which outer prompt format it wants — see <see cref="LocalAiPromptFormat"/>.</param>
 /// <param name="DescriptionKey">The string the list describes it with; null for a model listed by name alone.</param>
@@ -24,7 +37,7 @@ internal sealed record LocalAiModel(
     [property: JsonPropertyName("recommended")] bool Recommended,
     [property: JsonPropertyName("repo")] string Repo,
     [property: JsonPropertyName("file")] string File,
-    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("urls")] IReadOnlyList<string> Urls,
     [property: JsonPropertyName("size")] long Size,
     [property: JsonPropertyName("sha256")] string Sha256,
     [property: JsonPropertyName("vramMiB")] int VramMiB,
@@ -48,7 +61,7 @@ internal sealed record LocalAiModel(
     {
         var name = Path.GetFileNameWithoutExtension(fileName);
         return new LocalAiModel(
-            CustomPrefix + fileName, name, name, Recommended: false, Repo: "", File: fileName, Url: "",
+            CustomPrefix + fileName, name, name, Recommended: false, Repo: "", File: fileName, Urls: [],
             size, Sha256: "", VramMiB: 0, LocalAiPromptFormat.ModelTemplate, DescriptionKey: null);
     }
 }
@@ -105,7 +118,7 @@ internal sealed record LocalAiCatalog(
         {
             if (string.IsNullOrWhiteSpace(model.Id) || !IsSafeName(model.Id) || !IsSafeName(model.File) ||
                 string.IsNullOrWhiteSpace(model.Name) || string.IsNullOrWhiteSpace(model.ShortName) ||
-                model.Size <= 0 || model.VramMiB <= 0 || !IsHash(model.Sha256) || !IsHttps(model.Url) ||
+                model.Size <= 0 || model.VramMiB <= 0 || !IsHash(model.Sha256) || model.Urls is not { Count: > 0 } || !model.Urls.All(IsHttps) ||
                 (model.DescriptionKey is not null && !DescriptionKeys.Contains(model.DescriptionKey)) || !LocalAiPromptFormat.IsKnown(model.Format))
                 throw new InvalidDataException($"local AI model entry is malformed: {model.Id}");
         }

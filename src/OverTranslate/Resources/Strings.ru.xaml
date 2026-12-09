@@ -686,6 +686,10 @@
     <sys:String x:Key="S.LocalAi.NetworkError">Не удалось подключиться к серверу загрузки. Проверьте подключение и повторите попытку.</sys:String>
     <sys:String x:Key="S.LocalAi.Retry">Повторить</sys:String>
     <sys:String x:Key="S.LocalAi.RetryNote">Загруженная часть сохраняется, при повторной попытке загрузка продолжится.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntime">Импорт</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntimeNote">Можно скачать {0} вручную и импортировать как есть — распаковывать не нужно.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportWrongFile">Не тот файл. Выберите {0}.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportDamaged">Файл неполный. Скачайте его заново.</sys:String>
     <sys:String x:Key="S.LocalAi.Running">Запущена</sys:String>
     <sys:String x:Key="S.LocalAi.Stopped">Не запущена</sys:String>
     <sys:String x:Key="S.LocalAi.Starting">Запуск…</sys:String>
