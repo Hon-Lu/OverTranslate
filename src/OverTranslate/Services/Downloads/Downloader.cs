@@ -297,11 +297,19 @@ internal sealed class Downloader
         if (ProbeWindow > TimeSpan.Zero && size >= 2L * ProbeBytes && !sources.All(session.Knows))
             await ProbeAsync(sources, name, session, token).ConfigureAwait(false);
 
-        // Stable: what nothing tells apart stays in the list's order.
+        // Stable: what nothing tells apart stays in the list's order. A host not measured goes after
+        // those that answered and before those that failed to.
         return [.. sources
             .OrderBy(session.IsSlow)
-            .ThenByDescending(source => session.SpeedOf(source) ?? -1)];
+            .ThenByDescending(source => session.SpeedOf(source) ?? FailedProbe / 2)];
     }
+
+    /// <summary>
+    /// What a source that failed to answer the comparison is noted at: under any that answered, even
+    /// one stopped before its first byte because every other source had failed — that one is the
+    /// answer, and must not wait behind the failed ones in the list's order.
+    /// </summary>
+    private const double FailedProbe = -1;
 
     /// <summary>
     /// Asks every source for the file's first <see cref="ProbeBytes"/> at once, and writes down how
@@ -367,10 +375,10 @@ internal sealed class Downloader
         foreach (var group in Enumerable.Range(0, sources.Count).GroupBy(i => sources[i].Key, StringComparer.OrdinalIgnoreCase))
         {
             var speed = group.Max(i => failed[i]
-                ? 0
+                ? FailedProbe
                 : Interlocked.Read(ref received[i]) / Math.Max((finished[i] ?? elapsed).TotalSeconds, 0.001));
             session.Measured(sources[group.First()], speed);
-            results.Add($"{group.Key} {speed / 1024:F0} KB/s");
+            results.Add(speed == FailedProbe ? $"{group.Key} failed" : $"{group.Key} {speed / 1024:F0} KB/s");
         }
 
         Log.Info("Download {File}: sources compared in {Ms:F0} ms: {Results}", name, elapsed.TotalMilliseconds, string.Join(", ", results));

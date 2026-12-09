@@ -82,6 +82,30 @@ public sealed class DownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSourceThatAnswered_GoesFirst_EvenCutOffBeforeItsFirstByte()
+    {
+        // Both failures arrive before the one that answers has sent anything: the comparison ends
+        // there, with that one at 0 KB/s. It is still the one to use, not the failed ones listed first.
+        var server = new FakeServer
+        {
+            ["down1.example"] = new() { Status = HttpStatusCode.ServiceUnavailable },
+            ["down2.example"] = new() { Status = HttpStatusCode.ServiceUnavailable },
+            ["only.example"] = new() { BytesPerTick = 10_000 },
+        };
+        var mid = Big[..(2 * Probe + 1000)];
+        server.Files["/mid.bin"] = mid;
+        var engine = Engine(server);
+        engine.SlowBytesPerSecond = 1;
+
+        await engine.FetchAsync(
+            [Source("down1.example", "mid.bin"), Source("down2.example", "mid.bin"), Source("only.example", "mid.bin")],
+            Target("mid.bin"), mid.Length, Hash(mid));
+
+        Assert.Equal(mid, File.ReadAllBytes(Target("mid.bin")));
+        Assert.DoesNotContain(server.Requests, r => r.Host.StartsWith("down") && !r.IsProbe);
+    }
+
+    [Fact]
     public async Task ASession_ComparesTheSourcesOnce_ForEveryFileOfTheDownload()
     {
         var server = new FakeServer { ["slow.example"] = new() { BytesPerTick = 1000 } };
