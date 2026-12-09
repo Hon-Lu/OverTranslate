@@ -7,7 +7,7 @@ namespace OverTranslate.Tests;
 public sealed class LocalAiModelChoiceTests
 {
     private static LocalAiModel Model(int vramMiB) => new(
-        "m", "M", "M", false, "r", "m.gguf", "https://models.example/m.gguf", 1, new string('0', 64), vramMiB, "gemma-4", "S.X");
+        "m", "M", "M", false, "r", "m.gguf", ["https://models.example/m.gguf"], 1, new string('0', 64), vramMiB, "gemma-4", "S.X");
 
     private static readonly IReadOnlyList<LocalAiGpuDevice> Card = [new("GPU", 4096)];
 

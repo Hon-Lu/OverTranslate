@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using NLog;
+using OverTranslate.Services.Downloads;
 
 namespace OverTranslate.Services.LocalAi;
 
@@ -34,7 +35,7 @@ internal sealed partial class LocalAiModelStore
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
     private const string ReadyMarker = "verified.json";
 
-    private readonly LocalAiDownloader _downloader;
+    private readonly Downloader _downloader;
     private readonly object _sync = new();
     private static readonly TimeSpan DeleteLimit = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan DeleteRetryEvery = TimeSpan.FromMilliseconds(100);
@@ -43,7 +44,7 @@ internal sealed partial class LocalAiModelStore
     private Stopwatch? _clock;
     private long _resumedFrom;
 
-    internal LocalAiModelStore(LocalAiCatalog? catalog, string root, LocalAiRuntimeStore? runtime, LocalAiDownloader downloader)
+    internal LocalAiModelStore(LocalAiCatalog? catalog, string root, LocalAiRuntimeStore? runtime, Downloader downloader)
     {
         Catalog = catalog;
         Root = root;
@@ -63,7 +64,7 @@ internal sealed partial class LocalAiModelStore
             Log.Warn(ex, "The local AI model list could not be read");
         }
 
-        var downloader = new LocalAiDownloader();
+        var downloader = new Downloader();
         return new LocalAiModelStore(
             catalog,
             DefaultRoot,
@@ -200,10 +201,12 @@ internal sealed partial class LocalAiModelStore
         _resumedFrom = -1;
         _clock = Stopwatch.StartNew();
         RaiseChanged();
+        // One for the runtime and the model: a host compared for one is not compared again.
+        var session = new DownloadSession();
         try
         {
             if (runtimeSize > 0)
-                await runtime.EnsureAsync(Report, download.Token).ConfigureAwait(false);
+                await runtime.EnsureAsync(Report, session, download.Token).ConfigureAwait(false);
 
             if (!fetchModel)
             {
@@ -212,14 +215,14 @@ internal sealed partial class LocalAiModelStore
             }
 
             await _downloader.FetchAsync(
-                [new Uri(model.Url)], PathOf(model), model.Size, model.Sha256,
+                [.. model.Urls.Select(DownloadSource.FromUrl)], PathOf(model), model.Size, model.Sha256, session,
                 bytes => Report(runtimeSize + bytes),
-                () =>
+                verifying: () =>
                 {
                     Phase = LocalAiDownloadPhase.Verifying;
                     RaiseChanged();
                 },
-                download.Token).ConfigureAwait(false);
+                token: download.Token).ConfigureAwait(false);
 
             await File.WriteAllTextAsync(
                 Path.Combine(FolderOf(model), ReadyMarker),
@@ -242,6 +245,32 @@ internal sealed partial class LocalAiModelStore
             TotalBytes = DownloadedBytes = 0;
             _clock = null;
             download.Dispose();
+            RaiseChanged();
+        }
+    }
+
+    /// <summary>
+    /// The runtime from a zip downloaded by hand (<see cref="LocalAiRuntimeStore.ImportAsync"/>).
+    /// Refused while downloading; no download starts while it runs.
+    /// </summary>
+    internal async Task<LocalAiImportResult> ImportRuntimeAsync(string path)
+    {
+        if (Runtime is not { } runtime) throw new InvalidOperationException("no local AI model list");
+        CancellationTokenSource import;
+        lock (_sync)
+        {
+            if (_download is not null) throw new InvalidOperationException("downloading");
+            _download = import = new CancellationTokenSource();
+        }
+
+        try
+        {
+            return await runtime.ImportAsync(path, import.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_sync) _download = null;
+            import.Dispose();
             RaiseChanged();
         }
     }

@@ -8,6 +8,10 @@
     {
       "name": "github",
       "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/ppocr-language-packs/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/ppocr-language-packs/{name}"
     }
   ],
   "files": [

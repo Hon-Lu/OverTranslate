@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using OverTranslate.Services.Downloads;
 using OverTranslate.Services.LocalAi;
 using Xunit;
 
@@ -22,7 +23,7 @@ public sealed class LocalAiModelStoreTests : IDisposable
     private static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     private static LocalAiModel Model(string id = "m", byte[]? weights = null) => new(
-        id, "M", "M", true, "r", id + ".gguf", $"https://models.example/{id}.gguf",
+        id, "M", "M", true, "r", id + ".gguf", [$"https://models.example/{id}.gguf"],
         (weights ?? Weights).Length, Hash(weights ?? Weights), 1000, "gemma-4", "S.X");
 
     /// <summary>A store whose runtime is already in place, so only the model is fetched.</summary>
@@ -30,7 +31,7 @@ public sealed class LocalAiModelStoreTests : IDisposable
     {
         var runtime = new LocalAiRuntime("b1", 1, new string('0', 64), ["https://runtime.example/z.zip"]);
         var catalog = new LocalAiCatalog(runtime, models);
-        var downloader = new LocalAiDownloader(serve) { RetryDelay = TimeSpan.Zero, StallTimeout = TimeSpan.FromSeconds(5) };
+        var downloader = new Downloader(serve) { RetryDelay = TimeSpan.Zero, StallTimeout = TimeSpan.FromSeconds(5) };
         var runtimeRoot = Path.Combine(_root, "rt");
         var runtimeStore = new LocalAiRuntimeStore(runtime, runtimeRoot, downloader);
         Directory.CreateDirectory(runtimeStore.Folder);

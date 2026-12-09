@@ -2,8 +2,19 @@ using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
 using NLog;
+using OverTranslate.Services.Downloads;
 
 namespace OverTranslate.Services.LocalAi;
+
+/// <summary>What became of a zip someone picked to import the runtime from.</summary>
+internal enum LocalAiImportResult
+{
+    Imported,
+    /// <summary>Not the release's zip at all: another name and another size.</summary>
+    WrongFile,
+    /// <summary>The release's zip, by its name or its size, but not whole or not right.</summary>
+    Damaged,
+}
 
 /// <summary>The llama.cpp build the models run on: whether it is here, and getting it.</summary>
 /// <remarks>
@@ -14,7 +25,7 @@ namespace OverTranslate.Services.LocalAi;
 /// <para>The Vulkan build is enough on every machine this feature runs on, and only what
 /// <c>llama-server</c> loads is unpacked: the release's other tools are a third of its size.</para>
 /// </remarks>
-internal sealed class LocalAiRuntimeStore(LocalAiRuntime runtime, string root, LocalAiDownloader downloader)
+internal sealed class LocalAiRuntimeStore(LocalAiRuntime runtime, string root, Downloader downloader)
 {
     private string _root = root;
 
@@ -54,17 +65,42 @@ internal sealed class LocalAiRuntimeStore(LocalAiRuntime runtime, string root, L
     }
 
     /// <summary>Fetches and unpacks the build, unless it is already here.</summary>
-    internal async Task EnsureAsync(Action<long>? progress = null, CancellationToken token = default)
+    /// <param name="session">What the download this is part of has learnt of the sources; null for this alone.</param>
+    internal async Task EnsureAsync(Action<long>? progress = null, DownloadSession? session = null, CancellationToken token = default)
     {
         if (IsReady) return;
 
         await downloader.FetchAsync(
-            Runtime.Urls.Select(url => new Uri(url)).ToList(), ZipPath, Runtime.Size, Runtime.Sha256,
-            progress, token: token).ConfigureAwait(false);
+            [.. Runtime.Urls.Select(DownloadSource.FromUrl)], ZipPath, Runtime.Size, Runtime.Sha256,
+            session, progress, token: token).ConfigureAwait(false);
 
         await Task.Run(() => Unpack(token), token).ConfigureAwait(false);
         Log.Info("llama.cpp {Version} installed in {Folder}", Runtime.Version, Folder);
         RemoveOtherVersions();
+    }
+
+    /// <summary>
+    /// Takes the build from a zip someone downloaded by hand, when no source could be reached from
+    /// here. It is checked exactly as a download is — size, then SHA-256 — and unpacked the same way;
+    /// the picked file itself is left where it is.
+    /// </summary>
+    internal async Task<LocalAiImportResult> ImportAsync(string path, CancellationToken token = default)
+    {
+        var picked = new FileInfo(path);
+        var named = string.Equals(picked.Name, Runtime.ZipName, StringComparison.OrdinalIgnoreCase);
+        if (picked.Length != Runtime.Size) return named ? LocalAiImportResult.Damaged : LocalAiImportResult.WrongFile;
+        if (await Downloader.HashAsync(path, token).ConfigureAwait(false) != Runtime.Sha256.ToLowerInvariant())
+            return LocalAiImportResult.Damaged;
+
+        Directory.CreateDirectory(Folder);
+        File.Copy(path, ZipPath, overwrite: true);
+        // What a download that did not finish left: the build is here now.
+        foreach (var part in Directory.EnumerateFiles(Folder, Path.GetFileName(ZipPath) + ".*part"))
+            TryDeleteFile(part);
+        await Task.Run(() => Unpack(token), token).ConfigureAwait(false);
+        Log.Info("llama.cpp {Version} imported from a file into {Folder}", Runtime.Version, Folder);
+        RemoveOtherVersions();
+        return LocalAiImportResult.Imported;
     }
 
     /// <summary>Whether a release's file is one <c>llama-server</c> needs.</summary>

@@ -1,10 +1,8 @@
 using System.IO;
-using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text.Json;
 using NLog;
+using OverTranslate.Services.Downloads;
 
 namespace OverTranslate.Services.Ocr.Manga;
 
@@ -51,24 +49,11 @@ internal enum MangaDownloadFailure
 /// questions it raises — is it still there, is it used, does it resume — and starting over is the
 /// one rule that needs no answer to any of them.</para>
 ///
-/// <para>Each file is tried from the manifest's sources in order (Hugging Face first, then the GitHub
-/// release). The same source is asked again, a few times, after a connection or server error, and
-/// once more from the first byte if a resumed file does not hash right. The next source is tried when
-/// those run out, straight away on a client error such as 404 (asking again gets the same answer),
-/// when a whole file from this one does not hash right, or when it is too slow: under
-/// <see cref="SlowBytesPerSecond"/> over the last <see cref="SlowWindow"/>. A source found slow goes to
-/// the back of the queue for the rest of the download, so it is not given another twenty seconds for
-/// every file. If every source turns out slow, the fastest of them is used anyway, without the check —
-/// a slow line should get the models slowly, not never. The download fails only when every source
-/// has.</para>
-///
-/// <para>Within one download, a transfer that drops is retried from where it stopped, with a range
-/// request to the same source: a connection lost at 150 MB on a slow line should not cost the
-/// 150 MB again, and the part being resumed was written by this download from this source moments
-/// before. The whole file is still hashed at the end, and a resumed file that does not check out is
-/// fetched once more from the first byte. A <c>.part</c> belongs to the source it came from (its
-/// name carries a hash of the URL) and is never continued from another: Hugging Face and GitHub serve
-/// the same bytes, but nothing checks that until the whole file is hashed.</para>
+/// <para>Each file is fetched by the shared <see cref="Downloader"/>: the sources are compared at the
+/// start and the fastest used, a source that turns slow or fails is left for the next one, which
+/// carries on from the same <c>.part</c>, and every file is hashed at the end. What it learns of the
+/// sources is kept for the whole download, so the hosts are compared once, not per file. The
+/// download fails only when every source has.</para>
 ///
 /// <para>The DirectML runtime (<see cref="MangaModelManifest.DirectMl"/>) is part of the same
 /// download — fetched first, counted in the same progress, and "ready" means the models and it — but
@@ -89,9 +74,8 @@ internal sealed class MangaModelStore
 {
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
     private const string ReadyMarker = "verified.json";
-    private const int Attempts = 3;
 
-    private readonly HttpClient _http;
+    private readonly Downloader _downloader;
     private readonly object _sync = new();
     private CancellationTokenSource? _download;
     // While downloading: how many bytes each file still to fetch will take over the wire. The
@@ -107,10 +91,7 @@ internal sealed class MangaModelStore
         Manifest = manifest;
         Root = root;
         RuntimeRoot = runtimeRoot;
-        _http = handler is null ? new HttpClient() : new HttpClient(handler);
-        // Per request, not overall: a 170MB file on a slow line is not a hung request.
-        _http.Timeout = Timeout.InfiniteTimeSpan;
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("OverTranslate");
+        _downloader = new Downloader(handler);
     }
 
     internal static MangaModelStore CreateDefault()
@@ -191,32 +172,19 @@ internal sealed class MangaModelStore
         }
     }
 
-    /// <summary>How long to wait before the first retry of a file; doubled for the next.</summary>
-    internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+    // What the download engine is tuned with; see Downloader for what each means. Tests shorten them.
 
-    /// <summary>
-    /// The speed under which a source is left for the next one, averaged over <see cref="SlowWindow"/>.
-    /// </summary>
-    /// <remarks>
-    /// 256 KB/s: the whole 341 MB in about 23 minutes. GitHub's release downloads were measured at
-    /// about 40 KB/s for weeks — two hours — which is six times under it; Hugging Face ran at 3.5 to
-    /// 41 MB/s from the same machine, fourteen times over it even at its slowest, so a passing dip
-    /// does not trip it.
-    /// </remarks>
-    internal long SlowBytesPerSecond { get; init; } = 256 * 1024;
+    internal TimeSpan RetryDelay { get => _downloader.RetryDelay; init => _downloader.RetryDelay = value; }
 
-    /// <summary>
-    /// How long a source has to show its speed before it is judged, counted from the request, and
-    /// the span the speed is averaged over after that. Long enough to ride out a stall of a few
-    /// seconds; short enough that a slow source costs well under a minute.
-    /// </summary>
-    internal TimeSpan SlowWindow { get; init; } = TimeSpan.FromSeconds(20);
+    internal long SlowBytesPerSecond { get => _downloader.SlowBytesPerSecond; init => _downloader.SlowBytesPerSecond = value; }
 
-    /// <summary>
-    /// How long a transfer may go without a single byte before it counts as dropped and is retried.
-    /// Also covers the one source that is never judged slow, which would otherwise wait forever.
-    /// </summary>
-    internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(60);
+    internal TimeSpan SlowWindow { get => _downloader.SlowWindow; init => _downloader.SlowWindow = value; }
+
+    internal TimeSpan StallTimeout { get => _downloader.StallTimeout; init => _downloader.StallTimeout = value; }
+
+    internal TimeSpan ProbeWindow { get => _downloader.ProbeWindow; init => _downloader.ProbeWindow = value; }
+
+    internal int ProbeBytes { get => _downloader.ProbeBytes; init => _downloader.ProbeBytes = value; }
 
     internal MangaModelState State
     {
@@ -340,7 +308,7 @@ internal sealed class MangaModelStore
             // The runtime outlives a delete of the models; it is used again if it still hashes right.
             bool runtimeDone = runtime is null ||
                                (IsComplete(RuntimeFolder!, runtime) &&
-                                await HashAsync(RuntimePath!, download.Token).ConfigureAwait(false) ==
+                                await Downloader.HashAsync(RuntimePath!, download.Token).ConfigureAwait(false) ==
                                 runtime.Files[0].Sha256.ToLowerInvariant());
             if (modelsDone && runtimeDone)
                 return;
@@ -356,7 +324,7 @@ internal sealed class MangaModelStore
             RaiseChanged();
 
             long before = 0;
-            var slowSources = new HashSet<MangaModelSource>();
+            var session = new DownloadSession();
             if (!runtimeDone)
             {
                 fetchingRuntime = true;
@@ -364,7 +332,7 @@ internal sealed class MangaModelStore
                 DeleteFolder(runtimeFolder);
                 Directory.CreateDirectory(runtimeFolder);
                 var dll = runtime!.Files[0];
-                await FetchAsync(runtime, dll, runtimeFolder, before, slowSources, download.Token).ConfigureAwait(false);
+                await FetchAsync(runtime, dll, runtimeFolder, before, session, download.Token).ConfigureAwait(false);
                 if (CheckRuntime(Path.Combine(runtimeFolder, dll.Name)) is { } problem)
                     throw new InvalidDataException($"{dll.Name}: {problem}");
                 await WriteReadyMarkerAsync(runtimeFolder, runtime).ConfigureAwait(false);
@@ -380,7 +348,7 @@ internal sealed class MangaModelStore
                 Directory.CreateDirectory(folder);
                 foreach (var file in manifest.Files)
                 {
-                    await FetchAsync(manifest, file, folder, before, slowSources, download.Token).ConfigureAwait(false);
+                    await FetchAsync(manifest, file, folder, before, session, download.Token).ConfigureAwait(false);
                     before += file.Size;
                 }
 
@@ -514,149 +482,16 @@ internal sealed class MangaModelStore
         }
     }
 
-    /// <param name="slowSources">Sources this download has already found slow; tried last.</param>
-    private async Task FetchAsync(
+    /// <param name="session">What this download has learnt of the sources so far.</param>
+    private Task FetchAsync(
         MangaModelManifest manifest, MangaModelFile file, string folder, long before,
-        HashSet<MangaModelSource> slowSources, CancellationToken token)
-    {
-        var target = Path.Combine(folder, file.Name);
-
-        if (File.Exists(target) && new FileInfo(target).Length == file.Size &&
-            await HashAsync(target, token).ConfigureAwait(false) == file.Sha256.ToLowerInvariant())
-        {
-            Report(before + file.Size);
-            return;
-        }
-
-        Exception? last = null;
-        var slow = new List<(MangaModelSource Source, Uri Url, double BytesPerSecond)>();
-
-        foreach (var (source, url) in manifest.SourcesOf(file).OrderBy(entry => slowSources.Contains(entry.Source)))
-        {
-            try
-            {
-                await FetchFromAsync(file, source, url, target, before, judgeSpeed: true, token).ConfigureAwait(false);
-                Finished(file, source, target);
-                return;
-            }
-            catch (SlowSourceException ex)
-            {
-                // Kept, with what it had fetched, in case nothing else is faster.
-                slow.Add((source, url, ex.BytesPerSecond));
-                slowSources.Add(source);
-                last = ex;
-                Log.Warn("Manga model {File}: {Source} is too slow ({Rate:F0} KB/s), trying the next source",
-                    file.Name, source.Name, ex.BytesPerSecond / 1024);
-            }
-            catch (Exception ex) when (!token.IsCancellationRequested && IsSourceFailure(ex))
-            {
-                last = ex;
-                Log.Warn(ex, "Manga model {File}: {Source} failed, trying the next source", file.Name, source.Name);
-            }
-        }
-
-        foreach (var (source, url, _) in slow.OrderByDescending(entry => entry.BytesPerSecond))
-        {
-            Log.Info("Manga model {File}: every source was slow or failed; going on with {Source}", file.Name, source.Name);
-            try
-            {
-                await FetchFromAsync(file, source, url, target, before, judgeSpeed: false, token).ConfigureAwait(false);
-                Finished(file, source, target);
-                return;
-            }
-            catch (Exception ex) when (!token.IsCancellationRequested && IsSourceFailure(ex))
-            {
-                last = ex;
-                Log.Warn(ex, "Manga model {File}: {Source} failed as well", file.Name, source.Name);
-            }
-        }
-
-        throw last ?? new InvalidOperationException($"no source for {file.Name}");
-    }
-
-    private static bool IsSourceFailure(Exception ex) =>
-        ex is HttpRequestException or IOException or InvalidDataException;
-
-    private static void Finished(MangaModelFile file, MangaModelSource source, string target)
-    {
-        Log.Info("Manga model {File} fetched from {Source}", file.Name, source.Name);
-        // Whatever other sources left behind, and a .part from before sources had their own.
-        foreach (var part in Directory.EnumerateFiles(Path.GetDirectoryName(target)!, Path.GetFileName(target) + ".*part"))
-            TryDelete(part);
-    }
-
-    /// <summary>One file from one source, retried there on errors; throws when this source is done.</summary>
-    /// <remarks>
-    /// From a zip source, the entry is looked up first and the <c>.part</c> holds its compressed
-    /// bytes; they are inflated into a second <c>.part</c>, which is what is hashed and kept.
-    /// </remarks>
-    private async Task FetchFromAsync(
-        MangaModelFile file, MangaModelSource source, Uri url, string target, long before, bool judgeSpeed,
-        CancellationToken token)
-    {
-        var part = PartPath(target, url);
-        var inflated = target + ".inflated.part";
-        ZipEntrySpan? span = null;
-        for (int attempt = 1; ; attempt++)
-        {
-            bool resumed = false;
-            try
-            {
-                if (source.Entry is { } entry && span is null)
-                {
-                    span = await LocateAsync(url, entry, token).ConfigureAwait(false);
-                    if (span.Value.Size != file.Size)
-                        throw new InvalidDataException(
-                            $"{file.Name}: {entry} in {url} is {span.Value.Size} bytes, not {file.Size}");
-                }
-
-                var transfer = span?.CompressedSize ?? file.Size;
-                Expect(file, transfer);
-                resumed = await StreamToAsync(url, part, transfer, before, judgeSpeed, token, span?.DataOffset)
-                    .ConfigureAwait(false);
-
-                var verified = part;
-                if (span is { } zip)
-                {
-                    try
-                    {
-                        await ZipEntryLocator.ExtractAsync(part, inflated, zip, token).ConfigureAwait(false);
-                    }
-                    catch (InvalidDataException)
-                    {
-                        TryDelete(part);
-                        TryDelete(inflated);
-                        throw;
-                    }
-
-                    verified = inflated;
-                }
-
-                var hash = await HashAsync(verified, token).ConfigureAwait(false);
-                if (hash != file.Sha256.ToLowerInvariant())
-                {
-                    File.Delete(part);
-                    TryDelete(inflated);
-                    throw new InvalidDataException($"{file.Name}: SHA-256 {hash} does not match the manifest");
-                }
-
-                File.Move(verified, target, overwrite: true);
-                if (span is not null) TryDelete(part);
-                return;
-            }
-            catch (InvalidDataException ex) when (resumed && attempt < Attempts && !token.IsCancellationRequested)
-            {
-                // The part it was resumed from may be what was wrong; once more from the first byte.
-                Log.Warn(ex, "Manga model {File}: a resumed download did not check out; fetching it whole", file.Name);
-            }
-            catch (Exception ex) when (attempt < Attempts && !token.IsCancellationRequested &&
-                                       ex is HttpRequestException or IOException && !IsFinalAnswer(ex))
-            {
-                Log.Warn(ex, "Manga model {File} attempt {Attempt} from {Url} failed; retrying", file.Name, attempt, url);
-                await Task.Delay(RetryDelay * attempt, token).ConfigureAwait(false);
-            }
-        }
-    }
+        DownloadSession session, CancellationToken token) =>
+        _downloader.FetchAsync(
+            [.. manifest.SourcesOf(file).Select(entry => new DownloadSource(entry.Source.Name, entry.Url, entry.Source.Entry))],
+            Path.Combine(folder, file.Name), file.Size, file.Sha256, session,
+            progress: bytes => Report(before + bytes),
+            transfer: bytes => Expect(file, bytes),
+            token: token);
 
     // What this file will take over the wire from the source being tried, for TotalBytes.
     private void Expect(MangaModelFile file, long transfer)
@@ -670,254 +505,6 @@ internal sealed class MangaModelStore
         RaiseChanged();
     }
 
-    /// <summary>Where <paramref name="entry"/> sits in the zip at <paramref name="url"/>, from a few range requests.</summary>
-    private Task<ZipEntrySpan> LocateAsync(Uri url, string entry, CancellationToken token) =>
-        ZipEntryLocator.LocateAsync(
-            async (count, t) =>
-            {
-                var (bytes, range) = await RangeAsync(url, new RangeHeaderValue(null, count), count, t).ConfigureAwait(false);
-                return (bytes, range.Length ?? throw new InvalidDataException($"{url}: the server did not say how long the file is"));
-            },
-            async (offset, count, t) =>
-            {
-                var (bytes, range) = await RangeAsync(url, new RangeHeaderValue(offset, offset + count - 1), count, t)
-                    .ConfigureAwait(false);
-                if (range.From != offset)
-                    throw new InvalidDataException($"{url}: asked for bytes from {offset}, sent from {range.From}");
-                return bytes;
-            },
-            entry, token);
-
-    // A small ranged GET: refused, without reading the body, unless the server answers with that range.
-    private async Task<(byte[] Bytes, ContentRangeHeaderValue Range)> RangeAsync(
-        Uri url, RangeHeaderValue range, int most, CancellationToken token)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(StallTimeout);
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Range = range;
-            using var response = await _http
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange is not { } served)
-                throw new InvalidDataException($"{url}: the server does not serve byte ranges");
-
-            await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            var bytes = new MemoryStream();
-            var buffer = new byte[1 << 16];
-            while (true)
-            {
-                int read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
-                if (read == 0) break;
-                if (bytes.Length + read > most)
-                    throw new InvalidDataException($"{url}: more bytes than the range asked for");
-                bytes.Write(buffer, 0, read);
-            }
-
-            return (bytes.ToArray(), served);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        {
-            throw new HttpIOException(HttpRequestError.ResponseEnded, $"{url}: no answer in {StallTimeout.TotalSeconds:F0}s");
-        }
-    }
-
-    // 404, 403 and the like: this source does not have the file, and will not on the next request
-    // either. A timeout or a rate limit is worth asking again.
-    private static bool IsFinalAnswer(Exception ex) =>
-        ex is HttpRequestException { StatusCode: { } status } &&
-        (int)status is >= 400 and < 500 &&
-        status is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests);
-
-    // <file>.<first 8 hex of the URL's SHA-256>.part: see the remarks on resuming.
-    internal static string PartPath(string target, Uri url) =>
-        $"{target}.{Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url.AbsoluteUri)))[..8].ToLowerInvariant()}.part";
-
-    /// <param name="offset">
-    /// For a zip entry, where its bytes start in the zip: they are asked for as a range, and only a
-    /// server that answers with that range is accepted. Null for a whole file.
-    /// </param>
-    /// <returns>Whether it carried on from a part already there.</returns>
-    private async Task<bool> StreamToAsync(
-        Uri url, string part, long size, long before, bool judgeSpeed, CancellationToken token, long? offset = null)
-    {
-        long have = File.Exists(part) ? new FileInfo(part).Length : 0;
-        if (have > size)
-        {
-            File.Delete(part);
-            have = 0;
-        }
-
-        if (have == size)
-        {
-            Report(before + have);
-            return true;
-        }
-
-        using var watch = new TransferWatch(this, judgeSpeed, token);
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (offset is { } start)
-                request.Headers.Range = new RangeHeaderValue(start + have, start + size - 1);
-            else if (have > 0)
-                request.Headers.Range = new RangeHeaderValue(have, null);
-            using var response = await _http
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, watch.Token).ConfigureAwait(false);
-
-            bool resumed;
-            if (offset is { } from)
-            {
-                response.EnsureSuccessStatusCode();
-                // Anything but the range asked for would be the wrong bytes, or the whole package.
-                if (response.StatusCode != HttpStatusCode.PartialContent ||
-                    response.Content.Headers.ContentRange?.From != from + have)
-                    throw new InvalidDataException($"{url}: the server did not send the range asked for");
-                resumed = have > 0;
-            }
-            else
-            {
-                // A server that ignores the range sends the whole file again, from the first byte.
-                resumed = have > 0 && response.StatusCode == HttpStatusCode.PartialContent;
-                if (!resumed) have = 0;
-                response.EnsureSuccessStatusCode();
-            }
-
-            await using var input = await response.Content.ReadAsStreamAsync(watch.Token).ConfigureAwait(false);
-            await using var output = new FileStream(
-                part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
-
-            var buffer = new byte[1 << 16];
-            long lastReport = 0;
-            while (true)
-            {
-                int read = await input.ReadAsync(buffer, watch.Token).ConfigureAwait(false);
-                if (read == 0) break;
-                await output.WriteAsync(buffer.AsMemory(0, read), watch.Token).ConfigureAwait(false);
-                have += read;
-                watch.Received(read);
-                if (have > size)
-                    throw new InvalidDataException($"{url}: more bytes than the manifest says");
-                if (have - lastReport >= 1 << 20)
-                {
-                    lastReport = have;
-                    Report(before + have);
-                }
-            }
-
-            Report(before + have);
-            if (have != size)
-                throw new HttpIOException(HttpRequestError.ResponseEnded, $"{url}: {have} of {size} bytes arrived");
-            return resumed;
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested && watch.Verdict is { } verdict)
-        {
-            throw verdict;
-        }
-    }
-
-    /// <summary>
-    /// Watches one transfer: cancels it when it has been under <see cref="SlowBytesPerSecond"/> for
-    /// <see cref="SlowWindow"/> (if asked to judge speed), or has had nothing for <see cref="StallTimeout"/>.
-    /// </summary>
-    private sealed class TransferWatch : IDisposable
-    {
-        private readonly MangaModelStore _store;
-        private readonly bool _judgeSpeed;
-        private readonly CancellationTokenSource _cancel;
-        private readonly System.Threading.Timer _timer;
-        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
-        private readonly Queue<(TimeSpan At, long Bytes)> _samples = new();
-        private long _bytes;
-        private long _lastBytes;
-        private TimeSpan _lastProgress;
-
-        internal TransferWatch(MangaModelStore store, bool judgeSpeed, CancellationToken token)
-        {
-            _store = store;
-            _judgeSpeed = judgeSpeed;
-            _cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
-            _samples.Enqueue((TimeSpan.Zero, 0));
-            var tick = TimeSpan.FromTicks(Math.Clamp(store.SlowWindow.Ticks / 20, TimeSpan.TicksPerMillisecond * 10, TimeSpan.TicksPerSecond));
-            _timer = new System.Threading.Timer(_ => Check(), null, tick, tick);
-        }
-
-        internal CancellationToken Token => _cancel.Token;
-
-        /// <summary>Why the transfer was stopped, when it was this that stopped it.</summary>
-        internal Exception? Verdict { get; private set; }
-
-        internal void Received(int bytes) => Interlocked.Add(ref _bytes, bytes);
-
-        private void Check()
-        {
-            if (Verdict is not null) return;
-            var now = _clock.Elapsed;
-            var bytes = Interlocked.Read(ref _bytes);
-
-            if (bytes != _lastBytes)
-            {
-                _lastBytes = bytes;
-                _lastProgress = now;
-            }
-            else if (now - _lastProgress >= _store.StallTimeout)
-            {
-                Stop(new HttpIOException(HttpRequestError.ResponseEnded,
-                    $"nothing arrived for {_store.StallTimeout.TotalSeconds:F0}s"));
-                return;
-            }
-
-            _samples.Enqueue((now, bytes));
-            while (_samples.Count > 1 && now - _samples.ElementAt(1).At >= _store.SlowWindow)
-                _samples.Dequeue();
-
-            var (from, fromBytes) = _samples.Peek();
-            if (_judgeSpeed && now >= _store.SlowWindow && now - from >= _store.SlowWindow)
-            {
-                var rate = (bytes - fromBytes) / (now - from).TotalSeconds;
-                if (rate < _store.SlowBytesPerSecond)
-                    Stop(new SlowSourceException(rate));
-            }
-        }
-
-        private void Stop(Exception verdict)
-        {
-            Verdict = verdict;
-            try
-            {
-                _cancel.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-
-        public void Dispose()
-        {
-            _timer.Dispose();
-            _cancel.Dispose();
-        }
-    }
-
-    private sealed class SlowSourceException(double bytesPerSecond)
-        : Exception($"{bytesPerSecond / 1024:F0} KB/s")
-    {
-        internal double BytesPerSecond { get; } = bytesPerSecond;
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
-
     /// <summary>What <see cref="DownloadAsync"/>'s exception means to the person who pressed download.</summary>
     internal static MangaDownloadFailure Classify(Exception ex) => ex switch
     {
@@ -928,12 +515,6 @@ internal sealed class MangaModelStore
         IOException or UnauthorizedAccessException => MangaDownloadFailure.Disk,
         _ => MangaDownloadFailure.Other,
     };
-
-    private static async Task<string> HashAsync(string path, CancellationToken token)
-    {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
-        return Convert.ToHexString(await SHA256.HashDataAsync(stream, token).ConfigureAwait(false)).ToLowerInvariant();
-    }
 
     private void Report(long bytes)
     {

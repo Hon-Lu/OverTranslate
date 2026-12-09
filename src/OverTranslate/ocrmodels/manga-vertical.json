@@ -28,6 +28,10 @@
     {
       "name": "github",
       "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/manga-vertical-v2/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/manga-vertical-v2/{name}"
     }
   ],
   "files": [
@@ -82,6 +86,10 @@
       {
         "name": "github",
         "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/directml-1.15.4/{name}"
+      },
+      {
+        "name": "modelscope",
+        "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/directml-1.15.4/{name}"
       }
     ],
     "files": [

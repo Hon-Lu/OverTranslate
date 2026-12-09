@@ -693,6 +693,10 @@
     <sys:String x:Key="S.LocalAi.NetworkError">ダウンロードサーバーに接続できません。ネットワーク接続を確認して再試行してください。</sys:String>
     <sys:String x:Key="S.LocalAi.Retry">再試行</sys:String>
     <sys:String x:Key="S.LocalAi.RetryNote">ダウンロード済みの部分は保持され、再試行時に続きからダウンロードされます。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntime">ファイルからインポート…</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntimeNote">{0} を手動でダウンロードしてインポートできます。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportWrongFile">ファイルが違います。{0} を選択してください。</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportDamaged">ファイルが不完全です。もう一度ダウンロードしてください。</sys:String>
     <sys:String x:Key="S.LocalAi.Running">実行中</sys:String>
     <sys:String x:Key="S.LocalAi.Stopped">未起動</sys:String>
     <sys:String x:Key="S.LocalAi.Starting">起動中…</sys:String>

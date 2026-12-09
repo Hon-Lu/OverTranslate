@@ -47,15 +47,36 @@ public class LocalAiCatalogTests
     public void EveryModelUrlIsPinnedToACommit()
     {
         foreach (var model in Shipped().Models)
-            Assert.Matches("/resolve/[0-9a-f]{40}/", model.Url);
+        {
+            Assert.NotEmpty(model.Urls);
+            foreach (var url in model.Urls)
+                Assert.Matches("/resolve/[0-9a-f]{40}/", url);
+        }
     }
 
     [Fact]
-    public void TheRuntimeHasTheOfficialReleaseFirstAndABackup()
+    public void EveryModelHasHuggingFaceFirst_AndModelScopeBehind()
     {
-        var urls = Shipped().Runtime.Urls;
+        foreach (var model in Shipped().Models)
+        {
+            Assert.Equal(2, model.Urls.Count);
+            Assert.StartsWith($"https://huggingface.co/{model.Repo}/resolve/", model.Urls[0]);
+            Assert.StartsWith("https://www.modelscope.cn/models/", model.Urls[1]);
+            Assert.All(model.Urls, url => Assert.EndsWith("/" + model.File, url));
+        }
+    }
+
+    [Fact]
+    public void TheRuntimeHasTheOfficialReleaseFirstAndBackups()
+    {
+        var runtime = Shipped().Runtime;
+        var urls = runtime.Urls;
         Assert.StartsWith("https://github.com/ggml-org/llama.cpp/", urls[0]);
-        Assert.Contains(urls, url => url.Contains("OverTranslate-assets"));
+        Assert.Contains(urls, url => url.StartsWith("https://github.com/Hon-Lu/OverTranslate-assets/releases/download/llama-cpp-" + runtime.Version + "/"));
+        Assert.Contains(urls, url => url.StartsWith("https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/llama-cpp-" + runtime.Version + "/"));
+        // One file by one name everywhere: what someone downloading it by hand is told to look for.
+        Assert.All(urls, url => Assert.EndsWith("/" + runtime.ZipName, url));
+        Assert.Equal("https://github.com/Hon-Lu/OverTranslate-assets/releases/tag/llama-cpp-" + runtime.Version, runtime.ReleasePage.AbsoluteUri);
     }
 
     [Fact]
@@ -79,7 +100,7 @@ public class LocalAiCatalogTests
 
     private static string Json(string file = "a.gguf", string format = "gemma-4", string url = "https://x.test/a.gguf", string sha = Hash) => $$"""
         {"runtime":{"version":"b1","size":1,"sha256":"{{Hash}}","urls":["https://x.test/z.zip"]},
-         "models":[{"id":"a","name":"A","shortName":"A","recommended":true,"repo":"r","file":"{{file}}","url":"{{url}}",
+         "models":[{"id":"a","name":"A","shortName":"A","recommended":true,"repo":"r","file":"{{file}}","urls":["{{url}}"],
                     "size":1,"sha256":"{{sha}}","vramMiB":1,"format":"{{format}}","descriptionKey":"S.LocalAi.ModelDescHy7B"}]}
         """;
 

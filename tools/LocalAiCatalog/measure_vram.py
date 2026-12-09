@@ -51,11 +51,11 @@ def main():
     for model in models:
         path = os.path.join(work, model['file'])
         if not os.path.exists(path) or os.path.getsize(path) != model['size']:
-            sparse_copy(model['url'], model['size'], path, 64 << 20)
+            sparse_copy(model['urls'][0], model['size'], path, 64 << 20)
         vram, tail = project(fit, path)
         if vram is None:
             # A header that does not fit in the first 64 MB.
-            sparse_copy(model['url'], model['size'], path, 256 << 20)
+            sparse_copy(model['urls'][0], model['size'], path, 256 << 20)
             vram, tail = project(fit, path)
         mark = '' if vram == model['vramMiB'] else '  <-- differs from the list'
         print(f"{model['id']:32s} {model['size'] / 1e9:6.2f} GB  list {model['vramMiB']:6d} MiB  measured {vram} MiB{mark}")

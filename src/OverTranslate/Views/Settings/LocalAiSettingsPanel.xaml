@@ -330,6 +330,13 @@
                             Click="DownloadButton_Click">
                         <TextBlock x:Name="DownloadButtonText"/>
                     </Button>
+                    <!-- After a cancel that left the runtime unfetched: see ImportPanel -->
+                    <Button x:Name="ImportAfterCancelButton" DockPanel.Dock="Left"
+                            Style="{StaticResource FlatButton}"
+                            Height="32" Padding="16,0" Margin="8,0,0,0"
+                            VerticalAlignment="Top" Visibility="Collapsed"
+                            Content="{DynamicResource S.LocalAi.ImportRuntime}"
+                            Click="ImportButton_Click"/>
                     <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="RuntimeNote" Style="{StaticResource Note}" Visibility="Collapsed"/>
                         <!-- 變更位置 beside the free space: the moment a small drive matters is
@@ -390,9 +397,21 @@
                         <Button Style="{StaticResource AccentButton}" Height="32" Padding="16,0"
                                 Content="{DynamicResource S.LocalAi.Retry}"
                                 Click="DownloadButton_Click"/>
+                        <Button x:Name="ImportAfterFailureButton"
+                                Style="{StaticResource FlatButton}"
+                                Height="32" Padding="16,0" Margin="8,0,0,0" Visibility="Collapsed"
+                                Content="{DynamicResource S.LocalAi.ImportRuntime}"
+                                Click="ImportButton_Click"/>
                         <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Note}"
                                    Text="{DynamicResource S.LocalAi.RetryNote}"/>
                     </StackPanel>
+                </StackPanel>
+
+                <!-- The runtime from a file: only once getting it failed or was cancelled -->
+                <StackPanel x:Name="ImportPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="ImportNote" Style="{StaticResource Note}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ImportError" Margin="0,4,0,0" Style="{StaticResource Note}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource AppError}" Visibility="Collapsed"/>
                 </StackPanel>
 
                 <!-- Ready -->

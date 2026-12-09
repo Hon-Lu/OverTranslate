@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using OverTranslate.Services;
+using OverTranslate.Services.Downloads;
 using OverTranslate.Services.Ocr.Manga;
 using Xunit;
 
@@ -42,11 +43,12 @@ public sealed class MangaModelStoreTests : IDisposable
             SlowWindow = TimeSpan.FromMilliseconds(300),
             SlowBytesPerSecond = 200_000,
             StallTimeout = TimeSpan.FromMilliseconds(400),
+            // These are about moving on from a source; comparing them first is DownloaderTests'.
+            ProbeWindow = TimeSpan.Zero,
         };
 
-    private string PartFor(MangaModelManifest manifest, int source, string name) =>
-        MangaModelStore.PartPath(Path.Combine(_root, "v" + manifest.Version, name),
-            manifest.SourcesOf(manifest.Files.First(file => file.Name == name))[source].Url);
+    private string PartFor(MangaModelManifest manifest, string name) =>
+        Downloader.PartPath(Path.Combine(_root, "v" + manifest.Version, name));
 
     [Fact]
     public async Task ADownload_EndsReady_WithEveryFileInTheVersionFolder()
@@ -96,7 +98,7 @@ public sealed class MangaModelStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task ASlowFirstSource_IsLeftForTheSecond_AndItsPartCleanedUp()
+    public async Task ASlowFirstSource_IsLeftForTheSecond_WhichCarriesOnFromItsPart()
     {
         // 20 KB/s against a 200 KB/s floor: 40 KB would take two seconds.
         var server = new FakeServer { ["first.example"] = new() { BytesPerTick = 1000 } };
@@ -108,9 +110,11 @@ public sealed class MangaModelStoreTests : IDisposable
 
         Assert.Equal(MangaModelState.Ready, store.State);
         Assert.Equal(Detector, File.ReadAllBytes(store.PathOf("detector")));
-        Assert.Contains(server.Requests, r => r.Url == "https://second.example/v/detector.onnx");
+        // What the first sent is not asked for again.
+        var second = Assert.Single(server.Requests, r => r.Url == "https://second.example/v/detector.onnx");
+        Assert.True(second.RangeFrom > 0);
         Assert.InRange(timer.Elapsed.TotalSeconds, 0, 1.8);
-        Assert.False(File.Exists(PartFor(manifest, 0, "detector.onnx")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "v1"), "*.part"));
     }
 
     [Fact]
@@ -127,10 +131,12 @@ public sealed class MangaModelStoreTests : IDisposable
 
         Assert.Equal(MangaModelState.Ready, store.State);
         Assert.Equal(Detector, File.ReadAllBytes(store.PathOf("detector")));
+        // Both carry on from the one part: the second from where the first stopped, and again from
+        // where it was itself judged slow.
         var second = server.Requests.Where(r => r.Url == "https://second.example/v/detector.onnx").ToList();
         Assert.Equal(2, second.Count);
-        Assert.Null(second[0].RangeFrom);
-        Assert.True(second[1].RangeFrom > 0);
+        Assert.True(second[0].RangeFrom > 0);
+        Assert.True(second[1].RangeFrom > second[0].RangeFrom);
         // The slower one is not gone back to.
         Assert.Single(server.Requests, r => r.Url == "https://first.example/v/detector.onnx");
     }
@@ -245,7 +251,7 @@ public sealed class MangaModelStoreTests : IDisposable
         var folder = Path.Combine(_root, "v1");
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "detector.onnx"), Detector);
-        File.WriteAllBytes(PartFor(manifest, 0, "vocab.txt"), Vocabulary[..3]);
+        File.WriteAllBytes(PartFor(manifest, "vocab.txt"), Vocabulary[..3]);
         var server = new FakeServer();
         var store = Store(manifest, server);
 
@@ -543,19 +549,20 @@ public sealed class MangaModelStoreTests : IDisposable
     }
 
     [Fact]
-    public void TheShippedManifest_TriesHuggingFaceFirst_ThenTheGitHubRelease_ForEveryFile()
+    public void TheShippedManifest_HasHuggingFace_TheGitHubRelease_AndModelScope_ForEveryFile()
     {
         var manifest = MangaModelManifest.Parse(File.ReadAllText(MangaModelManifest.ShippedPath));
         var detectorRepo = "https://huggingface.co/hon-lu/comic-text-and-bubble-detector-onnx-fp16/resolve/v1/";
         var ocrRepo = "https://huggingface.co/hon-lu/manga-ocr-base-CPT-flex-onnx-fp16/resolve/v1/";
         var columnsRepo = "https://huggingface.co/hon-lu/craft-mlt-25k-onnx-fp16/resolve/v1/";
         var release = $"https://github.com/Hon-Lu/OverTranslate-assets/releases/download/manga-vertical-v{manifest.Version}/";
+        var modelScope = $"https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/manga-vertical-v{manifest.Version}/";
 
         foreach (var file in manifest.Files)
         {
             var urls = manifest.SourcesOf(file).Select(s => s.Url.AbsoluteUri).ToList();
             var hub = file.Role switch { "detector" => detectorRepo, "columns" => columnsRepo, _ => ocrRepo };
-            Assert.Equal([hub + file.Name, release + file.Name], urls);
+            Assert.Equal([hub + file.Name, release + file.Name, modelScope + file.Name], urls);
         }
     }
 

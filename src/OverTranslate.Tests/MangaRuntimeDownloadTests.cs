@@ -240,7 +240,7 @@ public sealed class MangaRuntimeDownloadTests : IDisposable
     // ── The manifest ─────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheShippedManifest_TakesDirectMlFromNuGetFirst_ThenTheAssetsRelease()
+    public void TheShippedManifest_TakesDirectMlFromNuGetFirst_ThenTheAssetsCopies()
     {
         var manifest = MangaModelManifest.Parse(File.ReadAllText(MangaModelManifest.ShippedPath));
         var runtime = manifest.DirectMl!;
@@ -249,13 +249,16 @@ public sealed class MangaRuntimeDownloadTests : IDisposable
         Assert.Equal("DirectML.dll", dll.Name);
         Assert.Equal(18_527_776, dll.Size);
         var sources = runtime.SourcesOf(dll);
-        Assert.Equal(2, sources.Count);
+        Assert.Equal(3, sources.Count);
         Assert.Equal($"https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/{runtime.Version}/microsoft.ai.directml.{runtime.Version}.nupkg",
             sources[0].Url.AbsoluteUri);
         Assert.Equal("bin/x64-win/DirectML.dll", sources[0].Source.Entry);
         Assert.Equal($"https://github.com/Hon-Lu/OverTranslate-assets/releases/download/directml-{runtime.Version}/DirectML.dll",
             sources[1].Url.AbsoluteUri);
         Assert.Null(sources[1].Source.Entry);
+        Assert.Equal($"https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/directml-{runtime.Version}/DirectML.dll",
+            sources[2].Url.AbsoluteUri);
+        Assert.Null(sources[2].Source.Entry);
     }
 
     [Fact]
