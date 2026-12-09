@@ -10,7 +10,7 @@ using Xunit;
 
 namespace OverTranslate.Tests;
 
-/// <summary>When 從檔案匯入 is offered for the runtime: only once getting it failed or was cancelled.</summary>
+/// <summary>When 匯入 is offered for the runtime: only once getting it failed or was cancelled.</summary>
 public sealed class LocalAiRuntimeImportOfferTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ot-localai-offer-" + Guid.NewGuid().ToString("N"));

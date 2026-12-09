@@ -426,7 +426,7 @@ public partial class LocalAiSettingsPanel : UserControl
     }
 
     /// <summary>
-    /// 從檔案匯入, beside 重試 or the download button: only once getting the runtime failed or was
+    /// 匯入, beside 重試 or the download button: only once getting the runtime failed or was
     /// cancelled, and it is still not here. A download that goes well never shows it.
     /// </summary>
     private void RenderImport(LocalAiFileState state)
@@ -443,7 +443,7 @@ public partial class LocalAiSettingsPanel : UserControl
             return;
         }
 
-        // 可至 {檔名} 手動下載並匯入。 with the name a link to the release page.
+        // 可手動下載 {檔名}，無須解壓縮，下載後直接匯入即可。 with the name a link to the release page.
         var runtime = Service.Store.Runtime!.Runtime;
         var format = LocalizationService.Get("S.LocalAi.ImportRuntimeNote");
         var at = format.IndexOf("{0}", StringComparison.Ordinal);
