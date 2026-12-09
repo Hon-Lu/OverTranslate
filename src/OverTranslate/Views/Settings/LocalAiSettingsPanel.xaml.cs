@@ -51,6 +51,7 @@ public partial class LocalAiSettingsPanel : UserControl
     private IReadOnlyList<LocalAiGpuDevice>? _gpus;
     private DateTime _lastProgress;
     private LocalAiFileState? _shownState;
+    private bool _shownImportOffer;
     private bool _detailsOpen;
     // What the last import from a file said was wrong with the file; null when nothing was.
     private string? _importError;
@@ -195,11 +196,21 @@ public partial class LocalAiSettingsPanel : UserControl
             // at the custom folder is never skipped: it may come right after a render, and be the last.
             var state = StateNow();
             var customChanged = !ReferenceEquals(store.Custom, _shownCustom) || store.CustomReadable != _shownCustomReadable;
-            if (!customChanged && state == _shownState && DateTime.UtcNow - _lastProgress < ProgressEvery) return;
+            if (SkipsRender(customChanged, state == _shownState, Service.OffersRuntimeImport == _shownImportOffer,
+                    DateTime.UtcNow - _lastProgress)) return;
             Render();
         }, DispatcherPriority.Background);
 
     // ── What to show ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Whether a change can wait for the next render: only progress, which arrives many times a
+    /// second, is thinned out. Anything else that changes what is shown renders at once — the state,
+    /// the custom folder, and whether the runtime can be imported, which turns on with the state
+    /// already shown (a cancel says so a moment after the download has ended).
+    /// </summary>
+    internal static bool SkipsRender(bool customChanged, bool sameState, bool sameImportOffer, TimeSpan sinceLastRender) =>
+        !customChanged && sameState && sameImportOffer && sinceLastRender < ProgressEvery;
 
     /// <summary>What the 模型檔案 block shows, from the facts.</summary>
     /// <param name="gpuChecked">Whether the check for a card has finished.</param>
@@ -271,6 +282,7 @@ public partial class LocalAiSettingsPanel : UserControl
     {
         var state = StateNow();
         _shownState = state;
+        _shownImportOffer = Service.OffersRuntimeImport;
         _lastProgress = DateTime.UtcNow;
 
         var model = Shown;
