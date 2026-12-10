@@ -10,7 +10,7 @@ using OverTranslate.Services.Providers;
 
 namespace OverTranslate.Views.Capture;
 
-public partial class ToolbarWindow : Window
+public partial class ToolbarWindow : Window, ICaptureToolbarButtons
 {
     private const string SpeakGlyph = Controls.TtsGlyphs.Speak;
     private const string StopGlyph = Controls.TtsGlyphs.Stop;
@@ -615,6 +615,32 @@ public partial class ToolbarWindow : Window
         RenderToggleButton();
         BubblesVisibilityChanged?.Invoke(this, _bubblesVisible);
     }
+
+    /// <summary>
+    /// The 顯示譯文 / 顯示原文 shortcut (#475): presses the button if it can be pressed, and does
+    /// nothing when it cannot — the key is the button, as with <see cref="RequestCopyScreenshot"/>.
+    /// </summary>
+    public void RequestToggleBubbles()
+    {
+        if (!CanPress(ToggleBtn)) return;
+        ToggleBtn_Click(ToggleBtn, new RoutedEventArgs());
+    }
+
+    /// <summary>The 複製譯文 / 複製文字 shortcut (#475), on the terms of <see cref="RequestToggleBubbles"/>.</summary>
+    public void RequestCopyText()
+    {
+        if (!CanPress(CopyTextBtn)) return;
+        CopyTextBtn_Click(CopyTextBtn, new RoutedEventArgs());
+    }
+
+    /// <summary>The 編輯框選範圍 shortcut (#475), on the terms of <see cref="RequestToggleBubbles"/>.</summary>
+    public void RequestEditSelection()
+    {
+        if (!CanPress(EditSelectionBtn)) return;
+        EditSelectionBtn_Click(EditSelectionBtn, new RoutedEventArgs());
+    }
+
+    private bool CanPress(UIElement button) => IsVisible && button.IsVisible && button.IsEnabled;
 
     private void InitializeSelectors(string sourceLang, string targetLang)
     {

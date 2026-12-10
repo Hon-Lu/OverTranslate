@@ -214,6 +214,7 @@
     <sys:String x:Key="S.Toolbar.ShowTranslation">Показать перевод</sys:String>
     <sys:String x:Key="S.Toolbar.CopyText">Копировать текст</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslation">Копировать перевод</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">Сочетание {0} занято другой программой</sys:String>
     <sys:String x:Key="S.Toolbar.Annotate">Пометки</sys:String>
     <sys:String x:Key="S.Toolbar.AnnotateHint">Рисовать пометки поверх выделенной области</sys:String>
     <sys:String x:Key="S.Annotate.Pen">Перо</sys:String>
@@ -656,6 +657,12 @@
     <sys:String x:Key="S.Settings.General">Общие</sys:String>
     <sys:String x:Key="S.Settings.Options">Параметры</sys:String>
     <sys:String x:Key="S.Settings.CaptureHotkey">Снимок экрана</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">Показать перевод или оригинал</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">Работает только при показанном результате перевода снимка. Переключает перевод и оригинал.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">Копировать перевод или оригинал</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">Работает только при показанном результате перевода снимка. Копирует показанный сейчас перевод или оригинал.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">Изменить выделение</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">Работает только при показанном результате перевода снимка. Позволяет заново настроить выделенную область.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">Открыть окно</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">Переводить сразу после выделения области снимка, без лишних нажатий.</sys:String>
     <sys:String x:Key="S.Settings.Startup">Автозапуск</sys:String>

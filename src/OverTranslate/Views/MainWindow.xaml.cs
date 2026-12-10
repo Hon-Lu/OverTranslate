@@ -35,6 +35,14 @@ public partial class MainWindow : Window
     // 隱藏譯文's key, held on the same terms as 原文對照's.
     private GlobalHotkey? _realtimeHideHotkey;
     private bool _realtimeHideHotkeyTried;
+    // The capture toolbar's buttons (#475), held while a toolbar is up — see SyncCaptureToolbarHotkeys.
+    // One attempt and one message per capture, as above per session.
+    private GlobalHotkey? _captureToggleHotkey;
+    private bool _captureToggleHotkeyTried;
+    private GlobalHotkey? _captureCopyTextHotkey;
+    private bool _captureCopyTextHotkeyTried;
+    private GlobalHotkey? _captureEditSelectionHotkey;
+    private bool _captureEditSelectionHotkeyTried;
     private GlobalAuxiliaryHotkeys? _auxiliaryHotkeys;
     private OverlayWindow? _overlayWindow;
     private ScreenCaptureWindow? _captureWindow;
@@ -221,6 +229,13 @@ public partial class MainWindow : Window
         _realtimeCompareHotkey.HotkeyPressed += OnRealtimeCompareHotkeyPressed;
         _realtimeHideHotkey = new GlobalHotkey(GlobalHotkey.RealtimeHideId);
         _realtimeHideHotkey.HotkeyPressed += OnRealtimeHideHotkeyPressed;
+        // Likewise: see SyncCaptureToolbarHotkeys.
+        _captureToggleHotkey = new GlobalHotkey(GlobalHotkey.CaptureToggleId);
+        _captureToggleHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CaptureToggle);
+        _captureCopyTextHotkey = new GlobalHotkey(GlobalHotkey.CaptureCopyTextId);
+        _captureCopyTextHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CaptureCopyText);
+        _captureEditSelectionHotkey = new GlobalHotkey(GlobalHotkey.CaptureEditSelectionId);
+        _captureEditSelectionHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CaptureEditSelection);
 
         var hooks = new Dictionary<HotkeyAction, GlobalHotkey>
         {
@@ -274,6 +289,7 @@ public partial class MainWindow : Window
         _auxiliaryHotkeys.Register(resolved);
 
         SyncSessionHotkeys();
+        SyncCaptureToolbarHotkeys();
     }
 
     /// <summary>
@@ -302,12 +318,56 @@ public partial class MainWindow : Window
 
     private void SyncSessionHotkey(GlobalHotkey? hotkey, HotkeyAction action, ref bool tried, string takenKey)
     {
-        if (hotkey is null) return;
-
         var controller = RealtimeSessionController.Instance;
+        if (SyncHeldHotkey(hotkey, action, controller.IsActive, ref tried) is { } taken)
+            controller.ShowShortcutProblem(LocalizationService.Format(takenKey, taken));
+    }
+
+    /// <summary>
+    /// Holds the capture toolbar's three shortcuts while a capture's toolbar is up, and only then (#475).
+    /// </summary>
+    /// <remarks>
+    /// On the terms of <see cref="SyncSessionHotkeys"/>, the toolbar standing in for the session: each
+    /// key presses a button on it, so with no toolbar there is nothing for it to do. Run when the
+    /// toolbar comes up or goes, and after the shortcuts are rebound. A refusal from Windows is said
+    /// once per capture, on the toolbar.
+    /// </remarks>
+    private void SyncCaptureToolbarHotkeys()
+    {
+        SyncCaptureToolbarHotkey(_captureToggleHotkey, HotkeyAction.CaptureToggle,
+            ref _captureToggleHotkeyTried, "S.Settings.CaptureToggleHotkey");
+        SyncCaptureToolbarHotkey(_captureCopyTextHotkey, HotkeyAction.CaptureCopyText,
+            ref _captureCopyTextHotkeyTried, "S.Settings.CaptureCopyTextHotkey");
+        SyncCaptureToolbarHotkey(_captureEditSelectionHotkey, HotkeyAction.CaptureEditSelection,
+            ref _captureEditSelectionHotkeyTried, "S.Settings.CaptureEditSelectionHotkey");
+    }
+
+    private void SyncCaptureToolbarHotkey(GlobalHotkey? hotkey, HotkeyAction action, ref bool tried, string nameKey)
+    {
+        var toolbar = _toolbarWindow;
+        if (SyncHeldHotkey(hotkey, action, toolbar is not null, ref tried) is { } taken)
+        {
+            toolbar!.ShowNotice(
+                LocalizationService.Get(nameKey),
+                LocalizationService.Format("S.Toolbar.HotkeyTaken", taken),
+                NoticeKind.Error);
+        }
+    }
+
+    /// <summary>
+    /// Registers a shortcut that is held only while what it acts on is up, or lets it go.
+    /// </summary>
+    /// <returns>
+    /// The shortcut's display text when another program holds it and this is the first refusal
+    /// since <paramref name="live"/> last went false — the one time it is worth saying — else null.
+    /// </returns>
+    private string? SyncHeldHotkey(GlobalHotkey? hotkey, HotkeyAction action, bool live, ref bool tried)
+    {
+        if (hotkey is null) return null;
+
         var settings = SettingsService.Instance.Current;
         var binding = HotkeyBindings.Resolve(settings).Single(b => b.Action == action);
-        var wanted = controller.IsActive &&
+        var wanted = live &&
                      binding.IsActive &&
                      binding.InputKind == OverTranslate.Models.ShortcutInputKind.Keyboard &&
                      HotkeyBindings.IsBindable(binding.Trigger);
@@ -315,25 +375,35 @@ public partial class MainWindow : Window
         if (!wanted)
         {
             hotkey.Unregister();
-            if (!controller.IsActive) tried = false;
-            return;
+            if (!live) tried = false;
+            return null;
         }
 
-        if (hotkey.IsRegistered) return;
+        if (hotkey.IsRegistered) return null;
 
         var display = HotkeyBindings.DisplayFor(settings, action);
         hotkey.Register(new WindowInteropHelper(this).Handle, binding.Modifiers, binding.VirtualKey);
         if (hotkey.IsRegistered)
         {
-            Log.Info("Session hotkey {Action} registered for the session", action);
-            return;
+            Log.Info("Held hotkey {Action} registered", action);
+            return null;
         }
 
-        Log.Warn("Session hotkey {Action} {Display} is held by another program", action, display);
-        if (tried) return;
+        Log.Warn("Held hotkey {Action} {Display} is held by another program", action, display);
+        if (tried) return null;
         tried = true;
-        controller.ShowShortcutProblem(LocalizationService.Format(takenKey, display));
+        return display;
     }
+
+    /// <summary>
+    /// One of the capture toolbar's shortcuts, from the keyboard or the input listener: presses its
+    /// button, or does nothing with no toolbar up — a mouse or controller button is observed even then.
+    /// </summary>
+    private void OnCaptureToolbarShortcut(HotkeyAction action) => Dispatcher.Invoke(() =>
+    {
+        if (CaptureToolbarShortcuts.Press(action, _toolbarWindow))
+            Log.Info("Capture toolbar shortcut {Action} pressed", action);
+    });
 
     private void OnRealtimeCompareHotkeyPressed(object? sender, EventArgs e) =>
         Dispatcher.Invoke(() => RealtimeSessionController.Instance.ToggleCompareFromShortcut());
@@ -369,6 +439,11 @@ public partial class MainWindow : Window
                 break;
             case HotkeyAction.RealtimeHide:
                 OnRealtimeHideHotkeyPressed(this, EventArgs.Empty);
+                break;
+            case HotkeyAction.CaptureToggle:
+            case HotkeyAction.CaptureCopyText:
+            case HotkeyAction.CaptureEditSelection:
+                OnCaptureToolbarShortcut(action);
                 break;
         }
     }
@@ -422,6 +497,9 @@ public partial class MainWindow : Window
         _quickTranslateHotkey?.Unregister();
         _realtimeCompareHotkey?.Unregister();
         _realtimeHideHotkey?.Unregister();
+        _captureToggleHotkey?.Unregister();
+        _captureCopyTextHotkey?.Unregister();
+        _captureEditSelectionHotkey?.Unregister();
         _auxiliaryHotkeys?.Dispose();
         _auxiliaryHotkeys = null;
         RegisterHotkey();
@@ -958,6 +1036,8 @@ public partial class MainWindow : Window
         toolbar.SetToggleEnabled(blocks.Count > 0);
         toolbar.SetSpeakableText(SourceTextForSpeech().Length > 0);
         toolbar.Show();
+        // After Show, so a combination another program holds is said on a bar that is there to say it.
+        SyncCaptureToolbarHotkeys();
 
         ApplyCaptureTopmost();
 
@@ -1025,6 +1105,7 @@ public partial class MainWindow : Window
             CloseAnnotationPanel();
             CloseWindow(_toolbarWindow, w => w.Close(), nameof(ToolbarWindow));
             _toolbarWindow = null;
+            SyncCaptureToolbarHotkeys();
             CloseWindow(_captureWindow, w => w.Close(), nameof(ScreenCaptureWindow));
             _captureWindow = null;
             _overlayWindow = null;
@@ -1932,6 +2013,7 @@ public partial class MainWindow : Window
 
         CloseWindow(_toolbarWindow, w => w.Close(), nameof(ToolbarWindow));
         _toolbarWindow = null;
+        SyncCaptureToolbarHotkeys();
 
         CloseWindow(_captureWindow, w => w.Close(), nameof(ScreenCaptureWindow));
         _captureWindow = null;
@@ -2285,6 +2367,9 @@ public partial class MainWindow : Window
         _quickTranslateHotkey?.Dispose();
         _realtimeCompareHotkey?.Dispose();
         _realtimeHideHotkey?.Dispose();
+        _captureToggleHotkey?.Dispose();
+        _captureCopyTextHotkey?.Dispose();
+        _captureEditSelectionHotkey?.Dispose();
         _auxiliaryHotkeys?.Dispose();
         _auxiliaryHotkeys = null;
         if (_notifyIcon != null)

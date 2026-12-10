@@ -218,6 +218,7 @@
     <sys:String x:Key="S.Toolbar.ShowTranslation">訳文を表示</sys:String>
     <sys:String x:Key="S.Toolbar.CopyText">テキストをコピー</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslation">訳文をコピー</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">ショートカットキー {0} は他のプログラムで使用中です</sys:String>
     <sys:String x:Key="S.Toolbar.Annotate">マークアップ</sys:String>
     <sys:String x:Key="S.Toolbar.AnnotateHint">選択範囲に書き込む</sys:String>
     <sys:String x:Key="S.Annotate.Pen">ペン</sys:String>
@@ -665,6 +666,12 @@
     <sys:String x:Key="S.Settings.General">一般</sys:String>
     <sys:String x:Key="S.Settings.Options">オプション</sys:String>
     <sys:String x:Key="S.Settings.CaptureHotkey">キャプチャ翻訳</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">訳文／原文の表示</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。訳文と原文の表示を切り替えます。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">訳文／原文をコピー</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。表示中の訳文または原文をコピーします。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">選択範囲を編集</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。選択範囲を調整し直します。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">翻訳ウィンドウを開く</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">キャプチャ翻訳で範囲を選び終えた時点ですぐ翻訳し、クリックの手間をなくします。</sys:String>
     <sys:String x:Key="S.Settings.Startup">スタートアップ</sys:String>

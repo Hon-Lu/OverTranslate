@@ -40,6 +40,11 @@ public class GlobalHotkey : IDisposable
     /// <summary>The 隱藏譯文 shortcut, held only while a realtime session is up.</summary>
     public const int RealtimeHideId = 9008;
 
+    /// <summary>The capture toolbar's three shortcuts, held only while its toolbar is up (#475).</summary>
+    public const int CaptureToggleId = 9009;
+    public const int CaptureCopyTextId = 9010;
+    public const int CaptureEditSelectionId = 9011;
+
     public GlobalHotkey(int id) => _id = id;
 
     /// <summary>

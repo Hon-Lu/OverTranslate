@@ -30,15 +30,21 @@ public partial class ToolbarWindow
         Labels.Add(VerticalSeg,
             () => LocalizationService.Get("S.Toolbar.DirectionVertical"),
             () => LocalizationService.Get("S.Toolbar.DirectionVerticalHint"));
+        // The three with a shortcut of their own (#475) carry its keys, or 未設定快捷鍵 for the
+        // reader to find, as the realtime bar's 原文對照 and 隱藏譯文 do. Read at each showing, so a
+        // shortcut set mid-capture is what the next card says.
         Labels.Add(EditSelectionBtn,
             () => LocalizationService.Get("S.Toolbar.EditSelection"),
-            () => LocalizationService.Get("S.Toolbar.EditSelectionHint"));
+            () => LocalizationService.Get("S.Toolbar.EditSelectionHint"),
+            () => KeysFor(HotkeyAction.CaptureEditSelection));
         Labels.Add(ToggleBtn,
             () => LocalizationService.Get(_bubblesVisible ? "S.Toolbar.ShowSource" : "S.Toolbar.ShowTranslation"),
-            () => LocalizationService.Get(_bubblesVisible ? "S.Toolbar.ShowSourceHint" : "S.Toolbar.ShowTranslationHint"));
+            () => LocalizationService.Get(_bubblesVisible ? "S.Toolbar.ShowSourceHint" : "S.Toolbar.ShowTranslationHint"),
+            () => KeysFor(HotkeyAction.CaptureToggle));
         Labels.Add(CopyTextBtn,
             () => LocalizationService.Get(CopiesTranslation() ? "S.Toolbar.CopyTranslation" : "S.Toolbar.CopyText"),
-            () => LocalizationService.Get(CopiesTranslation() ? "S.Toolbar.CopyTranslationHint" : "S.Toolbar.CopyTextHint"));
+            () => LocalizationService.Get(CopiesTranslation() ? "S.Toolbar.CopyTranslationHint" : "S.Toolbar.CopyTextHint"),
+            () => KeysFor(HotkeyAction.CaptureCopyText));
         Labels.Add(AnnotateBtn, () => LocalizationService.Get("S.Toolbar.Annotate"));
         // Ctrl+C on the card while Ctrl+C 複製截圖 is on (#445): the one place that says the key now
         // takes a screenshot, so whoever turned it on and forgot is told where they are looking.
@@ -56,6 +62,9 @@ public partial class ToolbarWindow
     }
 
     private static readonly string[] CopyShortcutKeys = ["Ctrl", "C"];
+
+    private static IReadOnlyList<string> KeysFor(HotkeyAction action) =>
+        HotkeyBindings.KeysFor(SettingsService.Instance.Current, action);
 
     private bool CopiesTranslation() =>
         ResolveCopyTextKind(_hasTranslated, _bubblesVisible) == CopyTextKind.Translation;

@@ -1273,34 +1273,124 @@
                              the box; there is no switch — a shortcut is turned off by clearing it. -->
                         <StackPanel x:Name="HotkeyList">
 
-                            <!-- 截圖翻譯. No ✕: this is the feature the application is for. -->
-                            <Border Style="{StaticResource HotkeyRow}">
-                                <StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Style="{StaticResource HotkeyRowIcon}">
-                                            <Path Style="{StaticResource DrawnMark}"
-                                                  Data="{StaticResource CaptureMarkGeometry}"
-                                                  Stroke="{DynamicResource AppAccent}"/>
-                                        </Border>
-                                        <TextBlock Grid.Column="1" Text="{DynamicResource S.Settings.CaptureHotkey}"
-                                                   Style="{StaticResource HotkeyRowName}"/>
-                                        <TextBox Grid.Column="3" x:Name="HotkeyBox"
-                                                 Style="{StaticResource HotkeyBox}"
-                                                 PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
-                                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown"
-                                                 PreviewKeyUp="HotkeyBox_PreviewKeyUp"
-                                                 GotFocus="HotkeyBox_GotFocus"
-                                                 LostFocus="HotkeyBox_LostFocus"/>
-                                    </Grid>
-                                    <ContentControl x:Name="CaptureElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
-                                </StackPanel>
-                            </Border>
+                            <!-- 截圖翻譯. No ✕: this is the feature the application is for. Its toolbar's
+                                 three buttons are joined under it as 即時翻譯's rows are (#475). -->
+                            <ctl:AttachedRows CornerRadius="6" Margin="0,0,0,8">
+                                <Border Style="{StaticResource HotkeyRow}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Style="{StaticResource HotkeyRowIcon}">
+                                                <Path Style="{StaticResource DrawnMark}"
+                                                      Data="{StaticResource CaptureMarkGeometry}"
+                                                      Stroke="{DynamicResource AppAccent}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{DynamicResource S.Settings.CaptureHotkey}"
+                                                       Style="{StaticResource HotkeyRowName}"/>
+                                            <TextBox Grid.Column="3" x:Name="HotkeyBox"
+                                                     Style="{StaticResource HotkeyBox}"
+                                                     PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
+                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                     PreviewKeyUp="HotkeyBox_PreviewKeyUp"
+                                                     GotFocus="HotkeyBox_GotFocus"
+                                                     LostFocus="HotkeyBox_LostFocus"/>
+                                        </Grid>
+                                        <ContentControl x:Name="CaptureElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource HotkeyRow}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Style="{StaticResource HotkeyRowText}">
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureToggleHotkey}"
+                                                           Style="{StaticResource OptionTitle}"/>
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureToggleHotkeyNote}"
+                                                           Style="{StaticResource OptionDescription}"/>
+                                            </StackPanel>
+                                            <TextBox Grid.Column="3" x:Name="CaptureToggleHotkeyBox"
+                                                     Style="{StaticResource HotkeyBox}"
+                                                     PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
+                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                     PreviewKeyUp="HotkeyBox_PreviewKeyUp"
+                                                     GotFocus="HotkeyBox_GotFocus"
+                                                     LostFocus="HotkeyBox_LostFocus"/>
+                                            <Button Grid.Column="3" x:Name="CaptureToggleHotkeyClearBtn"
+                                                    Style="{StaticResource HotkeyClearButton}"
+                                                    Click="HotkeyClear_Click"/>
+                                        </Grid>
+                                        <ContentControl x:Name="CaptureToggleElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource HotkeyRow}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Style="{StaticResource HotkeyRowText}">
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureCopyTextHotkey}"
+                                                           Style="{StaticResource OptionTitle}"/>
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureCopyTextHotkeyNote}"
+                                                           Style="{StaticResource OptionDescription}"/>
+                                            </StackPanel>
+                                            <TextBox Grid.Column="3" x:Name="CaptureCopyTextHotkeyBox"
+                                                     Style="{StaticResource HotkeyBox}"
+                                                     PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
+                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                     PreviewKeyUp="HotkeyBox_PreviewKeyUp"
+                                                     GotFocus="HotkeyBox_GotFocus"
+                                                     LostFocus="HotkeyBox_LostFocus"/>
+                                            <Button Grid.Column="3" x:Name="CaptureCopyTextHotkeyClearBtn"
+                                                    Style="{StaticResource HotkeyClearButton}"
+                                                    Click="HotkeyClear_Click"/>
+                                        </Grid>
+                                        <ContentControl x:Name="CaptureCopyTextElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource HotkeyRow}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Style="{StaticResource HotkeyRowText}">
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureEditSelectionHotkey}"
+                                                           Style="{StaticResource OptionTitle}"/>
+                                                <TextBlock Text="{DynamicResource S.Settings.CaptureEditSelectionHotkeyNote}"
+                                                           Style="{StaticResource OptionDescription}"/>
+                                            </StackPanel>
+                                            <TextBox Grid.Column="3" x:Name="CaptureEditSelectionHotkeyBox"
+                                                     Style="{StaticResource HotkeyBox}"
+                                                     PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
+                                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                     PreviewKeyUp="HotkeyBox_PreviewKeyUp"
+                                                     GotFocus="HotkeyBox_GotFocus"
+                                                     LostFocus="HotkeyBox_LostFocus"/>
+                                            <Button Grid.Column="3" x:Name="CaptureEditSelectionHotkeyClearBtn"
+                                                    Style="{StaticResource HotkeyClearButton}"
+                                                    Click="HotkeyClear_Click"/>
+                                        </Grid>
+                                        <ContentControl x:Name="CaptureEditSelectionElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
+                                    </StackPanel>
+                                </Border>
+                            </ctl:AttachedRows>
 
                             <!-- 即時翻譯: the feature's name, and its two shortcuts joined under it as rows
                                  of their own (AttachedRows), not indented - each box ends where 截圖翻譯's

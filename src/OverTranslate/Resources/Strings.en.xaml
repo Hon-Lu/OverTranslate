@@ -217,6 +217,7 @@
     <sys:String x:Key="S.Toolbar.ShowTranslation">Show translation</sys:String>
     <sys:String x:Key="S.Toolbar.CopyText">Copy text</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslation">Copy translation</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">The shortcut {0} is in use by another program</sys:String>
     <sys:String x:Key="S.Toolbar.Annotate">Annotate</sys:String>
     <sys:String x:Key="S.Toolbar.AnnotateHint">Draw marks over the selection</sys:String>
     <sys:String x:Key="S.Annotate.Pen">Pen</sys:String>
@@ -661,6 +662,12 @@
     <sys:String x:Key="S.Settings.General">General</sys:String>
     <sys:String x:Key="S.Settings.Options">Options</sys:String>
     <sys:String x:Key="S.Settings.CaptureHotkey">Capture</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">Show translation or source</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">Works only while a capture result is shown. Switches between the translation and the source.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">Copy translation or source</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">Works only while a capture result is shown. Copies the translation or source currently shown.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">Edit selection</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">Works only while a capture result is shown. Adjusts the selected area again.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">Open window</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">Translate as soon as a screen capture region is selected, with nothing left to click.</sys:String>
     <sys:String x:Key="S.Settings.Startup">Startup</sys:String>

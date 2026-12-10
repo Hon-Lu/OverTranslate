@@ -164,9 +164,11 @@ public class HotkeyBindingsTests
 
         var resolved = HotkeyBindings.Resolve(settings);
         Assert.All(
-            // 原文對照 and 隱藏譯文 start unset, so they hold nothing to clash with.
+            // 原文對照, 隱藏譯文 and the capture toolbar's three start unset, so they hold nothing to
+            // clash with.
             resolved.Where(b => b.Action is not
-                (HotkeyAction.Capture or HotkeyAction.RealtimeCompare or HotkeyAction.RealtimeHide)),
+                (HotkeyAction.Capture or HotkeyAction.RealtimeCompare or HotkeyAction.RealtimeHide or
+                 HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection)),
             binding => Assert.True(binding.IsActive));
     }
 
