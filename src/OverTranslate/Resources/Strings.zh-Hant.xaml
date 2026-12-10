@@ -224,6 +224,7 @@
     <sys:String x:Key="S.Toolbar.ShowTranslation">顯示譯文</sys:String>
     <sys:String x:Key="S.Toolbar.CopyText">複製文字</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslation">複製譯文</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">快捷鍵 {0} 已被其他程式占用</sys:String>
     <sys:String x:Key="S.Toolbar.Annotate">標記</sys:String>
     <sys:String x:Key="S.Toolbar.AnnotateHint">在選取範圍上塗畫標記</sys:String>
     <sys:String x:Key="S.Annotate.Pen">筆</sys:String>
@@ -683,6 +684,12 @@
     <sys:String x:Key="S.Settings.General">一般設定</sys:String>
     <sys:String x:Key="S.Settings.Options">選項</sys:String>
     <sys:String x:Key="S.Settings.CaptureHotkey">截圖翻譯</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">顯示譯文／原文</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">僅在截圖翻譯結果顯示時有效，切換顯示譯文或原文。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">複製譯文／原文</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">僅在截圖翻譯結果顯示時有效，複製目前顯示的譯文或原文。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">編輯框選範圍</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">僅在截圖翻譯結果顯示時有效，重新調整框選範圍。</sys:String>
     <!-- [[…]] 內的字會以主題色強調，見 Views/Controls/HighlightedText。兩種語言的標記數量必須一致，
          StringsParityTests 會擋。 -->
     <sys:String x:Key="S.Settings.WindowHotkey">開啟翻譯視窗</sys:String>

@@ -205,6 +205,61 @@ public class AppSettings
     /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
     public bool RealtimeHideHotkeyEnabled { get; set; }
 
+    /// <summary>
+    /// Presses the capture toolbar's 顯示譯文 / 顯示原文 (#475). Not set by default.
+    /// </summary>
+    /// <remarks>
+    /// Unset for the reasons given on <see cref="RealtimeCompareHotkeyModifiers"/>, and held only
+    /// while a capture's toolbar is up — see <c>MainWindow.SyncCaptureToolbarHotkeys</c>. Outside one
+    /// there is no button for it to press.
+    /// </remarks>
+    public uint CaptureToggleHotkeyModifiers { get; set; }
+
+    /// <inheritdoc cref="CaptureToggleHotkeyModifiers"/>
+    public uint CaptureToggleHotkeyVirtualKey { get; set; }
+
+    /// <inheritdoc cref="CaptureToggleHotkeyModifiers"/>
+    public string CaptureToggleHotkeyDisplay { get; set; } = "";
+    public ShortcutInputKind CaptureToggleHotkeyInputKind { get; set; } = ShortcutInputKind.Keyboard;
+    public GamepadShortcutButton CaptureToggleHotkeyGamepadButton { get; set; } = GamepadShortcutButton.None;
+
+    /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
+    public bool CaptureToggleHotkeyEnabled { get; set; }
+
+    /// <summary>
+    /// Presses the capture toolbar's 複製譯文 / 複製文字 (#475). Not set by default.
+    /// </summary>
+    /// <remarks>Held on the terms of <see cref="CaptureToggleHotkeyModifiers"/>.</remarks>
+    public uint CaptureCopyTextHotkeyModifiers { get; set; }
+
+    /// <inheritdoc cref="CaptureCopyTextHotkeyModifiers"/>
+    public uint CaptureCopyTextHotkeyVirtualKey { get; set; }
+
+    /// <inheritdoc cref="CaptureCopyTextHotkeyModifiers"/>
+    public string CaptureCopyTextHotkeyDisplay { get; set; } = "";
+    public ShortcutInputKind CaptureCopyTextHotkeyInputKind { get; set; } = ShortcutInputKind.Keyboard;
+    public GamepadShortcutButton CaptureCopyTextHotkeyGamepadButton { get; set; } = GamepadShortcutButton.None;
+
+    /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
+    public bool CaptureCopyTextHotkeyEnabled { get; set; }
+
+    /// <summary>
+    /// Presses the capture toolbar's 編輯框選範圍, the half beside 重新翻譯 (#475). Not set by default.
+    /// </summary>
+    /// <remarks>Held on the terms of <see cref="CaptureToggleHotkeyModifiers"/>.</remarks>
+    public uint CaptureEditSelectionHotkeyModifiers { get; set; }
+
+    /// <inheritdoc cref="CaptureEditSelectionHotkeyModifiers"/>
+    public uint CaptureEditSelectionHotkeyVirtualKey { get; set; }
+
+    /// <inheritdoc cref="CaptureEditSelectionHotkeyModifiers"/>
+    public string CaptureEditSelectionHotkeyDisplay { get; set; } = "";
+    public ShortcutInputKind CaptureEditSelectionHotkeyInputKind { get; set; } = ShortcutInputKind.Keyboard;
+    public GamepadShortcutButton CaptureEditSelectionHotkeyGamepadButton { get; set; } = GamepadShortcutButton.None;
+
+    /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
+    public bool CaptureEditSelectionHotkeyEnabled { get; set; }
+
     public string SourceLanguage { get; set; } = LanguageData.DefaultOcrSourceLanguage;
     public string TargetLanguage { get; set; } = "ZH-HANT";
     public TranslationProvider Provider { get; set; } = TranslationProvider.Microsoft;

@@ -128,6 +128,42 @@ public partial class SettingsPage : UserControl
                 ApplyCaptureTrigger,
                 AdvertisedInShell: true),
             new HotkeyField(
+                HotkeyAction.CaptureToggle,
+                "S.Settings.CaptureToggleHotkey",
+                CaptureToggleHotkeyBox,
+                CaptureToggleElevatedNote,
+                s => s.CaptureToggleHotkeyDisplay,
+                s => HotkeyBindings.TriggerFor(s, HotkeyAction.CaptureToggle),
+                ApplyCaptureToggleTrigger,
+                AdvertisedInShell: false,
+                CaptureToggleHotkeyClearBtn,
+                s => s.CaptureToggleHotkeyEnabled,
+                (s, on) => s.CaptureToggleHotkeyEnabled = on),
+            new HotkeyField(
+                HotkeyAction.CaptureCopyText,
+                "S.Settings.CaptureCopyTextHotkey",
+                CaptureCopyTextHotkeyBox,
+                CaptureCopyTextElevatedNote,
+                s => s.CaptureCopyTextHotkeyDisplay,
+                s => HotkeyBindings.TriggerFor(s, HotkeyAction.CaptureCopyText),
+                ApplyCaptureCopyTextTrigger,
+                AdvertisedInShell: false,
+                CaptureCopyTextHotkeyClearBtn,
+                s => s.CaptureCopyTextHotkeyEnabled,
+                (s, on) => s.CaptureCopyTextHotkeyEnabled = on),
+            new HotkeyField(
+                HotkeyAction.CaptureEditSelection,
+                "S.Settings.CaptureEditSelectionHotkey",
+                CaptureEditSelectionHotkeyBox,
+                CaptureEditSelectionElevatedNote,
+                s => s.CaptureEditSelectionHotkeyDisplay,
+                s => HotkeyBindings.TriggerFor(s, HotkeyAction.CaptureEditSelection),
+                ApplyCaptureEditSelectionTrigger,
+                AdvertisedInShell: false,
+                CaptureEditSelectionHotkeyClearBtn,
+                s => s.CaptureEditSelectionHotkeyEnabled,
+                (s, on) => s.CaptureEditSelectionHotkeyEnabled = on),
+            new HotkeyField(
                 HotkeyAction.QuickLookup,
                 "S.Settings.QuickLookupHotkey",
                 QuickLookupHotkeyBox,
@@ -1484,6 +1520,54 @@ public partial class SettingsPage : UserControl
         else if (trigger.Kind == ShortcutInputKind.Gamepad)
         {
             s.RealtimeCompareHotkeyGamepadButton = trigger.GamepadButton;
+        }
+    }
+
+    private static void ApplyCaptureToggleTrigger(AppSettings s, ShortcutTrigger trigger, string display)
+    {
+        s.CaptureToggleHotkeyInputKind = trigger.Kind;
+        s.CaptureToggleHotkeyDisplay = display;
+        if (trigger.Kind == ShortcutInputKind.Keyboard)
+        {
+            s.CaptureToggleHotkeyModifiers = trigger.Modifiers;
+            s.CaptureToggleHotkeyVirtualKey = trigger.VirtualKey;
+            s.CaptureToggleHotkeyGamepadButton = GamepadShortcutButton.None;
+        }
+        else if (trigger.Kind == ShortcutInputKind.Gamepad)
+        {
+            s.CaptureToggleHotkeyGamepadButton = trigger.GamepadButton;
+        }
+    }
+
+    private static void ApplyCaptureCopyTextTrigger(AppSettings s, ShortcutTrigger trigger, string display)
+    {
+        s.CaptureCopyTextHotkeyInputKind = trigger.Kind;
+        s.CaptureCopyTextHotkeyDisplay = display;
+        if (trigger.Kind == ShortcutInputKind.Keyboard)
+        {
+            s.CaptureCopyTextHotkeyModifiers = trigger.Modifiers;
+            s.CaptureCopyTextHotkeyVirtualKey = trigger.VirtualKey;
+            s.CaptureCopyTextHotkeyGamepadButton = GamepadShortcutButton.None;
+        }
+        else if (trigger.Kind == ShortcutInputKind.Gamepad)
+        {
+            s.CaptureCopyTextHotkeyGamepadButton = trigger.GamepadButton;
+        }
+    }
+
+    private static void ApplyCaptureEditSelectionTrigger(AppSettings s, ShortcutTrigger trigger, string display)
+    {
+        s.CaptureEditSelectionHotkeyInputKind = trigger.Kind;
+        s.CaptureEditSelectionHotkeyDisplay = display;
+        if (trigger.Kind == ShortcutInputKind.Keyboard)
+        {
+            s.CaptureEditSelectionHotkeyModifiers = trigger.Modifiers;
+            s.CaptureEditSelectionHotkeyVirtualKey = trigger.VirtualKey;
+            s.CaptureEditSelectionHotkeyGamepadButton = GamepadShortcutButton.None;
+        }
+        else if (trigger.Kind == ShortcutInputKind.Gamepad)
+        {
+            s.CaptureEditSelectionHotkeyGamepadButton = trigger.GamepadButton;
         }
     }
 

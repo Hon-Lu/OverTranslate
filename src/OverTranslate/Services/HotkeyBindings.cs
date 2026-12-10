@@ -12,6 +12,9 @@ public enum HotkeyAction
     QuickTranslate,
     RealtimeCompare,
     RealtimeHide,
+    CaptureToggle,
+    CaptureCopyText,
+    CaptureEditSelection,
 }
 
 /// <summary>
@@ -155,6 +158,21 @@ public static class HotkeyBindings
             settings.RealtimeHideHotkeyModifiers,
             settings.RealtimeHideHotkeyVirtualKey,
             settings.RealtimeHideHotkeyGamepadButton),
+        HotkeyAction.CaptureToggle => BuildTrigger(
+            settings.CaptureToggleHotkeyInputKind,
+            settings.CaptureToggleHotkeyModifiers,
+            settings.CaptureToggleHotkeyVirtualKey,
+            settings.CaptureToggleHotkeyGamepadButton),
+        HotkeyAction.CaptureCopyText => BuildTrigger(
+            settings.CaptureCopyTextHotkeyInputKind,
+            settings.CaptureCopyTextHotkeyModifiers,
+            settings.CaptureCopyTextHotkeyVirtualKey,
+            settings.CaptureCopyTextHotkeyGamepadButton),
+        HotkeyAction.CaptureEditSelection => BuildTrigger(
+            settings.CaptureEditSelectionHotkeyInputKind,
+            settings.CaptureEditSelectionHotkeyModifiers,
+            settings.CaptureEditSelectionHotkeyVirtualKey,
+            settings.CaptureEditSelectionHotkeyGamepadButton),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -168,6 +186,9 @@ public static class HotkeyBindings
         HotkeyAction.QuickTranslate => settings.QuickTranslateHotkeyDisplay,
         HotkeyAction.RealtimeCompare => settings.RealtimeCompareHotkeyDisplay,
         HotkeyAction.RealtimeHide => settings.RealtimeHideHotkeyDisplay,
+        HotkeyAction.CaptureToggle => settings.CaptureToggleHotkeyDisplay,
+        HotkeyAction.CaptureCopyText => settings.CaptureCopyTextHotkeyDisplay,
+        HotkeyAction.CaptureEditSelection => settings.CaptureEditSelectionHotkeyDisplay,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -307,6 +328,17 @@ public static class HotkeyBindings
             (HotkeyAction.RealtimeHide,
                 TriggerFor(settings, HotkeyAction.RealtimeHide),
                 settings.RealtimeHideHotkeyEnabled),
+            // The capture toolbar's buttons (#475): newest of all, and held only while a capture's
+            // toolbar is up.
+            (HotkeyAction.CaptureToggle,
+                TriggerFor(settings, HotkeyAction.CaptureToggle),
+                settings.CaptureToggleHotkeyEnabled),
+            (HotkeyAction.CaptureCopyText,
+                TriggerFor(settings, HotkeyAction.CaptureCopyText),
+                settings.CaptureCopyTextHotkeyEnabled),
+            (HotkeyAction.CaptureEditSelection,
+                TriggerFor(settings, HotkeyAction.CaptureEditSelection),
+                settings.CaptureEditSelectionHotkeyEnabled),
         };
 
         var claimed = new Dictionary<ShortcutTrigger, HotkeyAction>();

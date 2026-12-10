@@ -217,6 +217,7 @@
     <sys:String x:Key="S.Toolbar.ShowTranslation">显示译文</sys:String>
     <sys:String x:Key="S.Toolbar.CopyText">复制文字</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslation">复制译文</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">快捷键 {0} 已被其他程序占用</sys:String>
     <sys:String x:Key="S.Toolbar.Annotate">标记</sys:String>
     <sys:String x:Key="S.Toolbar.AnnotateHint">在选取范围上涂画标记</sys:String>
     <sys:String x:Key="S.Annotate.Pen">笔</sys:String>
@@ -661,6 +662,12 @@
     <sys:String x:Key="S.Settings.General">常规设置</sys:String>
     <sys:String x:Key="S.Settings.Options">选项</sys:String>
     <sys:String x:Key="S.Settings.CaptureHotkey">截图翻译</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">显示译文／原文</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">仅在截图翻译结果显示时有效，切换显示译文或原文。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">复制译文／原文</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">仅在截图翻译结果显示时有效，复制当前显示的译文或原文。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">编辑框选范围</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">仅在截图翻译结果显示时有效，重新调整框选范围。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">打开翻译窗口</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">截图翻译框选完成时立即翻译，不需要再手动点击。</sys:String>
     <sys:String x:Key="S.Settings.Startup">开机启动</sys:String>
