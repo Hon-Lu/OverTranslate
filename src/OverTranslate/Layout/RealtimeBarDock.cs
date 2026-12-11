@@ -52,6 +52,18 @@ internal static class RealtimeBarDock
     public static readonly TimeSpan SlideDuration = TimeSpan.FromMilliseconds(220);
 
     /// <summary>
+    /// How long the bar stays opened out after arriving at the edge as translation starts, with the
+    /// pointer nowhere on it, before it tucks itself away — long enough to be seen arriving.
+    /// </summary>
+    public static readonly TimeSpan ArrivalTuckDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How long the opened bar waits after the pointer has left it and its handle before it tucks
+    /// itself away. Longer than crossing the gap between the two takes.
+    /// </summary>
+    public static readonly TimeSpan LeaveTuckDelay = TimeSpan.FromMilliseconds(750);
+
+    /// <summary>
     /// The dock a sitting starts in: docked bars come up opened out beside their handle, whatever the
     /// last sitting left — see <see cref="ToSettings"/> for why tucked away is not kept.
     /// </summary>
@@ -221,6 +233,78 @@ internal static class RealtimeBarDock
     public static Point Lerp(Point from, Point to, double t) => new(
         from.X + (int)Math.Round((to.X - from.X) * t),
         from.Y + (int)Math.Round((to.Y - from.Y) * t));
+
+    /// <summary>
+    /// Whether the pointer is on the opened bar or its handle, for tucking the bar away once it has
+    /// left: anywhere in the one rectangle around both, so the gap between them counts as on them and
+    /// a pointer crossing from the handle to the bar is never taken for one leaving.
+    /// </summary>
+    public static bool InTuckZone(Point pointer, Rectangle bar, Rectangle handle) =>
+        Rectangle.Union(bar, handle).Contains(pointer);
+}
+
+/// <summary>
+/// When the opened, docked bar tucks itself away: <see cref="RealtimeBarDock.ArrivalTuckDelay"/> after
+/// arriving at the edge, or <see cref="RealtimeBarDock.LeaveTuckDelay"/> after the pointer has left it
+/// — counted only while the pointer is off the bar and its handle and nothing holds it open.
+/// </summary>
+/// <remarks>
+/// Told the time and what the pointer is doing on every look, rather than running a timer of its own,
+/// so it can be checked without one. Any interruption — the pointer coming onto the bar, a panel
+/// opening off it, a press held down — starts the count again from the leaving delay once it is over:
+/// the arrival's longer one is for a bar the user has not reached for yet.
+/// </remarks>
+internal sealed class RealtimeBarDockAutoTuck
+{
+    private bool _armed;
+    private TimeSpan _delay;
+    private TimeSpan? _deadline;
+
+    /// <summary>Whether a tuck is being waited for.</summary>
+    public bool Armed => _armed;
+
+    /// <summary>The bar has arrived opened out at the edge as translation started.</summary>
+    public void Arrived() => Arm(RealtimeBarDock.ArrivalTuckDelay);
+
+    /// <summary>The bar has been opened out of its handle — by a click, with the pointer on it.</summary>
+    public void Opened() => Arm(RealtimeBarDock.LeaveTuckDelay);
+
+    /// <summary>Nothing to wait for: tucked away, undocked, framing or closed.</summary>
+    public void Disarm()
+    {
+        _armed = false;
+        _deadline = null;
+    }
+
+    /// <summary>
+    /// One look at the pointer. <paramref name="held"/> is anything that keeps the bar open whatever
+    /// the pointer does: a panel or list open off it, a drag along the edge, a button held down.
+    /// </summary>
+    /// <returns>True once, when the bar is to tuck itself away now; it is disarmed from then on.</returns>
+    public bool Update(TimeSpan now, bool pointerOn, bool held)
+    {
+        if (!_armed) return false;
+
+        if (pointerOn || held)
+        {
+            _deadline = null;
+            _delay = RealtimeBarDock.LeaveTuckDelay;
+            return false;
+        }
+
+        _deadline ??= now + _delay;
+        if (now < _deadline) return false;
+
+        Disarm();
+        return true;
+    }
+
+    private void Arm(TimeSpan delay)
+    {
+        _armed = true;
+        _delay = delay;
+        _deadline = null;
+    }
 }
 
 /// <summary>
