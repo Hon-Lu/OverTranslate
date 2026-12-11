@@ -219,7 +219,7 @@ Translates with an AI model that takes earlier translations into account, so nam
 
 ![AI translation](docs/images/AI翻譯_en.png)
 
-- **AI (Local)**: built into OverTranslate and runs on a dedicated graphics card. Just download a model the first time you use it — no other tools to install, no API key to apply for, and nothing goes over the network while translating. Pick a dedicated translation model or a general-purpose language model to suit your needs, and set a translation style if you like.
+- **AI (Local)**: built into OverTranslate and runs on a dedicated graphics card. Once a model is downloaded the first time, translation works offline — no other tools to install, no API key to apply for. Supports custom translation styles and importing your own .gguf models.
 - **OpenAI**: connects to any OpenAI-compatible API, whether a local tool such as Ollama or LM Studio or a cloud service such as OpenRouter, with your own choice of model and prompt; for a local setup, see the [local LLM setup guide](docs/guides/OLLAMA_GUIDE.en.md).
 - **Glossary**: specified terms are used first when translating, so names and terms stay consistent.
 
@@ -232,9 +232,9 @@ OCR runs entirely on your PC, and images are never uploaded. Chinese, English, J
 | Chinese (Traditional / Simplified), English, Japanese, German, Spanish, French, Italian, Portuguese | `PP-OCRv6_small_rec` | Built in |
 | Korean | `korean_PP-OCRv5_rec_mobile` | Download (about 14 MB) |
 | Russian, Ukrainian | `cyrillic_PP-OCRv5_rec_mobile` | Download (about 8 MB) |
-| Vertical Japanese (manga) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch) (MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex) (CC BY-NC-SA 4.0) | Download (about 342 MB, requires a graphics card) |
+| Vertical Japanese (manga) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch) (MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex) (CC BY-NC-SA 4.0) | Download (about 342 MB) |
 
-All languages share the text detection (`PP-OCRv6_det_tiny`) and orientation classification (`cls`) models, run by RapidOcrNet with ONNX; the manga vertical-text models run on the graphics card, everything else on the CPU.
+All languages share the text detection (PP-OCRv6_det_tiny) and orientation classification (cls) models, run by RapidOcrNet with ONNX. Manga vertical-text recognition uses the graphics card by default (it can be switched to the CPU on the settings page); all other recognition models run on the CPU.
 
 ---
 
@@ -242,11 +242,12 @@ All languages share the text detection (`PP-OCRv6_det_tiny`) and orientation cla
 
 - **Operating system**: Windows 10 / 11
 - **Runtime**: the installer already bundles everything needed — no separate .NET Runtime installation required
+- **Manga vertical-text models**: run on either the graphics card or the CPU. In CPU mode each page takes a few seconds, so laptops without a dedicated graphics card can use it too, but it uses more system memory (about 1–1.8 GB, roughly twice the graphics card mode)
 
 The following translation services require some extra setup:
 
 - **DeepL**: apply for an API key on the [DeepL website](https://www.deepl.com/pro-api)
-- **AI (Local)**: requires a dedicated graphics card; the model (about 2 ~ 15 GB) and the runtime are downloaded from the settings page
+- **AI (Local)**: requires a dedicated graphics card; the first time, download the model (about 2–15 GB) and the runtime from the settings page. Importing your own .gguf models is also supported
 - **OpenAI**: requires your own OpenAI-compatible API service — a local LLM such as Ollama or LM Studio, or a cloud service such as OpenRouter; for setting up a local LLM, see the [local LLM setup guide](docs/guides/OLLAMA_GUIDE.en.md)
 
 ---

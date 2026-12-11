@@ -105,7 +105,7 @@ otLocale('en', {
   'engines.openai.pill': 'OpenAI-compatible API',
   'engines.localai.title': 'AI (Local)',
   'engines.localai.badge': 'Built-in models',
-  'engines.localai.body': 'Translation built into OverTranslate — just download a model the first time you use it.<br>No other tools to install, no API key needed, and nothing goes over the network while translating.<br>Earlier translations are taken into account, so names, terms and tone stay consistent across subtitles and dialogue.',
+  'engines.localai.body': 'Built into OverTranslate — download a model once, then translate offline.<br>No other tools or API key needed, and your own .gguf models can be imported.<br>Earlier translations are taken into account, keeping names, terms and tone consistent.',
   'engines.localai.chip1': 'Runs on a dedicated GPU',
   'engines.localai.chip2': 'Offline translation',
   'engines.localai.chip3': 'Uses context',

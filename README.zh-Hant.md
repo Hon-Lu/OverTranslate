@@ -221,7 +221,7 @@ OverTranslate 目前提供了五種翻譯功能，可依不同使用情境快速
 
 ![AI翻譯.png](docs/images/AI翻譯.png)
 
-- **AI 翻譯 (本地)**：翻譯功能內建於 OverTranslate，在獨立顯示卡上執行，首次使用時下載模型即可，無須安裝其他工具或申請金鑰，翻譯過程不經過網路。可依需求選擇專用翻譯模型或通用語言模型，也能指定翻譯風格。
+- **AI 翻譯 (本地)**：內建於 OverTranslate，使用獨立顯示卡執行，首次下載模型後即可離線翻譯，無須安裝其他工具或申請金鑰。支援自訂翻譯風格及匯入自訂 .gguf 模型。
 - **OpenAI**：可連接 OpenAI 相容 API，使用 Ollama、LM Studio 等本機工具，或 OpenRouter 等雲端服務，並自行選擇模型與設定提示詞；本機架設方式可參考 [本地 LLM 架設教學](docs/guides/OLLAMA_GUIDE.md)。
 - **詞彙表**：翻譯時優先使用指定詞彙，讓專有名詞保持一致。
 
@@ -234,9 +234,9 @@ OCR 全程在本機執行，不會上傳圖片。中文、英文、日文、德�
 | 中文（繁／簡）、英文、日文、德文、西班牙文、法文、義大利文、葡萄牙文 | `PP-OCRv6_small_rec` | 內建 |
 | 韓文 | `korean_PP-OCRv5_rec_mobile` | 下載（約 14 MB） |
 | 俄文、烏克蘭文 | `cyrillic_PP-OCRv5_rec_mobile` | 下載（約 8 MB） |
-| 日文直排（漫畫） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下載（約 342 MB，需顯示卡） |
+| 日文直排（漫畫） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下載（約 342 MB） |
 
-所有語言共用文字偵測（`PP-OCRv6_det_tiny`）與方向分類（`cls`）模型，由 RapidOcrNet 以 ONNX 執行；漫畫直排模型使用顯示卡，其餘使用 CPU。
+所有語言共用文字偵測（PP-OCRv6_det_tiny）與方向分類（cls）模型，並透過 RapidOcrNet 使用 ONNX 執行。漫畫直排辨識預設使用顯示卡 (可在設定頁切換成 CPU)；其他辨識模型則皆使用 CPU。
 
 ---
 
@@ -244,11 +244,12 @@ OCR 全程在本機執行，不會上傳圖片。中文、英文、日文、德�
 
 - **作業系統**：Windows 10 / 11
 - **執行環境**：安裝檔已內含所需環境，不需另外安裝 .NET Runtime
+- **漫畫直排模型**：可使用顯示卡或 CPU 執行。CPU 模式下每頁約需數秒，沒有獨立顯示卡的筆電也能使用，但會占用較多系統記憶體（約 1～1.8 GB，為顯示卡模式的兩倍左右）
 
 使用以下翻譯服務時，需另外準備：
 
 - **DeepL**：需至 [DeepL 官網](https://www.deepl.com/pro-api) 申請 API Key
-- **AI 翻譯 (本地)**：需要獨立顯示卡；模型（約 2 ~ 15 GB）與執行元件在設定頁下載
+- **AI 翻譯 (本地)**：需要獨立顯示卡，首次使用時可在設定頁下載所需模型與執行元件（模型約 2～15 GB），也支援匯入 .gguf 自訂模型
 - **OpenAI**：需自備 OpenAI API 相容服務，Ollama、LM Studio 等本地 LLM 或 OpenRouter 等雲端服務皆可；本地 LLM 架設方式可參考 [本地 LLM 架設教學](docs/guides/OLLAMA_GUIDE.md)
 
 ---

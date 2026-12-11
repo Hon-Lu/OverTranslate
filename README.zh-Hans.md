@@ -221,7 +221,7 @@ OverTranslate 目前提供了五种翻译功能，可依不同使用场景快速
 
 ![AI翻译.png](docs/images/AI翻譯_zh-Hans.png)
 
-- **AI 翻译 (本地)**：翻译功能内置于 OverTranslate，在独立显卡上运行，首次使用时下载模型即可，无需安装其他工具或申请密钥，翻译过程不经过网络。可按需选择专用翻译模型或通用语言模型，也能指定翻译风格。
+- **AI 翻译 (本地)**：内置于 OverTranslate，使用独立显卡运行，首次下载模型后即可离线翻译，无需安装其他工具或申请密钥。支持自定义翻译风格及导入自定义 .gguf 模型。
 - **OpenAI**：可连接 OpenAI 兼容 API，使用 Ollama、LM Studio 等本地工具，或 OpenRouter 等云端服务，并自行选择模型与设置提示词；本地搭建方式可参考 [本地 LLM 搭建教程](docs/guides/OLLAMA_GUIDE.zh-Hans.md)。
 - **词汇表**：翻译时优先使用指定词汇，让专有名词保持一致。
 
@@ -234,9 +234,9 @@ OCR 全程在本机运行，不会上传图片。中文、英文、日文、德�
 | 中文（繁／简）、英文、日文、德文、西班牙文、法文、意大利文、葡萄牙文 | `PP-OCRv6_small_rec` | 内置 |
 | 韩文 | `korean_PP-OCRv5_rec_mobile` | 下载（约 14 MB） |
 | 俄文、乌克兰文 | `cyrillic_PP-OCRv5_rec_mobile` | 下载（约 8 MB） |
-| 日文竖排（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下载（约 342 MB，需显卡） |
+| 日文竖排（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下载（约 342 MB） |
 
-所有语言共用文字检测（`PP-OCRv6_det_tiny`）与方向分类（`cls`）模型，由 RapidOcrNet 以 ONNX 运行；漫画竖排模型使用显卡，其余使用 CPU。
+所有语言共用文字检测（PP-OCRv6_det_tiny）与方向分类（cls）模型，并通过 RapidOcrNet 使用 ONNX 运行。漫画竖排识别默认使用显卡（可在设置页切换为 CPU）；其他识别模型则均使用 CPU。
 
 ---
 
@@ -244,11 +244,12 @@ OCR 全程在本机运行，不会上传图片。中文、英文、日文、德�
 
 - **操作系统**：Windows 10 / 11
 - **运行环境**：安装文件已内含所需环境，不需另外安装 .NET Runtime
+- **漫画竖排模型**：可使用显卡或 CPU 运行。CPU 模式下每页约需数秒，没有独立显卡的笔记本也能使用，但会占用较多系统内存（约 1～1.8 GB，为显卡模式的两倍左右）
 
 使用以下翻译服务时，需另外准备：
 
 - **DeepL**：需到 [DeepL 官网](https://www.deepl.com/pro-api) 申请 API Key
-- **AI 翻译 (本地)**：需要独立显卡；模型（约 2 ~ 15 GB）与运行组件在设置页下载
+- **AI 翻译 (本地)**：需要独立显卡，首次使用时可在设置页下载所需模型与运行组件（模型约 2～15 GB），也支持导入 .gguf 自定义模型
 - **OpenAI**：需自备 OpenAI API 兼容服务，Ollama、LM Studio 等本地 LLM 或 OpenRouter 等云端服务均可；本地 LLM 搭建方式可参考 [本地 LLM 搭建教程](docs/guides/OLLAMA_GUIDE.zh-Hans.md)
 
 ---

@@ -221,7 +221,7 @@ AI 모델로 번역하며, 앞서 번역한 내용을 참고하므로 이어지�
 
 ![AI 번역](docs/images/AI翻譯_ko.png)
 
-- **AI 번역 (로컬)**: OverTranslate에 내장된 번역 기능으로, 외장 그래픽 카드에서 실행됩니다. 처음 사용할 때 모델만 다운로드하면 되며, 다른 도구를 설치하거나 API 키를 발급받을 필요가 없고 번역 과정에서 네트워크를 거치지 않습니다. 필요에 따라 번역 전용 모델이나 범용 언어 모델을 고를 수 있고, 번역 스타일도 지정할 수 있습니다.
+- **AI 번역 (로컬)**: OverTranslate에 내장되어 외장 그래픽 카드에서 실행됩니다. 처음 모델을 다운로드하면 오프라인으로 번역할 수 있으며, 다른 도구를 설치하거나 API 키를 발급받을 필요가 없습니다. 번역 스타일 지정과 사용자 지정 .gguf 모델 가져오기를 지원합니다.
 - **OpenAI**: OpenAI 호환 API에 연결해 Ollama, LM Studio 같은 로컬 도구나 OpenRouter 같은 클라우드 서비스를 사용할 수 있으며, 모델과 프롬프트도 직접 설정할 수 있습니다. 로컬 환경 구축 방법은 [로컬 LLM 설치 안내](docs/guides/OLLAMA_GUIDE.ko.md)를 참고하세요.
 - **용어집**: 지정한 번역어를 우선 사용해 고유명사 번역을 일관되게 유지합니다.
 
@@ -234,9 +234,9 @@ OCR은 처음부터 끝까지 내 PC에서 실행되며, 이미지를 업로드�
 | 중국어(번체·간체), 영어, 일본어, 독일어, 스페인어, 프랑스어, 이탈리아어, 포르투갈어 | `PP-OCRv6_small_rec` | 기본 포함 |
 | 한국어 | `korean_PP-OCRv5_rec_mobile` | 다운로드(약 14MB) |
 | 러시아어, 우크라이나어 | `cyrillic_PP-OCRv5_rec_mobile` | 다운로드(약 8MB) |
-| 일본어 세로쓰기(만화) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch)(MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)(CC BY-NC-SA 4.0) | 다운로드(약 342MB, 그래픽 카드 필요) |
+| 일본어 세로쓰기(만화) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch)(MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)(CC BY-NC-SA 4.0) | 다운로드(약 342MB) |
 
-모든 언어가 문자 검출(`PP-OCRv6_det_tiny`)과 방향 분류(`cls`) 모델을 공유하며, RapidOcrNet이 ONNX로 실행합니다. 만화 세로쓰기 모델은 그래픽 카드에서, 나머지는 CPU에서 실행됩니다.
+모든 언어가 문자 검출(PP-OCRv6_det_tiny)과 방향 분류(cls) 모델을 공유하며, RapidOcrNet이 ONNX로 실행합니다. 만화 세로쓰기 인식은 기본적으로 그래픽 카드를 사용하며(설정 페이지에서 CPU로 전환 가능), 나머지 인식 모델은 모두 CPU에서 실행됩니다.
 
 ---
 
@@ -244,11 +244,12 @@ OCR은 처음부터 끝까지 내 PC에서 실행되며, 이미지를 업로드�
 
 - **운영체제**: Windows 10 / 11
 - **실행 환경**: 필요한 구성 요소가 설치 파일에 포함되어 있어 .NET 런타임을 따로 설치할 필요가 없습니다
+- **만화 세로쓰기 모델**: 그래픽 카드와 CPU 모두에서 실행할 수 있습니다. CPU 모드에서는 페이지당 몇 초가 걸리며, 외장 그래픽 카드가 없는 노트북에서도 사용할 수 있지만 시스템 메모리를 더 많이 사용합니다(약 1~1.8GB, 그래픽 카드 모드의 두 배 정도)
 
 다음 번역 서비스를 사용하려면 별도로 준비해야 합니다.
 
 - **DeepL**: [DeepL 공식 사이트](https://www.deepl.com/pro-api)에서 API 키를 발급받으세요
-- **AI 번역 (로컬)**: 외장 그래픽 카드가 필요합니다. 모델(약 2 ~ 15GB)과 실행 구성 요소는 설정 페이지에서 다운로드합니다
+- **AI 번역 (로컬)**: 외장 그래픽 카드가 필요합니다. 처음 사용할 때 설정 페이지에서 필요한 모델과 실행 구성 요소를 다운로드할 수 있으며(모델 약 2~15GB), 사용자 지정 .gguf 모델 가져오기도 지원합니다
 - **OpenAI**: OpenAI API 호환 서비스를 직접 준비해야 합니다. Ollama, LM Studio 같은 로컬 LLM이나 OpenRouter 같은 클라우드 서비스 모두 사용할 수 있습니다. 로컬 LLM 구축 방법은 [로컬 LLM 설치 안내](docs/guides/OLLAMA_GUIDE.ko.md)를 참고하세요
 
 ---

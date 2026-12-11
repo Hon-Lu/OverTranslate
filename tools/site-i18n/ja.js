@@ -105,7 +105,7 @@ otLocale('ja', {
   'engines.openai.pill': 'OpenAI 互換 API',
   'engines.localai.title': 'AI 翻訳 (ローカル)',
   'engines.localai.badge': '内蔵モデル',
-  'engines.localai.body': 'OverTranslate に内蔵された翻訳機能で、初回使用時にモデルをダウンロードするだけで使えます。<br>ほかのツールのインストールや API キーは不要で、翻訳中にネットワークを経由することもありません。<br>それまでに訳した内容を参考にするため、続く字幕や会話でも人名・用語・口調がそろいます。',
+  'engines.localai.body': 'OverTranslate に内蔵。初回にモデルをダウンロードすればオフラインで翻訳できます。<br>ほかのツールや API キーは不要で、独自の .gguf モデルも取り込めます。<br>それまでの翻訳を参考にし、人名・用語・口調をそろえます。',
   'engines.localai.chip1': '専用 GPU で動作',
   'engines.localai.chip2': 'オフライン翻訳',
   'engines.localai.chip3': '文脈を参照',

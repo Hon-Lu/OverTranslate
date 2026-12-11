@@ -221,7 +221,7 @@ AI モデルで翻訳します。それまでに訳した内容を参考にす�
 
 ![AI 翻訳](docs/images/AI翻譯_jp.png)
 
-- **AI 翻訳 (ローカル)**：OverTranslate に内蔵された翻訳機能で、専用のグラフィックスカードで動作します。初回使用時にモデルをダウンロードするだけで、ほかのツールのインストールや API キーの取得は要りません。翻訳中にネットワークを経由することもありません。用途に合わせて翻訳専用モデルと汎用言語モデルから選べ、翻訳のスタイルも指定できます。
+- **AI 翻訳 (ローカル)**：OverTranslate に内蔵され、専用のグラフィックスカードで動作します。初回にモデルをダウンロードすればオフラインで翻訳でき、ほかのツールのインストールや API キーの取得は要りません。翻訳スタイルの指定や、独自の .gguf モデルの取り込みにも対応しています。
 - **OpenAI**：OpenAI 互換 API に接続し、Ollama・LM Studio などのローカルツールや、OpenRouter などのクラウドサービスを使えます。モデルとプロンプトも自分で設定できます。ローカル環境の構築方法は [ローカル LLM 導入ガイド](docs/guides/OLLAMA_GUIDE.ja.md) を参照してください。
 - **用語集**：指定した訳語を優先して使い、固有名詞の訳を統一します。
 
@@ -234,9 +234,9 @@ OCR はすべてお使いの PC 上で動き、画像が送信されることは
 | 中国語（繁体字・簡体字）、英語、日本語、ドイツ語、スペイン語、フランス語、イタリア語、ポルトガル語 | `PP-OCRv6_small_rec` | 内蔵 |
 | 韓国語 | `korean_PP-OCRv5_rec_mobile` | ダウンロード（約 14 MB） |
 | ロシア語、ウクライナ語 | `cyrillic_PP-OCRv5_rec_mobile` | ダウンロード（約 8 MB） |
-| 日本語縦書き（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | ダウンロード（約 342 MB、グラフィックスカードが必要） |
+| 日本語縦書き（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | ダウンロード（約 342 MB） |
 
-文字検出（`PP-OCRv6_det_tiny`）と方向分類（`cls`）のモデルはすべての言語で共通で、RapidOcrNet が ONNX で実行します。漫画縦書きモデルはグラフィックスカードで、それ以外は CPU で動きます。
+文字検出（PP-OCRv6_det_tiny）と方向分類（cls）のモデルはすべての言語で共通で、RapidOcrNet が ONNX で実行します。漫画縦書きの認識は既定でグラフィックスカードを使い（設定ページで CPU に切り替え可能）、それ以外の認識モデルはすべて CPU で動きます。
 
 ---
 
@@ -244,11 +244,12 @@ OCR はすべてお使いの PC 上で動き、画像が送信されることは
 
 - **OS**：Windows 10 / 11
 - **ランタイム**：必要なものはインストーラーに含まれているため、.NET ランタイムを別途入れる必要はありません
+- **漫画縦書きモデル**：グラフィックスカードと CPU のどちらでも動作します。CPU モードでは 1 ページあたり数秒かかりますが、専用のグラフィックスカードがないノート PC でも使えます。ただしシステムメモリの使用量は多くなります（約 1～1.8 GB、グラフィックスカード使用時の 2 倍程度）
 
 次の翻訳サービスを使う場合は、別途用意が必要です。
 
 - **DeepL**：[DeepL 公式サイト](https://www.deepl.com/pro-api) で API キーを取得してください
-- **AI 翻訳 (ローカル)**：専用のグラフィックスカードが必要です。モデル（約 2 ~ 15 GB）と実行コンポーネントは設定ページからダウンロードします
+- **AI 翻訳 (ローカル)**：専用のグラフィックスカードが必要です。初回使用時に設定ページから必要なモデルと実行コンポーネントをダウンロードできます（モデルは約 2～15 GB）。独自の .gguf モデルの取り込みにも対応しています
 - **OpenAI**：OpenAI API 互換のサービスをご自身で用意してください。Ollama・LM Studio などのローカル LLM でも、OpenRouter などのクラウドサービスでも使えます。ローカル LLM の構築方法は [ローカル LLM 導入ガイド](docs/guides/OLLAMA_GUIDE.ja.md) を参照してください
 
 ---

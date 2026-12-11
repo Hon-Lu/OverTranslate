@@ -105,7 +105,7 @@ otLocale('zh-Hans', {
   'engines.openai.pill': 'OpenAI 兼容 API',
   'engines.localai.title': 'AI 翻译 (本地)',
   'engines.localai.badge': '内置模型',
-  'engines.localai.body': '翻译功能内置于 OverTranslate，首次使用时下载模型即可。<br>无需安装其他工具或申请密钥，翻译过程不经过网络。<br>参考之前的翻译内容，让连续字幕与对话中的人名、用词及语气更加一致。',
+  'engines.localai.body': '内置于 OverTranslate，首次下载模型后即可离线翻译。<br>无需安装其他工具或申请密钥，支持导入自定义 .gguf 模型。<br>参考之前的翻译内容，让人名、用词及语气保持一致。',
   'engines.localai.chip1': '独立显卡运行',
   'engines.localai.chip2': '离线翻译',
   'engines.localai.chip3': '上下文参考',
