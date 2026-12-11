@@ -149,7 +149,10 @@ public partial class RealtimeControlWindow
         else Dock();
     }
 
-    /// <summary>Floating → docked: the bar travels to the right edge at its height, then slides into the handle.</summary>
+    /// <summary>
+    /// Floating → docked: the bar travels to the right edge at its height and arrives opened out beside
+    /// the handle, then tucks itself away by the same rule as an arrival when translation starts.
+    /// </summary>
     private void Dock()
     {
         FinishMotion();
@@ -166,7 +169,7 @@ public partial class RealtimeControlWindow
         var centre = RealtimeBarDock.ClampCentre(
             BarCentre(), work, RealtimeBarDock.HandlePixelHeight(scale));
         _dockTop = RealtimeBarDock.StoreCentre(centre, work, scale);
-        _dock = RealtimeBarDockState.Closed;
+        _dock = RealtimeBarDockState.Open;
         ApplyDockButton();
         Log.Info("Realtime bar docked to the right edge at {Centre} ({Top} DIP)", centre, _dockTop);
 
@@ -181,7 +184,10 @@ public partial class RealtimeControlWindow
         {
             // Worked out again: the bar's width may have changed with its text on the way.
             MoveBarToHandle();
-            Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
+            SetTakesMouse(true);
+
+            // Shown where it went, then out of the way unless the user reaches for it — see TravelToDock.
+            ArmAutoTuck(arriving: true);
         });
     }
 

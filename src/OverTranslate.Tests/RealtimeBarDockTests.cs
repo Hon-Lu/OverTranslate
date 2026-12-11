@@ -15,11 +15,15 @@ public class RealtimeBarDockTests
     // ── States ──────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheWholeRoundGoesFloatingDockedClosedOpenClosedOpenAndBackToFloating()
+    public void TheWholeRoundGoesFloatingDockedOpenClosedOpenClosedOpenAndBackToFloating()
     {
         var state = RealtimeBarDockState.Floating;
 
+        // Docked from floating, the bar arrives opened out, as it does when translation starts docked.
         state = RealtimeBarDock.AfterDockButton(state);
+        Assert.Equal(RealtimeBarDockState.Open, state);
+
+        state = RealtimeBarDock.AfterHandleClick(state);
         Assert.Equal(RealtimeBarDockState.Closed, state);
 
         state = RealtimeBarDock.AfterHandleClick(state);
@@ -628,13 +632,15 @@ public class RealtimeBarDockTests
     }
 
     /// <summary>
-    /// The tuck is waited for from the arrival and from a click that opened the bar, and never for a
-    /// bar that is leaving the edge, being docked from floating — which tucks away anyway — or tucked by hand.
+    /// The tuck is waited for from an arrival at the edge — translation starting docked, or the dock
+    /// button — and from a click that opened the bar, and never for a bar that is leaving the edge or
+    /// tucked by hand.
     /// </summary>
     [Fact]
     public void TheTuckIsWaitedForOnlyWhileTheBarIsOpenedOutAtTheEdge()
     {
         Assert.Contains("ArmAutoTuck(arriving: true);", Body("private void TravelToDock()"));
+        Assert.Contains("ArmAutoTuck(arriving: true);", Body("private void Dock()"));
         Assert.Contains("ArmAutoTuck(arriving: false);", Body("private void ToggleOpen()"));
 
         foreach (var method in new[]

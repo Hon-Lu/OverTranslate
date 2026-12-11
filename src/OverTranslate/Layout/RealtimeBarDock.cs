@@ -83,13 +83,14 @@ internal static class RealtimeBarDock
     public static bool ToSettings(RealtimeBarDockState state) => state != RealtimeBarDockState.Floating;
 
     /// <summary>
-    /// The dock button on the bar. Floating, it docks the bar and tucks it away; docked, the bar is
-    /// open — the button is on it — and it goes back to floating. A closed bar has no button to
+    /// The dock button on the bar. Floating, it docks the bar, which arrives opened out beside the
+    /// handle as it does when translation starts docked, and tucks itself away from there; docked, the
+    /// bar is open — the button is on it — and it goes back to floating. A closed bar has no button to
     /// press, so nothing changes.
     /// </summary>
     public static RealtimeBarDockState AfterDockButton(RealtimeBarDockState state) => state switch
     {
-        RealtimeBarDockState.Floating => RealtimeBarDockState.Closed,
+        RealtimeBarDockState.Floating => RealtimeBarDockState.Open,
         RealtimeBarDockState.Open => RealtimeBarDockState.Floating,
         _ => state,
     };
