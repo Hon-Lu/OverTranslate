@@ -472,7 +472,7 @@ public class RealtimeBarDockTests
 
     private static TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms);
 
-    /// <summary>Arriving at the edge with the pointer elsewhere, the bar tucks itself away a second later.</summary>
+    /// <summary>Arriving at the edge with the pointer elsewhere, the bar tucks itself away after the arrival delay.</summary>
     [Fact]
     public void ABarArrivingUntouchedTucksItselfAwayAfterTheArrivalDelay()
     {
@@ -489,7 +489,7 @@ public class RealtimeBarDockTests
     }
 
     /// <summary>
-    /// The pointer reaching the bar within that second keeps it open; leaving it then tucks it away
+    /// The pointer reaching the bar before the arrival delay is up keeps it open; leaving it then tucks it away
     /// after the leaving delay, counted from the leaving.
     /// </summary>
     [Fact]
@@ -572,8 +572,8 @@ public class RealtimeBarDockTests
     [Fact]
     public void TheArrivalDelayIsLongerThanTheLeavingOne()
     {
-        Assert.Equal(TimeSpan.FromSeconds(1), RealtimeBarDock.ArrivalTuckDelay);
-        Assert.Equal(TimeSpan.FromMilliseconds(750), RealtimeBarDock.LeaveTuckDelay);
+        Assert.Equal(TimeSpan.FromMilliseconds(750), RealtimeBarDock.ArrivalTuckDelay);
+        Assert.Equal(TimeSpan.FromMilliseconds(500), RealtimeBarDock.LeaveTuckDelay);
         Assert.True(RealtimeBarDock.ArrivalTuckDelay > RealtimeBarDock.LeaveTuckDelay);
     }
 
