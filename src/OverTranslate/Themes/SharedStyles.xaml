@@ -2880,17 +2880,19 @@
     </Style>
 
     <!-- The title bar's "there is a newer version" pill, in the slot the 版本與更新 glyph holds
-         otherwise. The accent fill is the announcement: it is the one control in the strip at full
-         colour, and it stays that way until the release is installed — no badge to dismiss, no
-         blinking. Fully rounded, the shape of a label rather than of a 6px button, sized to sit
-         inside the 40 strip with room around it. The label is AppAccentFg because AppAccent is
-         pale in the dark theme and built to take dark text. -->
+         otherwise. A thin wash of the accent under accent text, the same tonal language as the
+         rail's selected row: it is the one coloured thing in the strip, and it stays until the
+         release is installed — no badge to dismiss, no blinking. It used to be filled with the full
+         accent, which made it louder than the page the user had chosen and the brightest thing in
+         the window. Fully rounded, the shape of a label rather than of a 6px button, sized to sit
+         inside the 40 strip with room around it. The tints (UpdatePill*Bg) are per theme: the light
+         theme's accent is already dark against its strip and takes less of it. -->
     <Style x:Key="TitleBarUpdatePill" TargetType="Button">
         <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
         <Setter Property="FontSize"   Value="12.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{DynamicResource AppAccentFg}"/>
-        <Setter Property="Background" Value="{DynamicResource AppAccent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AppAccent}"/>
+        <Setter Property="Background" Value="{DynamicResource UpdatePillBg}"/>
         <Setter Property="Cursor"     Value="Hand"/>
         <Setter Property="Height"     Value="30"/>
         <Setter Property="Template">
@@ -2905,11 +2907,11 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Root" Property="Background"
-                                    Value="{DynamicResource AppAccentHover}"/>
+                                    Value="{DynamicResource UpdatePillHoverBg}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Root" Property="Background"
-                                    Value="{DynamicResource AppAccentPressed}"/>
+                                    Value="{DynamicResource UpdatePillPressedBg}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

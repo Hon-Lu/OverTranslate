@@ -19,7 +19,8 @@ namespace OverTranslate.Views.Shell;
 /// area of the monitor the window is on, in physical pixels, which is exactly what the message asks
 /// for. Insetting the content by a guessed number of device-independent units instead would be
 /// wrong at every scale factor other than 100%, and wrong again on a second monitor whose taskbar
-/// is somewhere else.
+/// is somewhere else. Windows does not take that answer when the work area is the whole monitor;
+/// <see cref="ApplyMaximizedInset"/> measures what it did instead and insets the content by that.
 /// </remarks>
 internal static class WindowFrame
 {
@@ -179,6 +180,68 @@ internal static class WindowFrame
     }
 
     /// <summary>
+    /// Pulls a maximised window's content back inside the work area by however far the window
+    /// actually hangs past it, and lets go of that inset once it is no longer maximised.
+    /// </summary>
+    /// <remarks>
+    /// WM_GETMINMAXINFO asks for the work area, but Windows does not always take the answer: when
+    /// the work area is the whole monitor — an auto-hidden taskbar, or one on another screen — a
+    /// resizable window is still maximised the usual way, monitor plus its resize border, and the
+    /// strip loses its top 9 pixels at 125% (the update pill then sat flush with the screen's edge).
+    /// So the overhang is measured, not assumed: GetWindowRect against the work area, which is 0
+    /// wherever the answer above was taken and exactly the border wherever it was not.
+    ///
+    /// The inset goes on the window's root element as a margin, physical pixels turned into
+    /// device-independent units at the window's own scale. The root's own margin is kept and put
+    /// back, so a window whose markup sets one is left as it was.
+    ///
+    /// IsZoomed for the same reason as in ApplyLegacyCorners: this runs from the WM_SIZE that
+    /// announces the change, before WPF's WindowState has caught up with it.
+    /// </remarks>
+    private static void ApplyMaximizedInset(Window window, IntPtr hwnd)
+    {
+        if (window.Content is not FrameworkElement root) return;
+
+        if (!IsZoomed(hwnd))
+        {
+            if (MarginsBeforeMaximise.TryGetValue(root, out var before))
+            {
+                root.Margin = (Thickness)before;
+                MarginsBeforeMaximise.Remove(root);
+            }
+            return;
+        }
+
+        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (monitor == IntPtr.Zero) return;
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info) || !GetWindowRect(hwnd, out var rect)) return;
+
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var inset = new Thickness(
+            Math.Max(0, info.rcWork.left - rect.left) / dpi.DpiScaleX,
+            Math.Max(0, info.rcWork.top - rect.top) / dpi.DpiScaleY,
+            Math.Max(0, rect.right - info.rcWork.right) / dpi.DpiScaleX,
+            Math.Max(0, rect.bottom - info.rcWork.bottom) / dpi.DpiScaleY);
+
+        if (!MarginsBeforeMaximise.TryGetValue(root, out var original))
+        {
+            original = root.Margin;
+            MarginsBeforeMaximise.Add(root, original);
+        }
+        var o = (Thickness)original;
+        root.Margin = new Thickness(o.Left + inset.Left, o.Top + inset.Top,
+                                    o.Right + inset.Right, o.Bottom + inset.Bottom);
+    }
+
+    /// <summary>
+    /// The root margin each maximised window had before <see cref="ApplyMaximizedInset"/> added to
+    /// it, held only while the window is maximised.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, object>
+        MarginsBeforeMaximise = new();
+
+    /// <summary>
     /// Gives the window back the maximise, restore and minimise animations the system plays for
     /// every other window.
     /// </summary>
@@ -219,6 +282,7 @@ internal static class WindowFrame
         if (msg == WM_SIZE)
         {
             if (!DwmRoundsCorners) ApplyLegacyCorners(window, hwnd);
+            ApplyMaximizedInset(window, hwnd);
             return IntPtr.Zero;
         }
 
