@@ -526,9 +526,6 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
             case ProfileParam.HideWhileScrolling:
                 row.Check!.IsChecked = filled.HideWhileScrolling != false;
                 return;
-            case ProfileParam.WaitForTyping:
-                row.Check!.IsChecked = filled.WaitForTyping != false;
-                return;
             case ProfileParam.SettleSeconds:
             {
                 // The slider holds the figure for 手動 under 自動 too, so turning back to 手動 shows it.
@@ -561,7 +558,6 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
         Add(MainRows, AlignRow());
         Add(MainRows, TickRow(ProfileParam.FilterNumbersAndAbbreviations));
         Add(MainRows, SliderRow(ProfileParam.SettleSeconds, 0, Math.Round(RealtimeProfile.MaxSettleSeconds / PollSeconds), 1, automatic: true));
-        Add(MainRows, TickRow(ProfileParam.WaitForTyping));
         Add(MainRows, TickRow(ProfileParam.ClearAfterEmptyReads));
         Add(MainRows, TickRow(ProfileParam.HideWhileScrolling));
         Add(MainRows, SliderRow(ProfileParam.DetectorPercent, RealtimeProfile.MinDetectorPercent, RealtimeProfile.MaxDetectorPercent, 1, automatic: true));
@@ -740,7 +736,6 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
             bool on = tick.IsChecked == true;
             if (filter) Commit(param, profile => profile.FilterNumbersAndAbbreviations = on);
             else if (param == ProfileParam.HideWhileScrolling) Commit(param, profile => profile.HideWhileScrolling = on);
-            else if (param == ProfileParam.WaitForTyping) Commit(param, profile => profile.WaitForTyping = on);
             else Commit(param, profile => profile.ClearAfterEmptyReads = on
                 ? RealtimeProfile.MinClearAfterEmptyReads
                 : RealtimeProfile.MaxClearAfterEmptyReads);

@@ -566,8 +566,6 @@
     <sys:String x:Key="S.Realtime.ProfileSettleAutoTip">Для связного текста — без ожидания, для отдельных надписей — около 0.15 с.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSettleNone">Без ожидания</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSeconds">Около {0} с</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTyping">Переводить после побуквенного вывода текста</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTypingHint">Если текст появляется побуквенно (например, эффект печати в диалоговых играх), перевод выполняется после того, как текст появится полностью, что сокращает число переводов. На текст, который появляется сразу целиком, это не влияет.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">Удалять перевод сразу после исчезновения оригинала</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">Перевод убирается сразу, как только исходный текст исчезает. Иногда перевод может ненадолго мигать.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">Скрывать перевод при прокрутке</sys:String>

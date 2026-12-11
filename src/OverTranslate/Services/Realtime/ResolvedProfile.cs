@@ -207,17 +207,6 @@ public sealed record ResolvedProfile
     internal bool HideWhileScrolling { get; init; } = true;
 
     /// <summary>
-    /// 文字逐字顯示完畢後再翻譯: whether a line still being typed out is held back until it stops —
-    /// see <see cref="RealtimeTypingHold"/>. Off, every pass is sent as it is read, as before the
-    /// hold existed.
-    /// </summary>
-    /// <remarks>
-    /// Part of <see cref="ReadsLike"/>: the hold lives in the region's loop, so a change starts the
-    /// block again rather than leaving a hold half way through a line.
-    /// </remarks>
-    internal bool WaitForTyping { get; init; } = true;
-
-    /// <summary>
     /// 辨識解析度, as a fraction of the block's longer side; null is 自動 — see
     /// <see cref="RealtimeDetectorSize.For"/>.
     /// </summary>
@@ -312,7 +301,6 @@ public sealed record ResolvedProfile
             SettlePolls = settle,
             ClearAfterEmptyReads = filled.ClearAfterEmptyReads!.Value,
             HideWhileScrolling = filled.HideWhileScrolling != false,
-            WaitForTyping = filled.WaitForTyping != false,
             DetectorFraction = filled.DetectorAutomatic == true ? null : filled.DetectorPercent!.Value / 100.0,
             Auto = AutoRules.Default,
             IgnoreSmallFraction = filled.IgnoreSmallPercent!.Value / 100.0,

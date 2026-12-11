@@ -603,10 +603,9 @@ public sealed class RealtimeTranslationSession
     private static void LogProfiles(IReadOnlyList<RealtimeRegion> regions)
     {
         foreach (var region in regions)
-            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} scrollHide={ScrollHide:l} waitForTyping={WaitForTyping:l} filter={Filter:l}",
+            Log.Info("Realtime region {Region} ({Orientation}): {Profile} align={Align} scrollHide={ScrollHide:l} filter={Filter:l}",
                 region.Id, region.Orientation, region.Profile.Describe(), region.Profile.Align,
                 region.Profile.HideWhileScrolling ? "on" : "off",
-                region.Profile.WaitForTyping ? "on" : "off",
                 region.Profile.FilterNumbersAndAbbreviations ? "on" : "off");
     }
 
@@ -1684,6 +1683,26 @@ public sealed class RealtimeTranslationSession
             : Translated(block, block.Text, untranslated: false, hidden: true);
 
     /// <summary>
+    /// 文字逐字顯示完畢後再翻譯, switched off for good: no line is held, the hold is never asked, and
+    /// every pass is sent as it was read — 即時翻譯 as it was before the hold existed.
+    /// </summary>
+    /// <remarks>
+    /// <para>Taken back out of the mode settings because it cannot tell typing from scrolling. A line
+    /// typed out and a line scrolled in from the edge of the block read the same way from one poll to
+    /// the next: the earlier reading is the front of the later one, and that is all
+    /// <see cref="TextSimilarity.IsTypedOnFrom"/> sees. Rolling a manga page down a notch at a time,
+    /// a balloon read half way into view and then whole was held as if typed, and its whole sentence
+    /// came up to about 0.7s later — while scrolling saved no requests at all, since every reading was
+    /// new text either way.</para>
+    ///
+    /// <para><see cref="RealtimeTypingHold"/> and everything that asks it are left in place, so that
+    /// turning this on again is the only change. What would have to come first is a way to tell the
+    /// two apart — for one, holding nothing in a block <see cref="RealtimeScrollFollow"/> has just seen
+    /// move. Not tried.</para>
+    /// </remarks>
+    private const bool WaitForTyping = false;
+
+    /// <summary>
     /// Which of a pass's lines are held back while typed out: none with 文字逐字顯示完畢後再翻譯 off,
     /// when the hold is not asked at all and the pass is sent as it was read, as before the hold
     /// existed; otherwise what <paramref name="hold"/> decides, every line when
@@ -1856,7 +1875,7 @@ public sealed class RealtimeTranslationSession
             foreach (var block in blocks) byText.TryAdd(block.Text, block);
             bool NeedsSending(string text) => session.NeedsSending(byText[text], prefix, filter, generation);
             var lines = blocks.Select(block => block.Text).ToList();
-            var hold = HoldFor(_hold, region.Profile.WaitForTyping, settled, lines, NeedsSending, Now);
+            var hold = HoldFor(_hold, WaitForTyping, settled, lines, NeedsSending, Now);
             _lastPosted = blocks;
             if (hold.Holds)
                 Log.Debug("Realtime region {Region} holds {Count} line(s) still being typed", region.Id, hold.ShownAs.Count);
