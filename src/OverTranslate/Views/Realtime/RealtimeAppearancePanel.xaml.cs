@@ -64,6 +64,7 @@ internal partial class RealtimeAppearancePanel : Window
     // Set while stored values are being put on the controls, so that is not taken for the user.
     private bool _showing;
     private bool _draggingOpacity;
+    private bool _draggingDockHandleOpacity;
 
     // The colour picker that is open, and the swatch it was opened from; one at a time.
     private ColorPicker? _openPicker;
@@ -121,6 +122,22 @@ internal partial class RealtimeAppearancePanel : Window
             Persist(r => r.ScrimOpacity = CurrentOpacity);
         }));
 
+        // 箭頭按鈕 the same way, except that a handle on the screen follows every step, stored or
+        // not — including the stored value being put back on the slider, by a reset.
+        DockHandleOpacitySlider.ValueChanged += (_, _) =>
+        {
+            DockHandleOpacityValue.Text = $"{CurrentDockHandleOpacity}%";
+            SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
+            if (_showing || _draggingDockHandleOpacity) return;
+            Persist(r => r.DockHandleOpacity = CurrentDockHandleOpacity);
+        };
+        DockHandleOpacitySlider.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => _draggingDockHandleOpacity = true));
+        DockHandleOpacitySlider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) =>
+        {
+            _draggingDockHandleOpacity = false;
+            Persist(r => r.DockHandleOpacity = CurrentDockHandleOpacity);
+        }));
+
         PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
         PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
         PreviewKeyUp += OnPreviewKeyUp;
@@ -131,6 +148,10 @@ internal partial class RealtimeAppearancePanel : Window
     public event EventHandler? AppearanceChanged;
 
     private int CurrentOpacity => RealtimeSubtitleColors.ClampOpacity((int)Math.Round(OpacitySlider.Value));
+
+    private int CurrentDockHandleOpacity => Math.Clamp(
+        (int)Math.Round(DockHandleOpacitySlider.Value),
+        RealtimeSettings.MinDockHandleOpacity, RealtimeSettings.MaxDockHandleOpacity);
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -265,6 +286,7 @@ internal partial class RealtimeAppearancePanel : Window
         OpacitySlider.Value = RealtimeSubtitleColors.ClampOpacity(realtime.ScrimOpacity);
         BorderMode.IsSecondSelected = realtime.BorderColorMode == RealtimeBorderColorMode.Fixed;
         BorderToggle.IsChecked = realtime.BorderEnabled;
+        DockHandleOpacitySlider.Value = realtime.DockHandleOpacity;
         _showing = false;
 
         Render();
@@ -313,6 +335,7 @@ internal partial class RealtimeAppearancePanel : Window
         OpacityRow.IsEnabled = !realtime.NaturalBackgroundEnabled;
         OpacityRow.Opacity = OpacityRow.IsEnabled ? 1 : 0.45;
         OpacityValue.Text = $"{CurrentOpacity}%";
+        DockHandleOpacityValue.Text = $"{CurrentDockHandleOpacity}%";
 
         BorderMode.IsEnabled = realtime.BorderEnabled;
         BorderMode.Opacity = BorderMode.IsEnabled ? 1 : 0.45;
@@ -321,7 +344,8 @@ internal partial class RealtimeAppearancePanel : Window
         // border turned off — has nothing left to set.
         if (_openSwatch is { IsEnabled: false }) ClosePicker();
 
-        ResetBtn.IsEnabled = !realtime.HasDefaultAppearance(CurrentOpacity);
+        ResetBtn.IsEnabled = !realtime.HasDefaultAppearance(
+            CurrentOpacity, shownDockHandleOpacity: CurrentDockHandleOpacity);
     }
 
     private static void ShowSwatch(Button button, Border chip, TextBlock? code, Color color, bool enabled)

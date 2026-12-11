@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
+        xmlns:models="clr-namespace:OverTranslate.Models"
         x:ClassModifier="internal"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -273,6 +274,51 @@
                             </Grid>
                             <ctl:ColorPicker x:Name="BorderColorPicker" Margin="0,10,0,2" Visibility="Collapsed"/>
                         </StackPanel>
+                    </Border>
+
+                    <!-- 箭頭按鈕: the docked bar's handle at rest. The page's row, in this panel's
+                         shape: the glyph and label columns the cards above share, then the slider in
+                         the rest of the width and the number in 底色不透明度's 44. -->
+                    <Border Style="{StaticResource RowCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Glyph"/>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Label"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="44"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- RowGlyph's 16 px, from the glyph's 18-unit grid. -->
+                            <Path Grid.Column="0"
+                                  Data="{StaticResource DockHandleGlyphGeometry}"
+                                  Width="18" Height="18"
+                                  Stretch="None"
+                                  Stroke="{DynamicResource AppTextSecondary}"
+                                  StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  VerticalAlignment="Center"
+                                  HorizontalAlignment="Left"
+                                  Margin="0,0,10,0">
+                                <Path.LayoutTransform>
+                                    <ScaleTransform ScaleX="0.8889" ScaleY="0.8889"/>
+                                </Path.LayoutTransform>
+                            </Path>
+                            <TextBlock Grid.Column="1" Text="{DynamicResource S.Realtime.DockHandle}" Style="{StaticResource RowLabel}"/>
+                            <Slider x:Name="DockHandleOpacitySlider" Grid.Column="2"
+                                    Style="{StaticResource AppSlider}"
+                                    Minimum="{x:Static models:RealtimeSettings.MinDockHandleOpacity}"
+                                    Maximum="{x:Static models:RealtimeSettings.MaxDockHandleOpacity}"
+                                    SmallChange="1" LargeChange="10"
+                                    Focusable="False"
+                                    AutomationProperties.Name="{DynamicResource S.Realtime.DockHandleOpacity}"/>
+                            <TextBlock x:Name="DockHandleOpacityValue" Grid.Column="3"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource AppFont}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource AppTextSecondary}"/>
+                        </Grid>
                     </Border>
                 </StackPanel>
             </Border>

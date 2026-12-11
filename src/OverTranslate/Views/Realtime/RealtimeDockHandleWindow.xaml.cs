@@ -36,15 +36,35 @@ public partial class RealtimeDockHandleWindow : Window
     private bool _dragging;
     private System.Drawing.Point _pressStart;
 
+    // The user's opacity for the handle at rest, in percent — see RealtimeSettings.DockHandleOpacity.
+    private int _idlePercent = SettingsService.Instance.Current.Realtime.DockHandleOpacity;
+
     public RealtimeDockHandleWindow()
     {
         InitializeComponent();
         SetOpen(false);
-        Root.Opacity = RealtimeBarDock.HandleOpacity(_open, hot: false);
+        Root.Opacity = RealtimeBarDock.HandleOpacity(_open, hot: false, _idlePercent);
 
         // Once more after WPF has shown it, which may size it from its own layout one last time.
         Loaded += (_, _) => Dispatcher.BeginInvoke(
             new Action(Apply), System.Windows.Threading.DispatcherPriority.Loaded);
+
+        // Follows either 顯示外觀's slider as it moves. Unsubscribed on Closed: the settings service
+        // outlives every handle, and would otherwise keep each one alive.
+        SettingsService.Instance.RealtimeDockHandleOpacityChanged += OnIdleOpacityChanged;
+        Closed += (_, _) => SettingsService.Instance.RealtimeDockHandleOpacityChanged -= OnIdleOpacityChanged;
+    }
+
+    private void OnIdleOpacityChanged(object? sender, int percent)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => OnIdleOpacityChanged(sender, percent));
+            return;
+        }
+
+        _idlePercent = percent;
+        ApplyOpacity();
     }
 
     /// <summary>A press that let go without becoming a drag.</summary>
@@ -120,7 +140,7 @@ public partial class RealtimeDockHandleWindow : Window
     /// </summary>
     private void ApplyOpacity()
     {
-        var target = RealtimeBarDock.HandleOpacity(_open, Root.IsMouseOver || _pressed);
+        var target = RealtimeBarDock.HandleOpacity(_open, Root.IsMouseOver || _pressed, _idlePercent);
         if (Math.Abs(Root.Opacity - target) < 0.001 && !Root.HasAnimatedProperties) return;
 
         // Not before the handle is first shown: it comes up at the opacity it is meant to have.

@@ -419,6 +419,37 @@ public class RealtimeSettings
     public bool ControlBarDockOpen { get; set; } = false;
 
     /// <summary>
+    /// Smallest and largest <see cref="DockHandleOpacity"/>, in percent. The floor is what keeps the
+    /// handle findable: under half, over a bright or busy picture, it all but disappears, and a
+    /// handle nobody can see is a bar nobody can get back.
+    /// </summary>
+    public const int MinDockHandleOpacity = 50;
+
+    /// <inheritdoc cref="MinDockHandleOpacity"/>
+    public const int MaxDockHandleOpacity = 100;
+
+    /// <inheritdoc cref="DockHandleOpacity"/>
+    public const int DefaultDockHandleOpacity = 100;
+
+    /// <summary>
+    /// How opaque the docked bar's handle is drawn while the bar is tucked away and the pointer is
+    /// not on it, 50–100 percent. Under the pointer, while pressed and while the bar is open it is
+    /// always fully opaque — see Layout.RealtimeBarDock.HandleOpacity.
+    /// </summary>
+    /// <remarks>
+    /// One value for every mode, kept with the rest of 顯示外觀 and set from both of its places.
+    /// Clamped as it is set, so a hand-edited file — or any other way in — cannot make the handle
+    /// fainter than the slider could.
+    /// </remarks>
+    public int DockHandleOpacity
+    {
+        get => _dockHandleOpacity;
+        set => _dockHandleOpacity = Math.Clamp(value, MinDockHandleOpacity, MaxDockHandleOpacity);
+    }
+
+    private int _dockHandleOpacity = DefaultDockHandleOpacity;
+
+    /// <summary>
     /// Docked, the handle's height along the edge: DIP from the top of the work area to its centre.
     /// Null until the bar has been docked, when it docks at the height it floats at. Pulled back
     /// inside the screen when read, should the screen have got shorter since.
@@ -480,6 +511,7 @@ public class RealtimeSettings
         BorderColor = defaults.BorderColor;
         FontSizeMode = defaults.FontSizeMode;
         FixedFontSize = defaults.FixedFontSize;
+        DockHandleOpacity = defaults.DockHandleOpacity;
     }
 
     /// <summary>
@@ -492,11 +524,13 @@ public class RealtimeSettings
     /// is deliberately ahead of what is stored, and a button that comes back to life a beat late
     /// reads as having missed the drag.
     /// </remarks>
-    public bool HasDefaultAppearance(int? shownOpacity = null, int? shownFixedFontSize = null)
+    public bool HasDefaultAppearance(
+        int? shownOpacity = null, int? shownFixedFontSize = null, int? shownDockHandleOpacity = null)
     {
         var defaults = new RealtimeSettings();
 
         return SampleSourceTextColor == defaults.SampleSourceTextColor
+            && (shownDockHandleOpacity ?? DockHandleOpacity) == defaults.DockHandleOpacity
             && FontSizeMode == defaults.FontSizeMode
             && (shownFixedFontSize ?? FixedFontSize) == defaults.FixedFontSize
             && NaturalBackgroundEnabled == defaults.NaturalBackgroundEnabled

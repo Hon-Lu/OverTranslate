@@ -391,6 +391,9 @@
     <sys:String x:Key="S.Realtime.ScrimColorMode">Background colour mode</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacity">Background opacity</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacityHint">The higher the value, the more solid the background behind the translation.</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">Arrow button opacity</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">Arrow button</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">The arrow button on the screen edge while the floating bar is docked to the right. The higher the value, the more solid it is.</sys:String>
     <sys:String x:Key="S.Realtime.ColorAuto">Automatic</sys:String>
     <sys:String x:Key="S.Realtime.ColorFixed">Fixed</sys:String>
     <sys:String x:Key="S.Realtime.Border">Border</sys:String>
@@ -434,7 +437,7 @@
     <sys:String x:Key="S.Realtime.CollapseBar">Collapse the floating bar</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">Expand the floating bar</sys:String>
     <sys:String x:Key="S.Realtime.DockBar">Dock to the right</sys:String>
-    <sys:String x:Key="S.Realtime.DockOffHint">Dock to the right: turn on to dock the floating bar to the right edge of the screen; click the arrow to expand or collapse it</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">Dock to the right: turn on to dock the floating bar to the right edge of the screen; click the arrow button to expand or collapse it</sys:String>
     <sys:String x:Key="S.Realtime.DockOnHint">Dock to the right: turn off to return the floating bar to its original position</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">No results for “{0}”</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">Pause framing and use the app underneath</sys:String>

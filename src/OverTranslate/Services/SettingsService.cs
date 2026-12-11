@@ -416,6 +416,17 @@ public class SettingsService
     }
 
     /// <summary>
+    /// Raised as the docked bar's handle opacity is changed on either 顯示外觀, with the value now
+    /// shown — on every step of a slider being dragged, before it is let go and saved — so a handle
+    /// on the screen follows it at once.
+    /// </summary>
+    public event EventHandler<int>? RealtimeDockHandleOpacityChanged;
+
+    /// <summary>Announces <see cref="RealtimeDockHandleOpacityChanged"/>; stores nothing.</summary>
+    public void NotifyRealtimeDockHandleOpacity(int percent) =>
+        RealtimeDockHandleOpacityChanged?.Invoke(this, percent);
+
+    /// <summary>
     /// Raised when the custom 即時翻譯 modes change, once the change is in the file — for a running
     /// session to put its blocks on the new values, and for anything else listing the modes.
     /// </summary>

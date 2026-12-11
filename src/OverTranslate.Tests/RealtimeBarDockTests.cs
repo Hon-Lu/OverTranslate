@@ -248,14 +248,26 @@ public class RealtimeBarDockTests
 
     // ── The handle's opacity ────────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void TheHandleIsSeeThroughOnlyWhileTuckedAwayAndLeftAlone()
+    [Theory]
+    [InlineData(50)]
+    [InlineData(75)]
+    [InlineData(100)]
+    public void TheHandleTakesTheUsersOpacityOnlyWhileTuckedAwayAndLeftAlone(int idle)
     {
-        Assert.Equal(RealtimeBarDock.HandleIdleOpacity, RealtimeBarDock.HandleOpacity(open: false, hot: false));
-        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: false, hot: true));
-        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: false));
-        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: true));
-        Assert.InRange(RealtimeBarDock.HandleIdleOpacity, 0.5, 0.8);
+        Assert.Equal(idle / 100.0, RealtimeBarDock.HandleOpacity(open: false, hot: false, idle));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: false, hot: true, idle));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: false, idle));
+        Assert.Equal(1.0, RealtimeBarDock.HandleOpacity(open: true, hot: true, idle));
+    }
+
+    [Theory]
+    [InlineData(0, 0.5)]
+    [InlineData(20, 0.5)]
+    [InlineData(-5, 0.5)]
+    [InlineData(150, 1.0)]
+    public void AnOpacityOutOfRangeIsHeldToItOnTheHandleToo(int idle, double expected)
+    {
+        Assert.Equal(expected, RealtimeBarDock.HandleOpacity(open: false, hot: false, idle));
     }
 
     // ── Which right edge ────────────────────────────────────────────────────────────────────────

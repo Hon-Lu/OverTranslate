@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="clr-namespace:OverTranslate.Controls"
-             xmlns:local="clr-namespace:OverTranslate.Views.Realtime">
+             xmlns:local="clr-namespace:OverTranslate.Views.Realtime"
+             xmlns:models="clr-namespace:OverTranslate.Models">
 
     <Grid Margin="28,22,28,20">
         <Grid.RowDefinitions>
@@ -859,7 +860,7 @@
                              every band in one colour. Its tray and its colour button sit in the same two
                              columns as the rows above, so the three read as one column asking the same
                              question rather than as three controls that happen to look alike. -->
-                        <Border Style="{StaticResource ToggleRowBorder}" Margin="0,0,0,10">
+                        <Border Style="{StaticResource ToggleRowBorder}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -959,6 +960,60 @@
                                                    Margin="0,0,2,0"/>
                                     </StackPanel>
                                 </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- 箭頭按鈕不透明度: how the docked bar's handle is drawn at rest, the one value on
+                             the card that is not about the translation. Last, after the four rows that
+                             are. Laid out as 底色不透明度 is — name and line, the slider in the width
+                             that is left, the number in a fixed column — so the two sliders read as the
+                             same control. Never greyed: no mode above has a say in it. -->
+                        <Border Style="{StaticResource ToggleRowBorder}" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- ToggleRowGlyph's 18 px and margins, stroked in its colour. -->
+                                <Path Grid.Column="0"
+                                      Data="{StaticResource DockHandleGlyphGeometry}"
+                                      Width="18" Height="18"
+                                      Stretch="None"
+                                      Stroke="{DynamicResource AppTextSecondary}"
+                                      StrokeThickness="1.3"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      VerticalAlignment="Center"
+                                      Margin="2,0,14,0"/>
+                                <StackPanel Grid.Column="1" MaxWidth="360" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource S.Realtime.DockHandleOpacity}"
+                                               FontFamily="{DynamicResource AppFont}"
+                                               FontSize="{StaticResource AppFontSize}"
+                                               Foreground="{DynamicResource AppTextPrimary}"/>
+                                    <TextBlock Text="{DynamicResource S.Realtime.DockHandleOpacityHint}"
+                                               Style="{StaticResource FieldHint}"
+                                               Margin="0,3,16,0"/>
+                                </StackPanel>
+                                <Slider Grid.Column="2"
+                                        x:Name="DockHandleOpacitySlider"
+                                        Style="{StaticResource AppSlider}"
+                                        VerticalAlignment="Center"
+                                        Margin="16,0,0,0"
+                                        Minimum="{x:Static models:RealtimeSettings.MinDockHandleOpacity}"
+                                        Maximum="{x:Static models:RealtimeSettings.MaxDockHandleOpacity}"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        AutomationProperties.Name="{DynamicResource S.Realtime.DockHandleOpacity}"
+                                        ValueChanged="DockHandleOpacitySlider_ValueChanged"/>
+                                <TextBlock Grid.Column="3"
+                                           x:Name="DockHandleOpacityValue"
+                                           Style="{StaticResource FieldLabel}"
+                                           MinWidth="42"
+                                           TextAlignment="Right"
+                                           Margin="16,0,2,0"/>
                             </Grid>
                         </Border>
 

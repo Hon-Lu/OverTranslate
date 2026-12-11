@@ -36,13 +36,6 @@ internal static class RealtimeBarDock
     /// </summary>
     public const double Gap = 8;
 
-    /// <summary>
-    /// The handle's opacity while the bar is tucked away and the pointer is not on it: out of the way
-    /// over whatever is underneath, still there to be found. Fully opaque under the pointer, while
-    /// pressed, and while the bar is open beside it.
-    /// </summary>
-    public const double HandleIdleOpacity = 0.5;
-
     /// <summary>The handle fading between idle and fully opaque.</summary>
     public static readonly TimeSpan HandleFadeDuration = TimeSpan.FromMilliseconds(120);
 
@@ -142,8 +135,16 @@ internal static class RealtimeBarDock
         return bottom < top ? workArea.Top + workArea.Height / 2 : Math.Clamp(centreY, top, bottom);
     }
 
-    /// <summary>How opaque the handle is drawn: see <see cref="HandleIdleOpacity"/>.</summary>
-    public static double HandleOpacity(bool open, bool hot) => open || hot ? 1.0 : HandleIdleOpacity;
+    /// <summary>
+    /// How opaque the handle is drawn. While the bar is tucked away and the pointer is not on it, at
+    /// <paramref name="idlePercent"/> — the user's <see cref="Models.RealtimeSettings.DockHandleOpacity"/>,
+    /// held to its range here too. Fully opaque under the pointer, while pressed, and while the bar
+    /// is open beside it.
+    /// </summary>
+    public static double HandleOpacity(bool open, bool hot, int idlePercent) =>
+        open || hot
+            ? 1.0
+            : Math.Clamp(idlePercent, Models.RealtimeSettings.MinDockHandleOpacity, Models.RealtimeSettings.MaxDockHandleOpacity) / 100.0;
 
     /// <summary>
     /// The handle's centre for a drag along the edge — on the handle, or on the opened bar — that

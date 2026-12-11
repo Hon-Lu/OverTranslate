@@ -391,6 +391,9 @@
     <sys:String x:Key="S.Realtime.ScrimColorMode">底色模式</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacity">底色不透明度</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacityHint">数值越高，翻译框的底色越不透明。</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">箭头按钮不透明度</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">箭头按钮</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">浮动窗口栏停靠于右侧时，屏幕边缘的箭头按钮。数值越高越不透明。</sys:String>
     <sys:String x:Key="S.Realtime.ColorAuto">自动</sys:String>
     <sys:String x:Key="S.Realtime.ColorFixed">固定</sys:String>
     <sys:String x:Key="S.Realtime.Border">边框</sys:String>
@@ -434,7 +437,7 @@
     <sys:String x:Key="S.Realtime.CollapseBar">收起浮动窗口栏</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">展开浮动窗口栏</sys:String>
     <sys:String x:Key="S.Realtime.DockBar">停靠于右侧</sys:String>
-    <sys:String x:Key="S.Realtime.DockOffHint">停靠于右侧：开启后，浮动窗口栏将停靠于屏幕右侧，点击箭头可展开或收起</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">停靠于右侧：开启后，浮动窗口栏将停靠于屏幕右侧，点击箭头按钮可展开或收起</sys:String>
     <sys:String x:Key="S.Realtime.DockOnHint">停靠于右侧：关闭后，浮动窗口栏将恢复至原来的位置</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">找不到“{0}”</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">暂停框选，改为操作下方画面</sys:String>
