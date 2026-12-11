@@ -15,11 +15,15 @@ public class RealtimeBarDockTests
     // ── States ──────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheWholeRoundGoesFloatingDockedClosedOpenClosedOpenAndBackToFloating()
+    public void TheWholeRoundGoesFloatingDockedOpenClosedOpenClosedOpenAndBackToFloating()
     {
         var state = RealtimeBarDockState.Floating;
 
+        // Docked from floating, the bar arrives opened out, as it does when translation starts docked.
         state = RealtimeBarDock.AfterDockButton(state);
+        Assert.Equal(RealtimeBarDockState.Open, state);
+
+        state = RealtimeBarDock.AfterHandleClick(state);
         Assert.Equal(RealtimeBarDockState.Closed, state);
 
         state = RealtimeBarDock.AfterHandleClick(state);
@@ -50,21 +54,29 @@ public class RealtimeBarDockTests
         Assert.Equal(RealtimeBarDockState.Floating, RealtimeBarDock.AfterShowFromTray(state));
 
     [Theory]
-    [InlineData(false, false, RealtimeBarDockState.Floating)]
-    [InlineData(false, true, RealtimeBarDockState.Floating)]
-    [InlineData(true, false, RealtimeBarDockState.Closed)]
-    [InlineData(true, true, RealtimeBarDockState.Open)]
-    public void TheSettingsPairReadsAsOneState(bool docked, bool open, RealtimeBarDockState expected) =>
-        Assert.Equal(expected, RealtimeBarDock.FromSettings(docked, open));
+    [InlineData(false, RealtimeBarDockState.Floating)]
+    [InlineData(true, RealtimeBarDockState.Open)]
+    public void ADockedBarStartsOpenedOut(bool docked, RealtimeBarDockState expected) =>
+        Assert.Equal(expected, RealtimeBarDock.FromSettings(docked));
 
     [Theory]
-    [InlineData(RealtimeBarDockState.Floating)]
-    [InlineData(RealtimeBarDockState.Closed)]
-    [InlineData(RealtimeBarDockState.Open)]
-    public void AStateSurvivesTheSettingsFile(RealtimeBarDockState state)
+    [InlineData(RealtimeBarDockState.Floating, RealtimeBarDockState.Floating)]
+    [InlineData(RealtimeBarDockState.Closed, RealtimeBarDockState.Open)]
+    [InlineData(RealtimeBarDockState.Open, RealtimeBarDockState.Open)]
+    public void ASittingLeftTuckedAwayStartsTheNextOneOpenedOut(RealtimeBarDockState left, RealtimeBarDockState next) =>
+        Assert.Equal(next, RealtimeBarDock.FromSettings(RealtimeBarDock.ToSettings(left)));
+
+    /// <summary>
+    /// A file written before the tucked state stopped being kept — a sitting closed from Task Manager
+    /// while tucked away left ControlBarDockOpen false — still starts the bar opened out.
+    /// </summary>
+    [Fact]
+    public void AnOldFileLeftTuckedAwayStartsOpenedOut()
     {
-        var (docked, open) = RealtimeBarDock.ToSettings(state);
-        Assert.Equal(state, RealtimeBarDock.FromSettings(docked, open));
+        var settings = SettingsService.Parse("""{"Realtime":{"ControlBarDocked":true,"ControlBarDockOpen":false}}""");
+
+        Assert.Equal(RealtimeBarDockState.Open, RealtimeBarDock.FromSettings(settings.Realtime.ControlBarDocked));
+        Assert.DoesNotContain("ControlBarDockOpen", SettingsService.Serialize(settings));
     }
 
     // ── Settings ────────────────────────────────────────────────────────────────────────────────
@@ -75,7 +87,6 @@ public class RealtimeBarDockTests
         var settings = SettingsService.Parse("{}");
 
         Assert.False(settings.Realtime.ControlBarDocked);
-        Assert.False(settings.Realtime.ControlBarDockOpen);
         Assert.Null(settings.Realtime.ControlBarDockTop);
     }
 
@@ -84,13 +95,11 @@ public class RealtimeBarDockTests
     {
         var settings = new AppSettings();
         settings.Realtime.ControlBarDocked = true;
-        settings.Realtime.ControlBarDockOpen = true;
         settings.Realtime.ControlBarDockTop = 412.5;
 
         var read = SettingsService.Parse(SettingsService.Serialize(settings));
 
         Assert.True(read.Realtime.ControlBarDocked);
-        Assert.True(read.Realtime.ControlBarDockOpen);
         Assert.Equal(412.5, read.Realtime.ControlBarDockTop);
     }
 
@@ -104,7 +113,6 @@ public class RealtimeBarDockTests
         var settings = SettingsService.Parse("""{"Realtime":{"ControlBarCollapsed":true}}""");
 
         Assert.False(settings.Realtime.ControlBarDocked);
-        Assert.False(settings.Realtime.ControlBarDockOpen);
         Assert.DoesNotContain("ControlBarCollapsed", SettingsService.Serialize(settings));
     }
 
@@ -411,9 +419,236 @@ public class RealtimeBarDockTests
         clock.Frame(TimeSpan.FromMilliseconds(400));
         clock.Frame(TimeSpan.FromMilliseconds(900));
 
-        Assert.True(clock.Frame(TimeSpan.FromMilliseconds(950)) < 1);
-        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(1100)));
-        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(5000)));
+        // Frames at 60 a second from there: over after 200ms of them, not before.
+        double? progress = null;
+        var now = 900.0;
+        for (var i = 0; i < 11; i++) progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60));
+        Assert.True(progress < 1);
+        for (var i = 0; i < 2; i++) progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60));
+        Assert.Equal(1, progress);
+    }
+
+    /// <summary>
+    /// A stall mid-way — the render thread busy with the overlays that come up as translation starts —
+    /// holds the bar where it is rather than taking it to the end in one jump: no frame counts for
+    /// more than one at 30 a second.
+    /// </summary>
+    [Fact]
+    public void AStallMidWayIsNotSkipped()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(240));
+        clock.Frame(TimeSpan.FromMilliseconds(0));
+        clock.Frame(TimeSpan.FromMilliseconds(16));
+
+        var before = clock.Frame(TimeSpan.FromMilliseconds(32))!.Value;
+        var after = clock.Frame(TimeSpan.FromMilliseconds(300))!.Value;
+
+        Assert.True(after < 1);
+        Assert.Equal(RealtimeBarDock.EaseOut((16 + RealtimeBarDockClock.MaxStep.TotalMilliseconds) / 240), after, 6);
+        Assert.True(after > before);
+
+        // And the rest of the trip at the usual pace: about 190ms more at 60 frames a second.
+        var frames = 0;
+        var now = 300.0;
+        double progress;
+        do progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60))!.Value;
+        while (progress < 1 && ++frames < 100);
+        Assert.InRange(frames, 10, 12);
+    }
+
+    /// <summary>A clock told of a frame earlier than the last does not go backwards.</summary>
+    [Fact]
+    public void AMotionNeverGoesBack()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(240));
+        clock.Frame(TimeSpan.FromMilliseconds(0));
+        clock.Frame(TimeSpan.FromMilliseconds(16));
+        var first = clock.Frame(TimeSpan.FromMilliseconds(32))!.Value;
+
+        Assert.Equal(first, clock.Frame(TimeSpan.FromMilliseconds(20))!.Value, 6);
+    }
+
+    // ── Tucking itself away ─────────────────────────────────────────────────────────────────────
+
+    private static TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms);
+
+    /// <summary>Arriving at the edge with the pointer elsewhere, the bar tucks itself away after the arrival delay.</summary>
+    [Fact]
+    public void ABarArrivingUntouchedTucksItselfAwayAfterTheArrivalDelay()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        tuck.Arrived();
+
+        Assert.False(tuck.Update(Ms(0), pointerOn: false, held: false));
+        Assert.False(tuck.Update(RealtimeBarDock.ArrivalTuckDelay - Ms(1), pointerOn: false, held: false));
+        Assert.True(tuck.Update(RealtimeBarDock.ArrivalTuckDelay, pointerOn: false, held: false));
+
+        // Once: it is tucked away now, and nothing more is waited for.
+        Assert.False(tuck.Armed);
+        Assert.False(tuck.Update(Ms(5000), pointerOn: false, held: false));
+    }
+
+    /// <summary>
+    /// The pointer reaching the bar before the arrival delay is up keeps it open; leaving it then tucks it away
+    /// after the leaving delay, counted from the leaving.
+    /// </summary>
+    [Fact]
+    public void ReachingTheArrivingBarKeepsItOpenUntilThePointerLeaves()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        tuck.Arrived();
+
+        Assert.False(tuck.Update(Ms(0), pointerOn: false, held: false));
+        Assert.False(tuck.Update(Ms(600), pointerOn: true, held: false));
+        Assert.False(tuck.Update(Ms(5000), pointerOn: true, held: false));
+
+        Assert.False(tuck.Update(Ms(6000), pointerOn: false, held: false));
+        Assert.False(tuck.Update(Ms(6000) + RealtimeBarDock.LeaveTuckDelay - Ms(1), pointerOn: false, held: false));
+        Assert.True(tuck.Update(Ms(6000) + RealtimeBarDock.LeaveTuckDelay, pointerOn: false, held: false));
+    }
+
+    /// <summary>Opened from the handle, the bar tucks itself away once the pointer has been off it a while.</summary>
+    [Fact]
+    public void ABarOpenedFromTheHandleTucksAwayAfterThePointerLeaves()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        tuck.Opened();
+
+        Assert.False(tuck.Update(Ms(0), pointerOn: true, held: false));
+        Assert.False(tuck.Update(Ms(3000), pointerOn: true, held: false));
+        Assert.False(tuck.Update(Ms(3100), pointerOn: false, held: false));
+        Assert.True(tuck.Update(Ms(3100) + RealtimeBarDock.LeaveTuckDelay, pointerOn: false, held: false));
+    }
+
+    /// <summary>Coming back before the delay is up cancels it; the next leaving starts it again from nothing.</summary>
+    [Fact]
+    public void ThePointerComingBackInTimeCancelsTheTuck()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        tuck.Opened();
+
+        Assert.False(tuck.Update(Ms(0), pointerOn: false, held: false));
+        Assert.False(tuck.Update(RealtimeBarDock.LeaveTuckDelay - Ms(50), pointerOn: true, held: false));
+
+        var left = RealtimeBarDock.LeaveTuckDelay;
+        Assert.False(tuck.Update(left, pointerOn: false, held: false));
+        Assert.False(tuck.Update(left + RealtimeBarDock.LeaveTuckDelay - Ms(1), pointerOn: false, held: false));
+        Assert.True(tuck.Update(left + RealtimeBarDock.LeaveTuckDelay, pointerOn: false, held: false));
+    }
+
+    /// <summary>
+    /// A panel open off the bar, a drag along the edge or a press held down keeps it open however long
+    /// the pointer is away; once that is over, the leaving delay is counted from then.
+    /// </summary>
+    [Fact]
+    public void NothingTucksAwayWhileSomethingHoldsTheBarOpen()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        tuck.Arrived();
+
+        Assert.False(tuck.Update(Ms(0), pointerOn: false, held: true));
+        Assert.False(tuck.Update(Ms(10_000), pointerOn: false, held: true));
+        Assert.True(tuck.Armed);
+
+        Assert.False(tuck.Update(Ms(12_000), pointerOn: false, held: false));
+        Assert.False(tuck.Update(Ms(12_000) + RealtimeBarDock.LeaveTuckDelay - Ms(1), pointerOn: false, held: false));
+        Assert.True(tuck.Update(Ms(12_000) + RealtimeBarDock.LeaveTuckDelay, pointerOn: false, held: false));
+    }
+
+    /// <summary>Disarmed — tucked by hand, undocked, back to framing — nothing tucks the bar away.</summary>
+    [Fact]
+    public void ADisarmedTuckNeverFires()
+    {
+        var tuck = new RealtimeBarDockAutoTuck();
+        Assert.False(tuck.Update(Ms(10_000), pointerOn: false, held: false));
+
+        tuck.Arrived();
+        Assert.False(tuck.Update(Ms(0), pointerOn: false, held: false));
+        tuck.Disarm();
+        Assert.False(tuck.Update(Ms(10_000), pointerOn: false, held: false));
+    }
+
+    /// <summary>The delays the user may want changed after trying them, and how they compare.</summary>
+    [Fact]
+    public void TheArrivalDelayIsLongerThanTheLeavingOne()
+    {
+        Assert.Equal(TimeSpan.FromMilliseconds(750), RealtimeBarDock.ArrivalTuckDelay);
+        Assert.Equal(TimeSpan.FromMilliseconds(720), RealtimeBarDock.LeaveTuckDelay);
+        Assert.True(RealtimeBarDock.ArrivalTuckDelay > RealtimeBarDock.LeaveTuckDelay);
+    }
+
+    /// <summary>
+    /// The pointer between the opened bar and its handle is on them, not leaving: the gap is crossed
+    /// on the way from the handle to the bar's last button.
+    /// </summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void TheGapBetweenTheBarAndItsHandleCountsAsOnThem(double scale)
+    {
+        var work = new Rectangle(0, 0, 2560, 1400);
+        var handle = RealtimeBarDock.HandleRect(work, 700, scale);
+        var chrome = new Rectangle(0, 0, (int)(420 * scale), (int)(40 * scale));
+        var at = RealtimeBarDock.BarPosition(handle, chrome, scale);
+        var bar = new Rectangle(at.X, at.Y, chrome.Width, chrome.Height);
+
+        var gapMiddle = new Point((bar.Right + handle.Left) / 2, handle.Top + handle.Height / 2);
+        Assert.True(bar.Right < handle.Left);
+        Assert.True(RealtimeBarDock.InTuckZone(gapMiddle, bar, handle));
+        Assert.True(RealtimeBarDock.InTuckZone(new Point(bar.Left + 5, bar.Top + 5), bar, handle));
+        Assert.True(RealtimeBarDock.InTuckZone(new Point(handle.Right - 1, handle.Bottom - 1), bar, handle));
+
+        Assert.False(RealtimeBarDock.InTuckZone(new Point(bar.Left - 1, bar.Top + 5), bar, handle));
+        Assert.False(RealtimeBarDock.InTuckZone(new Point(gapMiddle.X, handle.Top - 30), bar, handle));
+        Assert.False(RealtimeBarDock.InTuckZone(new Point(gapMiddle.X, handle.Bottom + 30), bar, handle));
+    }
+
+    /// <summary>
+    /// What keeps the opened bar open is everything that tucking it away would put away, and a press
+    /// or drag under way.
+    /// </summary>
+    [Fact]
+    public void EverythingOpenOffTheBarHoldsItOpen()
+    {
+        var body = Body("private void WatchAutoTuck()");
+        var putAway = Body("private void PutAwayForDock(string reason)");
+
+        foreach (var (closes, field) in new[]
+                 {
+                     ("ClosePanel(", "_panel is not null"),
+                     ("CloseAppearance()", "_appearance is not null"),
+                     ("CloseProfiles()", "_profiles is not null"),
+                     ("CloseFramings()", "_framings is not null"),
+                     ("Labels.Hide()", "Labels.IsOpen"),
+                 })
+        {
+            Assert.Contains(closes, putAway);
+            Assert.Contains(field, body);
+        }
+
+        Assert.Contains("_barDockDragging", body);
+        Assert.Contains("System.Windows.Forms.Control.MouseButtons != System.Windows.Forms.MouseButtons.None", body);
+    }
+
+    /// <summary>
+    /// The tuck is waited for from an arrival at the edge — translation starting docked, or the dock
+    /// button — and from a click that opened the bar, and never for a bar that is leaving the edge or
+    /// tucked by hand.
+    /// </summary>
+    [Fact]
+    public void TheTuckIsWaitedForOnlyWhileTheBarIsOpenedOutAtTheEdge()
+    {
+        Assert.Contains("ArmAutoTuck(arriving: true);", Body("private void TravelToDock()"));
+        Assert.Contains("ArmAutoTuck(arriving: true);", Body("private void Dock()"));
+        Assert.Contains("ArmAutoTuck(arriving: false);", Body("private void ToggleOpen()"));
+
+        foreach (var method in new[]
+                 {
+                     "private void TravelToFraming()", "private void Dock()", "private void Undock()",
+                     "public void ShowFromTray()", "private void CloseDock()",
+                 })
+            Assert.Contains("DisarmAutoTuck();", Body(method));
     }
 
     private static string DockSource => File.ReadAllText(Path.Combine(
@@ -432,6 +667,8 @@ public class RealtimeBarDockTests
     [Theory]
     [InlineData("private void Dock()")]
     [InlineData("private void Undock()")]
+    [InlineData("private void TravelToDock()")]
+    [InlineData("private void TravelToFraming()")]
     public void TheBarLetsGoOfTheMouseBeforeItTravels(string method)
     {
         var body = Body(method);
@@ -482,13 +719,56 @@ public class RealtimeBarDockTests
             0, body.IndexOf("handle.Hide()", StringComparison.Ordinal));
     }
 
-    /// <summary>Laying the capsule out resizes the window, which draws it where it floated.</summary>
+    /// <summary>
+    /// Into translation docked, the capsule is laid out where the framing bar was — that is where it
+    /// floats, and where it comes back to — and travels to the edge from there rather than appearing
+    /// on it.
+    /// </summary>
     [Fact]
-    public void NothingIsShownWhileTheBarIsLaidOutForItsEdge()
+    public void StartingTranslationDockedTravelsFromWhereTheBarFloated()
     {
-        var body = Body("private void ApplyModeToDock(bool wasShown)");
+        var body = Body("private void TravelToDock()");
 
-        Assert.InRange(body.IndexOf("SlideHost.Visibility = Visibility.Hidden", StringComparison.Ordinal),
-            0, body.IndexOf("UpdateLayout();", StringComparison.Ordinal));
+        var layout = body.IndexOf("UpdateLayout();", StringComparison.Ordinal);
+        var kept = body.IndexOf("_floatPosition = _position;", StringComparison.Ordinal);
+        var travel = body.IndexOf("Animate(RealtimeBarDock.MoveDuration", StringComparison.Ordinal);
+
+        Assert.InRange(layout, 0, kept);
+        Assert.InRange(kept, 0, travel);
+        Assert.InRange(body.IndexOf("ShowHandle(handle, scale);", StringComparison.Ordinal), 0, travel);
+        Assert.DoesNotContain("PlaceDocked()", body);
+        Assert.Contains("_dock = RealtimeBarDockState.Open;", body);
+    }
+
+    /// <summary>
+    /// Back to framing, the capsule travels back first and only becomes the framing bar where it ends;
+    /// tucked away, it slides out of the handle before it sets off.
+    /// </summary>
+    [Fact]
+    public void BackToFramingTheCapsuleTravelsBackBeforeItChanges()
+    {
+        var body = Body("private void TravelToFraming()");
+
+        var travel = body.IndexOf("Animate(RealtimeBarDock.MoveDuration", StringComparison.Ordinal);
+        Assert.InRange(travel, 0, body.LastIndexOf("ShowModePanels();", StringComparison.Ordinal));
+        Assert.Contains("Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), Travel);", body);
+    }
+
+    /// <summary>
+    /// The clamp queued by a mode switch would end a trip to the edge at once — a docked clamp places
+    /// the bar against its handle — so it leaves a bar that is travelling alone.
+    /// </summary>
+    [Fact]
+    public void TheModeSwitchClampLeavesATripAlone()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            StringsParityTests.ProjectDirectory(), "Views", "Realtime", "RealtimeControlWindow.xaml.cs"))
+            .Replace("\r\n", "\n");
+        var start = source.IndexOf("public void SetMode(RealtimeControlMode mode)", StringComparison.Ordinal);
+        var body = source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+
+        Assert.InRange(body.IndexOf("FinishMotion();", StringComparison.Ordinal),
+            0, body.IndexOf("_mode = mode;", StringComparison.Ordinal));
+        Assert.Contains("if (_motion is null) ClampIntoScreen();", body);
     }
 }

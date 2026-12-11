@@ -464,8 +464,11 @@
 
     <!-- 箭頭按鈕不透明度's row mark, on both 顯示外觀: the docked bar's handle as it sits on the
          screen edge — a tab rounded on the left and open to the right — with the ‹ it carries. Stroked
-         on an 18-unit grid, drawn rather than typed because no icon font has the shape. -->
-    <Geometry x:Key="DockHandleGlyphGeometry">M16,2.5 H9.5 A3,3 0 0 0 6.5,5.5 V12.5 A3,3 0 0 0 9.5,15.5 H16 M12.6,6.6 L10.6,9 L12.6,11.4</Geometry>
+         on an 18-unit grid, drawn rather than typed because no icon font has the shape. Narrower than
+         the box on purpose — the handle is a tall, thin tab, and stretched to the box's width it stops
+         looking like one — so it is centred on the box both ways (4.25 to 13.75 across, 2.5 to 15.5
+         down), which puts it on the same centre as the other rows' marks in the column. -->
+    <Geometry x:Key="DockHandleGlyphGeometry">M13.75,2.5 H7.25 A3,3 0 0 0 4.25,5.5 V12.5 A3,3 0 0 0 7.25,15.5 H13.75 M10.35,6.6 L8.35,9 L10.35,11.4</Geometry>
 
     <!-- The ⓘ that opens a note under a settings row. Drawn rather than set as Segoe's E946,
          which is the only way to know where it is: a glyph is positioned inside a line box by its

@@ -412,11 +412,12 @@ public class RealtimeSettings
     /// <remarks>
     /// Replaces the collapsed capsule of #319, whose key is not read: docking took its button and
     /// its place on the bar, and a collapsed bar is not a docked one.
+    ///
+    /// Whether it was tucked away is not kept: a docked bar starts opened out — see
+    /// Layout.RealtimeBarDock.ToSettings. Files from before that still carry ControlBarDockOpen; it is
+    /// not read.
     /// </remarks>
     public bool ControlBarDocked { get; set; } = false;
-
-    /// <summary>Docked, whether the capsule is opened out beside its handle rather than tucked away.</summary>
-    public bool ControlBarDockOpen { get; set; } = false;
 
     /// <summary>
     /// Smallest and largest <see cref="DockHandleOpacity"/>, in percent. The floor is what keeps the

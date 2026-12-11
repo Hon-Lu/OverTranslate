@@ -7,7 +7,7 @@ namespace OverTranslate.Views.Realtime;
 
 /// <summary>What the bar's dock is now, for the session to keep between sittings (#459).</summary>
 /// <param name="Top">The handle's height along the edge: DIP below the top of the work area.</param>
-public readonly record struct RealtimeBarDockChange(bool Docked, bool Open, double? Top);
+public readonly record struct RealtimeBarDockChange(bool Docked, double? Top);
 
 /// <summary>
 /// 停駐於右側 (#459): the running capsule docked to the right edge of its screen behind a handle,
@@ -43,6 +43,11 @@ public partial class RealtimeControlWindow
     // into framing in between.
     private System.Drawing.Point? _floatPosition;
 
+    // The capsule's top right corner where it floated as translation started docked: the right edge
+    // the framing bar had, and has to have again when the capsule comes back to it — whatever width
+    // the capsule's text gives it by then. Null when the bar was docked from floating instead.
+    private System.Drawing.Point? _floatRightEdge;
+
     private RealtimeDockHandleWindow? _handle;
     private int _handleDragStartCentre;
 
@@ -53,6 +58,13 @@ public partial class RealtimeControlWindow
 
     // A change to be kept once the motion it started is over — see QueueDockChanged.
     private bool _dockChangeQueued;
+
+    // The opened bar tucking itself away once the pointer has left it — see WatchAutoTuck. The
+    // handle's bounds are the last ones it was placed at, for telling whether the pointer is on it.
+    private readonly RealtimeBarDockAutoTuck _autoTuck = new();
+    private readonly System.Diagnostics.Stopwatch _autoTuckClock = System.Diagnostics.Stopwatch.StartNew();
+    private System.Windows.Threading.DispatcherTimer? _autoTuckWatch;
+    private System.Drawing.Rectangle _handleBounds;
 
     /// <summary>
     /// Raised whenever the user docks, undocks, opens, tucks away or moves the docked bar, for the
@@ -66,10 +78,13 @@ public partial class RealtimeControlWindow
     /// <summary>The handle, for the session to hide with the bar while a capture stands it down.</summary>
     internal Window? DockHandle => _handle;
 
-    /// <summary>The dock as the last sitting left it. Takes effect when translation starts.</summary>
-    public void SetDock(bool docked, bool open, double? top)
+    /// <summary>
+    /// The dock as the last sitting left it — opened out, if docked (see RealtimeBarDock.FromSettings).
+    /// Takes effect when translation starts.
+    /// </summary>
+    public void SetDock(bool docked, double? top)
     {
-        _dock = RealtimeBarDock.FromSettings(docked, open);
+        _dock = RealtimeBarDock.FromSettings(docked);
         _dockTop = top;
         ApplyDockButton();
     }
@@ -81,6 +96,7 @@ public partial class RealtimeControlWindow
     public void ShowFromTray()
     {
         FinishMotion();
+        DisarmAutoTuck();
 
         if (_dock != RealtimeBarDockState.Floating)
         {
@@ -133,10 +149,14 @@ public partial class RealtimeControlWindow
         else Dock();
     }
 
-    /// <summary>Floating → docked: the bar travels to the right edge at its height, then slides into the handle.</summary>
+    /// <summary>
+    /// Floating → docked: the bar travels to the right edge at its height and arrives opened out beside
+    /// the handle, then tucks itself away by the same rule as an arrival when translation starts.
+    /// </summary>
     private void Dock()
     {
         FinishMotion();
+        DisarmAutoTuck();
         PutAwayForDock("bar docking");
 
         // From the first step: the bar is about to pass under a pointer that is not pointing at it,
@@ -144,11 +164,12 @@ public partial class RealtimeControlWindow
         SetTakesMouse(false);
 
         _floatPosition = _position;
+        _floatRightEdge = null;
         var (work, scale) = DockArea();
         var centre = RealtimeBarDock.ClampCentre(
             BarCentre(), work, RealtimeBarDock.HandlePixelHeight(scale));
         _dockTop = RealtimeBarDock.StoreCentre(centre, work, scale);
-        _dock = RealtimeBarDockState.Closed;
+        _dock = RealtimeBarDockState.Open;
         ApplyDockButton();
         Log.Info("Realtime bar docked to the right edge at {Centre} ({Top} DIP)", centre, _dockTop);
 
@@ -163,7 +184,10 @@ public partial class RealtimeControlWindow
         {
             // Worked out again: the bar's width may have changed with its text on the way.
             MoveBarToHandle();
-            Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
+            SetTakesMouse(true);
+
+            // Shown where it went, then out of the way unless the user reaches for it — see TravelToDock.
+            ArmAutoTuck(arriving: true);
         });
     }
 
@@ -171,6 +195,7 @@ public partial class RealtimeControlWindow
     private void Undock()
     {
         FinishMotion();
+        DisarmAutoTuck();
         PutAwayForDock("bar undocking");
 
         _dock = RealtimeBarDockState.Floating;
@@ -210,9 +235,13 @@ public partial class RealtimeControlWindow
             MoveBarToHandle();
             SetTakesMouse(true);
             Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), () => ApplySlide(0));
+
+            // The pointer is on the handle it just clicked: the count starts once it leaves.
+            ArmAutoTuck(arriving: false);
         }
         else
         {
+            DisarmAutoTuck();
             PutAwayForDock("bar tucked away");
             SetTakesMouse(false);
             Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
@@ -273,26 +302,121 @@ public partial class RealtimeControlWindow
 
     /// <summary>
     /// A switch between framing and translating, for the dock: framing floats, so a docked bar
-    /// leaves the edge for it and goes back when translation starts.
+    /// travels from where it floated to the edge as translation starts, and back the same way for
+    /// framing — never a jump, so the user sees where it went and where it will come back. Back to
+    /// framing, the capsule stays up for the trip and the framing bar is put up where it ends.
     /// </summary>
     private void ApplyModeToDock(bool wasShown)
     {
         if (wasShown == DockShown) return;
 
-        if (wasShown)
+        if (wasShown) TravelToFraming();
+        else TravelToDock();
+    }
+
+    /// <summary>
+    /// Into translation docked: the capsule takes the place of the framing bar where it is, then
+    /// travels to the edge and arrives opened out beside the handle, which is up as it sets off.
+    /// </summary>
+    private void TravelToDock()
+    {
+        // Opened out on every arrival, whatever it was when it left for framing: the user has to see
+        // where it went.
+        _dock = RealtimeBarDockState.Open;
+
+        // Laid out here rather than at SetMode's clamp, which runs after a frame has been drawn: the
+        // capsule is narrower than the framing bar, and the right edge the resize holds is the one the
+        // framing bar had. Where it is then is where it would have floated, and so where undocking and
+        // the trip back to framing return to.
+        ApplySlide(0);
+        UpdateLayout();
+        _floatPosition = _position;
+        _floatRightEdge = RightEdge(_position);
+
+        // Not on screen yet: the first clamp puts it at the edge.
+        if (!_placed || !IsLoaded)
         {
-            LeaveDockLayout();
+            ArmAutoTuck(arriving: true);
             return;
         }
 
-        // Into translation docked: where the capsule would have floated is where undocking goes back
-        // to. Laid out and placed here rather than at SetMode's clamp, which runs after a frame has
-        // been drawn — a tucked-away bar would flash where it floated. Resizing the window draws it
-        // too, so nothing is shown through the layout; PlaceDocked shows what the dock has to show.
-        if (_placed && IsLoaded) SlideHost.Visibility = Visibility.Hidden;
-        UpdateLayout();
-        _floatPosition = _position;
-        PlaceDocked();
+        // From the first step, as for Dock: the bar passes under a pointer that is not pointing at it.
+        SetTakesMouse(false);
+
+        var (work, scale) = DockArea();
+        var centre = RealtimeBarDock.RestoreCentre(_dockTop, work, scale, BarCentre());
+        _dockTop ??= RealtimeBarDock.StoreCentre(centre, work, scale);
+        var handle = RealtimeBarDock.HandleRect(work, centre, scale);
+        ShowHandle(handle, scale);
+
+        var from = RightEdge(_position);
+        var to = RightEdge(RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale));
+
+        Animate(RealtimeBarDock.MoveDuration, t => StepBarRightEdge(RealtimeBarDock.Lerp(from, to, t)), () =>
+        {
+            // Worked out again, in case the bar's chrome changed on the way.
+            MoveBarToHandle();
+            ApplySlide(0);
+            SetTakesMouse(true);
+
+            // Shown where it went, then out of the way unless the user reaches for it.
+            ArmAutoTuck(arriving: true);
+        });
+    }
+
+    /// <summary>
+    /// Out of translation docked into framing: the capsule slides out of the handle if it was tucked
+    /// away, travels back to where it floated with the handle gone, and only there becomes the framing
+    /// bar — the trip into translation backwards.
+    /// </summary>
+    private void TravelToFraming()
+    {
+        DisarmAutoTuck();
+        var tucked = _dock == RealtimeBarDockState.Closed;
+
+        // The next trip in arrives opened out — see TravelToDock.
+        _dock = RealtimeBarDockState.Open;
+
+        if (!_placed || !IsLoaded)
+        {
+            LeaveDockLayout();
+            ShowModePanels();
+            return;
+        }
+
+        SetTakesMouse(false);
+        var back = _floatRightEdge ?? RightEdge(_floatPosition ?? _position);
+        var to = RightEdge(ClampedIntoScreen(
+            new System.Drawing.Point(back.X - ScreenGeometry.PhysicalBounds(this).Width, back.Y)));
+
+        void Travel()
+        {
+            // Framing has no handle: it goes as the bar sets off.
+            SyncHandleVisibility();
+            ApplySlide(0);
+
+            var from = RightEdge(_position);
+            Animate(RealtimeBarDock.MoveDuration, t => StepBarRightEdge(RealtimeBarDock.Lerp(from, to, t)), () =>
+            {
+                MoveBar(new System.Drawing.Point(to.X - ScreenGeometry.PhysicalBounds(this).Width, to.Y));
+                ShowModePanels();
+
+                // The framing bar is wider: laid out now, the resize holds the right edge the capsule
+                // came back to, which is the one the framing bar had when it left.
+                UpdateLayout();
+                SetTakesMouse(true);
+                ClampIntoScreen();
+            });
+        }
+
+        if (!tucked)
+        {
+            Travel();
+            return;
+        }
+
+        _handle?.SetOpen(true);
+        Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), Travel);
     }
 
     // ── The handle ────────────────────────────────────────────────────────────────────────────
@@ -314,6 +438,7 @@ public partial class RealtimeControlWindow
             _handle = handle;
         }
 
+        _handleBounds = bounds;
         _handle.Place(bounds, scale);
         _handle.SetOpen(_dock == RealtimeBarDockState.Open);
         _handle.SetArrowBrush(_dotBrushKey);
@@ -404,6 +529,7 @@ public partial class RealtimeControlWindow
 
     private void CloseDock()
     {
+        DisarmAutoTuck();
         StopMotion();
         FlushDockChanged();
         _handle?.Close();
@@ -425,8 +551,84 @@ public partial class RealtimeControlWindow
 
     private void RaiseDockChanged()
     {
-        var (docked, open) = RealtimeBarDock.ToSettings(_dock);
-        DockChanged?.Invoke(this, new RealtimeBarDockChange(docked, open, _dockTop));
+        DockChanged?.Invoke(this, new RealtimeBarDockChange(RealtimeBarDock.ToSettings(_dock), _dockTop));
+    }
+
+    // ── Tucking itself away ───────────────────────────────────────────────────────────────────
+
+    // How often the pointer is looked at while a tuck is waited for: often enough that the delays are
+    // kept to within a frame or two, and only while the bar is opened out at the edge.
+    private static readonly TimeSpan AutoTuckLookInterval = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Starts waiting for the opened bar to be left alone — <see cref="RealtimeBarDock.ArrivalTuckDelay"/>
+    /// after arriving at the edge, <see cref="RealtimeBarDock.LeaveTuckDelay"/> after being opened from
+    /// the handle — and then tucks it away.
+    /// </summary>
+    private void ArmAutoTuck(bool arriving)
+    {
+        if (arriving) _autoTuck.Arrived();
+        else _autoTuck.Opened();
+
+        if (_autoTuckWatch is null)
+        {
+            _autoTuckWatch = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input)
+            {
+                Interval = AutoTuckLookInterval
+            };
+            _autoTuckWatch.Tick += (_, _) => WatchAutoTuck();
+        }
+
+        _autoTuckWatch.Start();
+    }
+
+    private void DisarmAutoTuck()
+    {
+        _autoTuck.Disarm();
+        _autoTuckWatch?.Stop();
+    }
+
+    /// <summary>
+    /// One look at the pointer for <see cref="RealtimeBarDockAutoTuck"/>. Polled rather than told by
+    /// the two windows' own enter and leave: the bar and its handle are separate windows with a gap
+    /// between them, and the bar stops taking the mouse while it moves.
+    /// </summary>
+    private void WatchAutoTuck()
+    {
+        if (!_autoTuck.Armed || _dock != RealtimeBarDockState.Open || !DockShown)
+        {
+            DisarmAutoTuck();
+            return;
+        }
+
+        // A slide or a trip under way is not the pointer leaving: the count waits for it to end.
+        if (_motion is not null) return;
+
+        // Anything hanging off the bar, a drag along the edge or a press not yet let go keeps it open —
+        // the press may be on the handle, or one that is about to open something.
+        var held = !_placed || !IsVisible
+            || _panel is not null || _appearance is not null || _profiles is not null || _framings is not null
+            || Labels.IsOpen
+            || _barDockDragging
+            || System.Windows.Forms.Control.MouseButtons != System.Windows.Forms.MouseButtons.None;
+
+        var pointerOn = !held && RealtimeBarDock.InTuckZone(
+            System.Windows.Forms.Control.MousePosition, PhysicalRect(RootChrome), _handleBounds);
+
+        if (_autoTuck.Update(_autoTuckClock.Elapsed, pointerOn, held)) TuckItselfAway();
+    }
+
+    /// <summary>Open → closed with nobody on the bar: the same slide into the handle as a click on it.</summary>
+    private void TuckItselfAway()
+    {
+        _autoTuckWatch?.Stop();
+        Log.Info("Realtime bar tucked itself away");
+
+        _dock = RealtimeBarDockState.Closed;
+        _handle?.SetOpen(false);
+        PutAwayForDock("bar tucked itself away");
+        SetTakesMouse(false);
+        Animate(RealtimeBarDock.SlideDuration, ApplySlide, () => ApplySlide(1));
     }
 
     // ── Geometry ──────────────────────────────────────────────────────────────────────────────
@@ -482,6 +684,17 @@ public partial class RealtimeControlWindow
         _position = position;
         ScreenGeometry.StepToPhysical(this, position.X, position.Y);
     }
+
+    // The trips between framing and the edge move the bar's top right corner rather than its window
+    // position: the text on the capsule can change on the way — 載入模型中… comes and goes as
+    // translation starts — and the width that changes with it is taken off the left end, with the
+    // right edge held (see OnWindowPosChanging). A trip worked out for the width it set off with
+    // would leave the bar short of the handle by the difference, and jump the rest at the end.
+    private System.Drawing.Point RightEdge(System.Drawing.Point position) =>
+        new(position.X + ScreenGeometry.PhysicalBounds(this).Width, position.Y);
+
+    private void StepBarRightEdge(System.Drawing.Point rightEdge) =>
+        StepBar(new System.Drawing.Point(rightEdge.X - ScreenGeometry.PhysicalBounds(this).Width, rightEdge.Y));
 
     /// <summary>
     /// Whether the mouse reaches the bar. Both halves: the window's style lets presses through to
