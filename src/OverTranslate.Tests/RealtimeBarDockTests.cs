@@ -436,6 +436,8 @@ public class RealtimeBarDockTests
     [Theory]
     [InlineData("private void Dock()")]
     [InlineData("private void Undock()")]
+    [InlineData("private void TravelToDock()")]
+    [InlineData("private void TravelToFraming()")]
     public void TheBarLetsGoOfTheMouseBeforeItTravels(string method)
     {
         var body = Body(method);
@@ -486,13 +488,56 @@ public class RealtimeBarDockTests
             0, body.IndexOf("handle.Hide()", StringComparison.Ordinal));
     }
 
-    /// <summary>Laying the capsule out resizes the window, which draws it where it floated.</summary>
+    /// <summary>
+    /// Into translation docked, the capsule is laid out where the framing bar was — that is where it
+    /// floats, and where it comes back to — and travels to the edge from there rather than appearing
+    /// on it.
+    /// </summary>
     [Fact]
-    public void NothingIsShownWhileTheBarIsLaidOutForItsEdge()
+    public void StartingTranslationDockedTravelsFromWhereTheBarFloated()
     {
-        var body = Body("private void ApplyModeToDock(bool wasShown)");
+        var body = Body("private void TravelToDock()");
 
-        Assert.InRange(body.IndexOf("SlideHost.Visibility = Visibility.Hidden", StringComparison.Ordinal),
-            0, body.IndexOf("UpdateLayout();", StringComparison.Ordinal));
+        var layout = body.IndexOf("UpdateLayout();", StringComparison.Ordinal);
+        var kept = body.IndexOf("_floatPosition = _position;", StringComparison.Ordinal);
+        var travel = body.IndexOf("Animate(RealtimeBarDock.MoveDuration", StringComparison.Ordinal);
+
+        Assert.InRange(layout, 0, kept);
+        Assert.InRange(kept, 0, travel);
+        Assert.InRange(body.IndexOf("ShowHandle(handle, scale);", StringComparison.Ordinal), 0, travel);
+        Assert.DoesNotContain("PlaceDocked()", body);
+        Assert.Contains("_dock = RealtimeBarDockState.Open;", body);
+    }
+
+    /// <summary>
+    /// Back to framing, the capsule travels back first and only becomes the framing bar where it ends;
+    /// tucked away, it slides out of the handle before it sets off.
+    /// </summary>
+    [Fact]
+    public void BackToFramingTheCapsuleTravelsBackBeforeItChanges()
+    {
+        var body = Body("private void TravelToFraming()");
+
+        var travel = body.IndexOf("Animate(RealtimeBarDock.MoveDuration", StringComparison.Ordinal);
+        Assert.InRange(travel, 0, body.LastIndexOf("ShowModePanels();", StringComparison.Ordinal));
+        Assert.Contains("Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), Travel);", body);
+    }
+
+    /// <summary>
+    /// The clamp queued by a mode switch would end a trip to the edge at once — a docked clamp places
+    /// the bar against its handle — so it leaves a bar that is travelling alone.
+    /// </summary>
+    [Fact]
+    public void TheModeSwitchClampLeavesATripAlone()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            StringsParityTests.ProjectDirectory(), "Views", "Realtime", "RealtimeControlWindow.xaml.cs"))
+            .Replace("\r\n", "\n");
+        var start = source.IndexOf("public void SetMode(RealtimeControlMode mode)", StringComparison.Ordinal);
+        var body = source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+
+        Assert.InRange(body.IndexOf("FinishMotion();", StringComparison.Ordinal),
+            0, body.IndexOf("_mode = mode;", StringComparison.Ordinal));
+        Assert.Contains("if (_motion is null) ClampIntoScreen();", body);
     }
 }
