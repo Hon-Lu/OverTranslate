@@ -573,7 +573,7 @@ public class RealtimeBarDockTests
     public void TheArrivalDelayIsLongerThanTheLeavingOne()
     {
         Assert.Equal(TimeSpan.FromMilliseconds(750), RealtimeBarDock.ArrivalTuckDelay);
-        Assert.Equal(TimeSpan.FromMilliseconds(500), RealtimeBarDock.LeaveTuckDelay);
+        Assert.Equal(TimeSpan.FromMilliseconds(720), RealtimeBarDock.LeaveTuckDelay);
         Assert.True(RealtimeBarDock.ArrivalTuckDelay > RealtimeBarDock.LeaveTuckDelay);
     }
 

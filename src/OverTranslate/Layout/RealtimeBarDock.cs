@@ -62,7 +62,7 @@ internal static class RealtimeBarDock
     /// How long the opened bar waits after the pointer has left it and its handle before it tucks
     /// itself away. Longer than crossing the gap between the two takes.
     /// </summary>
-    public static readonly TimeSpan LeaveTuckDelay = TimeSpan.FromMilliseconds(500);
+    public static readonly TimeSpan LeaveTuckDelay = TimeSpan.FromMilliseconds(720);
 
     /// <summary>
     /// The dock a sitting starts in: docked bars come up opened out beside their handle, whatever the
