@@ -50,21 +50,29 @@ public class RealtimeBarDockTests
         Assert.Equal(RealtimeBarDockState.Floating, RealtimeBarDock.AfterShowFromTray(state));
 
     [Theory]
-    [InlineData(false, false, RealtimeBarDockState.Floating)]
-    [InlineData(false, true, RealtimeBarDockState.Floating)]
-    [InlineData(true, false, RealtimeBarDockState.Closed)]
-    [InlineData(true, true, RealtimeBarDockState.Open)]
-    public void TheSettingsPairReadsAsOneState(bool docked, bool open, RealtimeBarDockState expected) =>
-        Assert.Equal(expected, RealtimeBarDock.FromSettings(docked, open));
+    [InlineData(false, RealtimeBarDockState.Floating)]
+    [InlineData(true, RealtimeBarDockState.Open)]
+    public void ADockedBarStartsOpenedOut(bool docked, RealtimeBarDockState expected) =>
+        Assert.Equal(expected, RealtimeBarDock.FromSettings(docked));
 
     [Theory]
-    [InlineData(RealtimeBarDockState.Floating)]
-    [InlineData(RealtimeBarDockState.Closed)]
-    [InlineData(RealtimeBarDockState.Open)]
-    public void AStateSurvivesTheSettingsFile(RealtimeBarDockState state)
+    [InlineData(RealtimeBarDockState.Floating, RealtimeBarDockState.Floating)]
+    [InlineData(RealtimeBarDockState.Closed, RealtimeBarDockState.Open)]
+    [InlineData(RealtimeBarDockState.Open, RealtimeBarDockState.Open)]
+    public void ASittingLeftTuckedAwayStartsTheNextOneOpenedOut(RealtimeBarDockState left, RealtimeBarDockState next) =>
+        Assert.Equal(next, RealtimeBarDock.FromSettings(RealtimeBarDock.ToSettings(left)));
+
+    /// <summary>
+    /// A file written before the tucked state stopped being kept — a sitting closed from Task Manager
+    /// while tucked away left ControlBarDockOpen false — still starts the bar opened out.
+    /// </summary>
+    [Fact]
+    public void AnOldFileLeftTuckedAwayStartsOpenedOut()
     {
-        var (docked, open) = RealtimeBarDock.ToSettings(state);
-        Assert.Equal(state, RealtimeBarDock.FromSettings(docked, open));
+        var settings = SettingsService.Parse("""{"Realtime":{"ControlBarDocked":true,"ControlBarDockOpen":false}}""");
+
+        Assert.Equal(RealtimeBarDockState.Open, RealtimeBarDock.FromSettings(settings.Realtime.ControlBarDocked));
+        Assert.DoesNotContain("ControlBarDockOpen", SettingsService.Serialize(settings));
     }
 
     // ── Settings ────────────────────────────────────────────────────────────────────────────────
@@ -75,7 +83,6 @@ public class RealtimeBarDockTests
         var settings = SettingsService.Parse("{}");
 
         Assert.False(settings.Realtime.ControlBarDocked);
-        Assert.False(settings.Realtime.ControlBarDockOpen);
         Assert.Null(settings.Realtime.ControlBarDockTop);
     }
 
@@ -84,13 +91,11 @@ public class RealtimeBarDockTests
     {
         var settings = new AppSettings();
         settings.Realtime.ControlBarDocked = true;
-        settings.Realtime.ControlBarDockOpen = true;
         settings.Realtime.ControlBarDockTop = 412.5;
 
         var read = SettingsService.Parse(SettingsService.Serialize(settings));
 
         Assert.True(read.Realtime.ControlBarDocked);
-        Assert.True(read.Realtime.ControlBarDockOpen);
         Assert.Equal(412.5, read.Realtime.ControlBarDockTop);
     }
 
@@ -104,7 +109,6 @@ public class RealtimeBarDockTests
         var settings = SettingsService.Parse("""{"Realtime":{"ControlBarCollapsed":true}}""");
 
         Assert.False(settings.Realtime.ControlBarDocked);
-        Assert.False(settings.Realtime.ControlBarDockOpen);
         Assert.DoesNotContain("ControlBarCollapsed", SettingsService.Serialize(settings));
     }
 

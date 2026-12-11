@@ -564,7 +564,7 @@ internal sealed class RealtimeSessionController
         control.FramingSkipRequested += (_, _) => SkipFraming();
         control.SetCompareDisplay(_compareDisplay);
         var realtime = SettingsService.Instance.Current.Realtime;
-        control.SetDock(realtime.ControlBarDocked, realtime.ControlBarDockOpen, realtime.ControlBarDockTop);
+        control.SetDock(realtime.ControlBarDocked, realtime.ControlBarDockTop);
         control.DockChanged += (_, dock) => SaveControlBarDock(dock);
         control.LanguagesChangeRequested += (_, pair) => ChangeLanguages(pair.Source, pair.Target);
         control.ProviderChangeRequested += (_, provider) => ChangeProvider(provider);
@@ -1514,11 +1514,9 @@ internal sealed class RealtimeSessionController
         var settings = SettingsService.Instance;
         var realtime = settings.Current.Realtime;
         if (realtime.ControlBarDocked == dock.Docked &&
-            realtime.ControlBarDockOpen == dock.Open &&
             realtime.ControlBarDockTop == dock.Top) return;
 
         realtime.ControlBarDocked = dock.Docked;
-        realtime.ControlBarDockOpen = dock.Open;
         realtime.ControlBarDockTop = dock.Top;
         settings.Save();
     }

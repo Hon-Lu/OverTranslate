@@ -51,13 +51,24 @@ internal static class RealtimeBarDock
     /// <summary>The bar sliding out of the handle or back into it.</summary>
     public static readonly TimeSpan SlideDuration = TimeSpan.FromMilliseconds(220);
 
-    public static RealtimeBarDockState FromSettings(bool docked, bool open) =>
-        !docked ? RealtimeBarDockState.Floating
-        : open ? RealtimeBarDockState.Open
-        : RealtimeBarDockState.Closed;
+    /// <summary>
+    /// The dock a sitting starts in: docked bars come up opened out beside their handle, whatever the
+    /// last sitting left — see <see cref="ToSettings"/> for why tucked away is not kept.
+    /// </summary>
+    public static RealtimeBarDockState FromSettings(bool docked) =>
+        docked ? RealtimeBarDockState.Open : RealtimeBarDockState.Floating;
 
-    public static (bool Docked, bool Open) ToSettings(RealtimeBarDockState state) =>
-        (state != RealtimeBarDockState.Floating, state == RealtimeBarDockState.Open);
+    /// <summary>
+    /// What of the dock is kept between sittings: whether it is docked, and nothing about whether it
+    /// is tucked away.
+    /// </summary>
+    /// <remarks>
+    /// A sitting that starts tucked away shows nothing but a faint handle on the edge, and a user
+    /// coming back to it often cannot find the bar. Keeping the tucked state let that happen whenever
+    /// a sitting ended without the bar being opened first — closed from Task Manager, or a crash —
+    /// so it is not kept at all, rather than written back open on the way out.
+    /// </remarks>
+    public static bool ToSettings(RealtimeBarDockState state) => state != RealtimeBarDockState.Floating;
 
     /// <summary>
     /// The dock button on the bar. Floating, it docks the bar and tucks it away; docked, the bar is

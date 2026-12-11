@@ -7,7 +7,7 @@ namespace OverTranslate.Views.Realtime;
 
 /// <summary>What the bar's dock is now, for the session to keep between sittings (#459).</summary>
 /// <param name="Top">The handle's height along the edge: DIP below the top of the work area.</param>
-public readonly record struct RealtimeBarDockChange(bool Docked, bool Open, double? Top);
+public readonly record struct RealtimeBarDockChange(bool Docked, double? Top);
 
 /// <summary>
 /// 停駐於右側 (#459): the running capsule docked to the right edge of its screen behind a handle,
@@ -66,10 +66,13 @@ public partial class RealtimeControlWindow
     /// <summary>The handle, for the session to hide with the bar while a capture stands it down.</summary>
     internal Window? DockHandle => _handle;
 
-    /// <summary>The dock as the last sitting left it. Takes effect when translation starts.</summary>
-    public void SetDock(bool docked, bool open, double? top)
+    /// <summary>
+    /// The dock as the last sitting left it — opened out, if docked (see RealtimeBarDock.FromSettings).
+    /// Takes effect when translation starts.
+    /// </summary>
+    public void SetDock(bool docked, double? top)
     {
-        _dock = RealtimeBarDock.FromSettings(docked, open);
+        _dock = RealtimeBarDock.FromSettings(docked);
         _dockTop = top;
         ApplyDockButton();
     }
@@ -425,8 +428,7 @@ public partial class RealtimeControlWindow
 
     private void RaiseDockChanged()
     {
-        var (docked, open) = RealtimeBarDock.ToSettings(_dock);
-        DockChanged?.Invoke(this, new RealtimeBarDockChange(docked, open, _dockTop));
+        DockChanged?.Invoke(this, new RealtimeBarDockChange(RealtimeBarDock.ToSettings(_dock), _dockTop));
     }
 
     // ── Geometry ──────────────────────────────────────────────────────────────────────────────
