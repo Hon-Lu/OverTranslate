@@ -128,6 +128,11 @@ public partial class RealtimePage : UserControl
     // would otherwise be a hundred writes.
     private bool _draggingOpacity;
 
+    // The same pair for 箭頭按鈕不透明度's slider. Syncing from the start: its floor is above the 0
+    // it is created at, so building the page already moves it, and that is not the user.
+    private bool _syncingDockHandleOpacity = true;
+    private bool _draggingDockHandleOpacity;
+
     // True while this page is putting the stored 顯示外觀 modes on their trays rather than the user
     // choosing one. Same failure as the two flags above, one control further on: checking a half
     // raises Checked, which would write back the value being restored.
@@ -160,6 +165,16 @@ public partial class RealtimePage : UserControl
                 _draggingOpacity = false;
                 PersistScrimOpacity();
             }));
+        DockHandleOpacitySlider.AddHandler(
+            Thumb.DragStartedEvent,
+            new DragStartedEventHandler((_, _) => _draggingDockHandleOpacity = true));
+        DockHandleOpacitySlider.AddHandler(
+            Thumb.DragCompletedEvent,
+            new DragCompletedEventHandler((_, _) =>
+            {
+                _draggingDockHandleOpacity = false;
+                PersistDockHandleOpacity();
+            }));
 
         // 文字大小's − ＋ box: each size it applies is written there and then — stepped, entered, or
         // the one a hold ends on — the same as the realtime bar's panel. The preview follows every
@@ -184,6 +199,7 @@ public partial class RealtimePage : UserControl
         BorderFixedRadio.Checked += BorderMode_Changed;
 
         SyncScrimOpacity();
+        SyncDockHandleOpacity();
         SyncFixedFontSize();
         RenderColours();
         RenderPauseHint();
@@ -327,6 +343,7 @@ public partial class RealtimePage : UserControl
         ApplyCaptureMode();
         if (_windowsLoaded) LoadWindows();
         SyncScrimOpacity();
+        SyncDockHandleOpacity();
         SyncFixedFontSize();
         RenderColours();
         RenderPauseHint();
@@ -856,6 +873,7 @@ public partial class RealtimePage : UserControl
     {
         ShowAppearanceModes(SettingsService.Instance.Current.Realtime);
         SyncScrimOpacity();
+        SyncDockHandleOpacity();
         SyncFixedFontSize();
         RenderColours();
     }
@@ -1037,6 +1055,38 @@ public partial class RealtimePage : UserControl
     private int CurrentScrimOpacity =>
         RealtimeSubtitleColors.ClampOpacity((int)Math.Round(ScrimOpacitySlider.Value));
 
+    /// <summary>
+    /// 箭頭按鈕不透明度, as 底色不透明度 above: the number on every step, the settings file at the end
+    /// of a drag or at once otherwise. A handle on the screen follows every step, stored or not;
+    /// putting the stored value back on the slider tells it too — see <see cref="SyncDockHandleOpacity"/>.
+    /// </summary>
+    private void DockHandleOpacitySlider_ValueChanged(
+        object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncingDockHandleOpacity) return;
+        SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
+
+        if (_draggingDockHandleOpacity) RenderColours();
+        else PersistDockHandleOpacity();
+    }
+
+    /// <summary>Puts the stored handle opacity on its slider without that reading as the user setting it.</summary>
+    private void SyncDockHandleOpacity()
+    {
+        _syncingDockHandleOpacity = true;
+        DockHandleOpacitySlider.Value = SettingsService.Instance.Current.Realtime.DockHandleOpacity;
+        _syncingDockHandleOpacity = false;
+        SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
+    }
+
+    private void PersistDockHandleOpacity() =>
+        Persist(s => s.Realtime.DockHandleOpacity = CurrentDockHandleOpacity);
+
+    /// <summary>What the handle opacity slider is showing — ahead of what is stored mid-drag.</summary>
+    private int CurrentDockHandleOpacity => Math.Clamp(
+        (int)Math.Round(DockHandleOpacitySlider.Value),
+        RealtimeSettings.MinDockHandleOpacity, RealtimeSettings.MaxDockHandleOpacity);
+
     /// <summary>Puts the stored size in 文字大小's box.</summary>
     private void SyncFixedFontSize() =>
         FixedFontSizeStepper.Value = SettingsService.Instance.Current.Realtime.FixedFontSize;
@@ -1064,6 +1114,7 @@ public partial class RealtimePage : UserControl
         var scrim = RealtimeSubtitleColors.Scrim(realtime.ScrimColor, opacity);
 
         ScrimOpacityValue.Text = $"{opacity}%";
+        DockHandleOpacityValue.Text = $"{CurrentDockHandleOpacity}%";
 
         var fixedFontMode = realtime.FontSizeMode == RealtimeFontSizeMode.Fixed;
         PreviewText.FontSize = fixedFontMode ? realtime.FixedFontSize : PreviewAutoFontSize;
@@ -1142,7 +1193,8 @@ public partial class RealtimePage : UserControl
         if (ColourPopup.OpenOn is { } open && (!open.IsEnabled || open.Visibility != Visibility.Visible))
             ColourPopup.IsOpen = false;
 
-        ResetAppearanceBtn.IsEnabled = !realtime.HasDefaultAppearance(opacity);
+        ResetAppearanceBtn.IsEnabled = !realtime.HasDefaultAppearance(
+            opacity, shownDockHandleOpacity: CurrentDockHandleOpacity);
     }
 
     /// <summary>

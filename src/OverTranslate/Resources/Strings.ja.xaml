@@ -395,6 +395,9 @@
     <sys:String x:Key="S.Realtime.ScrimColorMode">背景色の選び方</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacity">背景の不透明度</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacityHint">数値が大きいほど、訳文の背景が濃くなります。</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">矢印ボタンの不透明度</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">矢印ボタン</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">フローティングバーを右側にドッキングしたときに、画面の端に表示される矢印ボタンです。数値が大きいほど濃くなります。</sys:String>
     <sys:String x:Key="S.Realtime.ColorAuto">自動</sys:String>
     <sys:String x:Key="S.Realtime.ColorFixed">固定</sys:String>
     <sys:String x:Key="S.Realtime.Border">枠線</sys:String>
@@ -438,7 +441,7 @@
     <sys:String x:Key="S.Realtime.CollapseBar">フローティングバーを折りたたむ</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">フローティングバーを展開</sys:String>
     <sys:String x:Key="S.Realtime.DockBar">右側にドッキング</sys:String>
-    <sys:String x:Key="S.Realtime.DockOffHint">右側にドッキング：オンにすると、フローティングバーを画面の右端にドッキングします。矢印をクリックして展開または折りたたみます</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">右側にドッキング：オンにすると、フローティングバーを画面の右端にドッキングします。矢印ボタンをクリックして展開または折りたたみます</sys:String>
     <sys:String x:Key="S.Realtime.DockOnHint">右側にドッキング：オフにすると、フローティングバーを元の位置に戻します</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">「{0}」は見つかりません</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">範囲選択を止めて下のアプリを操作する</sys:String>

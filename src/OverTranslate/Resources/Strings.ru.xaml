@@ -388,6 +388,9 @@
     <sys:String x:Key="S.Realtime.ScrimColorMode">Режим цвета фона</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacity">Непрозрачность фона</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacityHint">Чем выше значение, тем плотнее фон под переводом.</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">Непрозрачность кнопки-стрелки</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">Кнопка-стрелка</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">Кнопка-стрелка у края экрана, когда плавающая панель закреплена справа. Чем выше значение, тем плотнее кнопка.</sys:String>
     <sys:String x:Key="S.Realtime.ColorAuto">Авто</sys:String>
     <sys:String x:Key="S.Realtime.ColorFixed">Свой</sys:String>
     <sys:String x:Key="S.Realtime.Border">Рамка</sys:String>
@@ -431,7 +434,7 @@
     <sys:String x:Key="S.Realtime.CollapseBar">Свернуть плавающую панель</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">Развернуть плавающую панель</sys:String>
     <sys:String x:Key="S.Realtime.DockBar">Закрепить справа</sys:String>
-    <sys:String x:Key="S.Realtime.DockOffHint">Закрепить справа: включите, чтобы закрепить плавающую панель у правого края экрана; щелкните стрелку, чтобы развернуть или свернуть её</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">Закрепить справа: включите, чтобы закрепить плавающую панель у правого края экрана; щелкните кнопку-стрелку, чтобы развернуть или свернуть её</sys:String>
     <sys:String x:Key="S.Realtime.DockOnHint">Закрепить справа: выключите, чтобы вернуть плавающую панель на прежнее место</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">По запросу «{0}» ничего не найдено</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">Приостановить выделение и работать с программой под ним</sys:String>

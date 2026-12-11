@@ -395,6 +395,9 @@
     <sys:String x:Key="S.Realtime.ScrimColorMode">배경 색 방식</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacity">배경 불투명도</sys:String>
     <sys:String x:Key="S.Realtime.ScrimOpacityHint">값이 클수록 번역문의 배경이 진해집니다.</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">화살표 버튼 불투명도</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">화살표 버튼</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">플로팅 바를 오른쪽에 도킹했을 때 화면 가장자리에 표시되는 화살표 버튼입니다. 값이 클수록 진해집니다.</sys:String>
     <sys:String x:Key="S.Realtime.ColorAuto">자동</sys:String>
     <sys:String x:Key="S.Realtime.ColorFixed">고정</sys:String>
     <sys:String x:Key="S.Realtime.Border">테두리</sys:String>
@@ -438,7 +441,7 @@
     <sys:String x:Key="S.Realtime.CollapseBar">플로팅 바 접기</sys:String>
     <sys:String x:Key="S.Realtime.ExpandBar">플로팅 바 펼치기</sys:String>
     <sys:String x:Key="S.Realtime.DockBar">오른쪽에 도킹</sys:String>
-    <sys:String x:Key="S.Realtime.DockOffHint">오른쪽에 도킹: 켜면 플로팅 바를 화면 오른쪽 가장자리에 도킹합니다. 화살표를 클릭해 펼치거나 접을 수 있습니다</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">오른쪽에 도킹: 켜면 플로팅 바를 화면 오른쪽 가장자리에 도킹합니다. 화살표 버튼을 클릭해 펼치거나 접을 수 있습니다</sys:String>
     <sys:String x:Key="S.Realtime.DockOnHint">오른쪽에 도킹: 끄면 플로팅 바를 원래 위치로 되돌립니다</sys:String>
     <sys:String x:Key="S.Realtime.LanguageNoMatch">“{0}”에 대한 결과가 없습니다</sys:String>
     <sys:String x:Key="S.Realtime.CrosshairOff">영역 선택을 멈추고 아래 화면 조작하기</sys:String>

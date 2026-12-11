@@ -1,4 +1,5 @@
 using OverTranslate.Models;
+using OverTranslate.Services;
 using OverTranslate.Views.Realtime;
 using Xunit;
 
@@ -24,6 +25,7 @@ public class RealtimeAppearanceTests
             BorderColor = "#FF453A",
             FontSizeMode = RealtimeFontSizeMode.Fixed,
             FixedFontSize = 30,
+            DockHandleOpacity = 70,
         };
         return realtime;
     }
@@ -99,5 +101,66 @@ public class RealtimeAppearanceTests
         Assert.True(realtime.HasDefaultAppearance());
         Assert.False(realtime.HasDefaultAppearance(shownOpacity: realtime.ScrimOpacity + 5));
         Assert.False(realtime.HasDefaultAppearance(shownFixedFontSize: realtime.FixedFontSize + 1));
+        Assert.False(realtime.HasDefaultAppearance(shownDockHandleOpacity: 80));
+    }
+
+    // ── 箭頭按鈕不透明度 ─────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void The_dock_handle_starts_fully_opaque()
+    {
+        Assert.Equal(100, new RealtimeSettings().DockHandleOpacity);
+        Assert.Equal(100, SettingsService.Parse("{}").Realtime.DockHandleOpacity);
+        Assert.Equal(100, SettingsService.Parse("{\"Realtime\":{}}").Realtime.DockHandleOpacity);
+    }
+
+    [Theory]
+    [InlineData(0, 50)]
+    [InlineData(20, 50)]
+    [InlineData(49, 50)]
+    [InlineData(-5, 50)]
+    [InlineData(50, 50)]
+    [InlineData(73, 73)]
+    [InlineData(100, 100)]
+    [InlineData(101, 100)]
+    [InlineData(150, 100)]
+    public void A_hand_edited_dock_handle_opacity_is_held_to_its_range_when_read(int written, int read)
+    {
+        var settings = SettingsService.Parse($"{{\"Realtime\":{{\"DockHandleOpacity\":{written}}}}}");
+
+        Assert.Equal(read, settings.Realtime.DockHandleOpacity);
+    }
+
+    [Theory]
+    [InlineData(0, 50)]
+    [InlineData(200, 100)]
+    public void Any_other_write_is_held_to_the_same_range(int written, int stored)
+    {
+        var realtime = new RealtimeSettings { DockHandleOpacity = written };
+
+        Assert.Equal(stored, realtime.DockHandleOpacity);
+    }
+
+    [Fact]
+    public void The_dock_handle_opacity_survives_a_save_and_a_load()
+    {
+        var settings = new AppSettings();
+        settings.Realtime.DockHandleOpacity = 65;
+
+        var back = SettingsService.Parse(SettingsService.Serialize(settings));
+
+        Assert.Equal(65, back.Realtime.DockHandleOpacity);
+    }
+
+    [Fact]
+    public void Reset_puts_the_dock_handle_back_to_fully_opaque()
+    {
+        var realtime = new RealtimeSettings { DockHandleOpacity = 60 };
+
+        Assert.False(realtime.HasDefaultAppearance());
+        realtime.ResetAppearance();
+
+        Assert.Equal(100, realtime.DockHandleOpacity);
+        Assert.True(realtime.HasDefaultAppearance());
     }
 }
