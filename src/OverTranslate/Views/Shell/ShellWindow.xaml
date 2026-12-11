@@ -112,7 +112,11 @@
                      Two faces in one slot. Normally a quiet glyph styled as the pin beside it; once
                      UpdateNotifier holds a release, an accent pill naming the version, there for
                      good. Either one opens the same card, so the slot always does the same thing.
-                     The grid is what the card is placed against, so it stays put across the swap. -->
+                     The grid is what the card is placed against, so it stays put across the swap.
+
+                     The pill sits 2 below the caption glyphs' line on purpose: the page card starts
+                     4 under this strip, so centred on the strip it had 5 above it and 9 below and
+                     read as riding high. The top margin of 4 evens that to 7 and 7. -->
                 <Grid x:Name="UpdateSlot">
                     <Button x:Name="UpdateCardBtn"
                             Style="{StaticResource WindowCaptionButton}"
@@ -124,7 +128,7 @@
                             Click="UpdateSlot_Click"/>
                     <Button x:Name="UpdatePillBtn"
                             Style="{StaticResource TitleBarUpdatePill}"
-                            Margin="0,0,6,0"
+                            Margin="0,4,6,0"
                             VerticalAlignment="Center"
                             Visibility="Collapsed"
                             RenderTransformOrigin="0.5,0.5"
