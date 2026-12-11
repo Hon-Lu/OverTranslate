@@ -297,7 +297,7 @@
                                   StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round"
                                   VerticalAlignment="Center"
-                                  HorizontalAlignment="Left"
+                                  HorizontalAlignment="Center"
                                   Margin="0,0,10,0">
                                 <Path.LayoutTransform>
                                     <ScaleTransform ScaleX="0.8889" ScaleY="0.8889"/>
