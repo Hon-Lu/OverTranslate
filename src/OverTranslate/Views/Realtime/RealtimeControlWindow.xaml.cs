@@ -598,6 +598,9 @@ public partial class RealtimeControlWindow : Window
 
     public void SetMode(RealtimeControlMode mode)
     {
+        // A trip to or from the edge still under way ends where it was going, in the mode it was for.
+        FinishMotion();
+
         var dockWasShown = DockShown;
         _mode = mode;
         ClosePanel($"mode {mode}");
@@ -605,8 +608,10 @@ public partial class RealtimeControlWindow : Window
         CloseProfiles();
         CloseFramings();
         Labels.Hide();
-        EditPanel.Visibility = mode == RealtimeControlMode.Edit ? Visibility.Visible : Visibility.Collapsed;
-        RunPanel.Visibility = mode == RealtimeControlMode.Running ? Visibility.Visible : Visibility.Collapsed;
+
+        // Leaving the edge for framing, the capsule travels back first and changes when it gets there
+        // — see ApplyModeToDock.
+        if (!(dockWasShown && !DockShown)) ShowModePanels();
 
         // Both modes are entered by the session doing something — framing or starting — and neither
         // is a paused one. Going back to edit mode from a paused session is the case this covers.
@@ -630,8 +635,18 @@ public partial class RealtimeControlWindow : Window
         ApplyModeToDock(dockWasShown);
 
         // The capsule is far narrower than the bar, so the window's size changes under a position
-        // that was valid for the other mode.
-        Dispatcher.BeginInvoke(new Action(ClampIntoScreen), DispatcherPriority.Loaded);
+        // that was valid for the other mode. Not while the bar is travelling to or from the edge:
+        // the trip places it when it gets there, and a docked clamp would end it at once.
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_motion is null) ClampIntoScreen();
+        }), DispatcherPriority.Loaded);
+    }
+
+    private void ShowModePanels()
+    {
+        EditPanel.Visibility = _mode == RealtimeControlMode.Edit ? Visibility.Visible : Visibility.Collapsed;
+        RunPanel.Visibility = _mode == RealtimeControlMode.Running ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>

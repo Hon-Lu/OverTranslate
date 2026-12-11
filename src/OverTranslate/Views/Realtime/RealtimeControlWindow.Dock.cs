@@ -276,26 +276,110 @@ public partial class RealtimeControlWindow
 
     /// <summary>
     /// A switch between framing and translating, for the dock: framing floats, so a docked bar
-    /// leaves the edge for it and goes back when translation starts.
+    /// travels from where it floated to the edge as translation starts, and back the same way for
+    /// framing — never a jump, so the user sees where it went and where it will come back. Back to
+    /// framing, the capsule stays up for the trip and the framing bar is put up where it ends.
     /// </summary>
     private void ApplyModeToDock(bool wasShown)
     {
         if (wasShown == DockShown) return;
 
-        if (wasShown)
+        if (wasShown) TravelToFraming();
+        else TravelToDock();
+    }
+
+    /// <summary>
+    /// Into translation docked: the capsule takes the place of the framing bar where it is, then
+    /// travels to the edge and arrives opened out beside the handle, which is up as it sets off.
+    /// </summary>
+    private void TravelToDock()
+    {
+        // Opened out on every arrival, whatever it was when it left for framing: the user has to see
+        // where it went.
+        _dock = RealtimeBarDockState.Open;
+
+        // Laid out here rather than at SetMode's clamp, which runs after a frame has been drawn: the
+        // capsule is narrower than the framing bar, and the right edge the resize holds is the one the
+        // framing bar had. Where it is then is where it would have floated, and so where undocking and
+        // the trip back to framing return to.
+        ApplySlide(0);
+        UpdateLayout();
+        _floatPosition = _position;
+
+        // Not on screen yet: the first clamp puts it at the edge.
+        if (!_placed || !IsLoaded) return;
+
+        // From the first step, as for Dock: the bar passes under a pointer that is not pointing at it.
+        SetTakesMouse(false);
+
+        var (work, scale) = DockArea();
+        var centre = RealtimeBarDock.RestoreCentre(_dockTop, work, scale, BarCentre());
+        _dockTop ??= RealtimeBarDock.StoreCentre(centre, work, scale);
+        var handle = RealtimeBarDock.HandleRect(work, centre, scale);
+        ShowHandle(handle, scale);
+
+        var from = _position;
+        var to = RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale);
+
+        Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        {
+            // Worked out again: the bar's width may have changed with its text on the way.
+            MoveBarToHandle();
+            ApplySlide(0);
+            SetTakesMouse(true);
+        });
+    }
+
+    /// <summary>
+    /// Out of translation docked into framing: the capsule slides out of the handle if it was tucked
+    /// away, travels back to where it floated with the handle gone, and only there becomes the framing
+    /// bar — the trip into translation backwards.
+    /// </summary>
+    private void TravelToFraming()
+    {
+        var tucked = _dock == RealtimeBarDockState.Closed;
+
+        // The next trip in arrives opened out — see TravelToDock.
+        _dock = RealtimeBarDockState.Open;
+
+        if (!_placed || !IsLoaded)
         {
             LeaveDockLayout();
+            ShowModePanels();
             return;
         }
 
-        // Into translation docked: where the capsule would have floated is where undocking goes back
-        // to. Laid out and placed here rather than at SetMode's clamp, which runs after a frame has
-        // been drawn — a tucked-away bar would flash where it floated. Resizing the window draws it
-        // too, so nothing is shown through the layout; PlaceDocked shows what the dock has to show.
-        if (_placed && IsLoaded) SlideHost.Visibility = Visibility.Hidden;
-        UpdateLayout();
-        _floatPosition = _position;
-        PlaceDocked();
+        SetTakesMouse(false);
+        var to = ClampedIntoScreen(_floatPosition ?? _position);
+
+        void Travel()
+        {
+            // Framing has no handle: it goes as the bar sets off.
+            SyncHandleVisibility();
+            ApplySlide(0);
+
+            var from = _position;
+            Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+            {
+                MoveBar(to);
+                ShowModePanels();
+
+                // The framing bar is wider: laid out now, the resize holds the right edge the capsule
+                // came back to, which is the one the framing bar had when it left.
+                UpdateLayout();
+                SetTakesMouse(true);
+                ClampIntoScreen();
+            });
+        }
+
+        if (!tucked)
+        {
+            Travel();
+            return;
+        }
+
+        _handle?.SetOpen(true);
+        Animate(RealtimeBarDock.SlideDuration, t => ApplySlide(1 - t), Travel);
     }
 
     // ── The handle ────────────────────────────────────────────────────────────────────────────
