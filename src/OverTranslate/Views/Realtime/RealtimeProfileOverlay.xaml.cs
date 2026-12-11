@@ -485,9 +485,6 @@ public partial class RealtimeProfileOverlay : UserControl
             case ProfileParam.HideWhileScrolling:
                 row.Check!.IsChecked = filled.HideWhileScrolling != false;
                 return;
-            case ProfileParam.WaitForTyping:
-                row.Check!.IsChecked = filled.WaitForTyping != false;
-                return;
             case ProfileParam.FilterNumbersAndAbbreviations:
                 row.Check!.IsChecked = filled.FilterNumbersAndAbbreviations != false;
                 return;
@@ -546,7 +543,6 @@ public partial class RealtimeProfileOverlay : UserControl
         Add(LayoutGroup, BuildAlignRow());
         Add(FilterGroup, BuildRow(ProfileParam.FilterNumbersAndAbbreviations, "S.Realtime.ProfileFilterNumbers", "S.Realtime.ProfileFilterNumbersHint"));
         Add(TimingGroup, BuildRow(ProfileParam.SettleSeconds, "S.Realtime.ProfileSettle", "S.Realtime.ProfileSettleHint"));
-        Add(TimingGroup, BuildRow(ProfileParam.WaitForTyping, "S.Realtime.ProfileWaitForTyping", "S.Realtime.ProfileWaitForTypingHint"));
         Add(TimingGroup, BuildRow(ProfileParam.ClearAfterEmptyReads, "S.Realtime.ProfileKeep", "S.Realtime.ProfileKeepHint"));
         Add(TimingGroup, BuildRow(ProfileParam.HideWhileScrolling, "S.Realtime.ProfileHideWhileScrolling", "S.Realtime.ProfileHideWhileScrollingHint"));
         Add(RecognitionGroup, BuildRow(ProfileParam.DetectorPercent, "S.Realtime.ProfileDetector", "S.Realtime.ProfileDetectorHint"));
@@ -766,16 +762,13 @@ public partial class RealtimeProfileOverlay : UserControl
             tick.SetResourceReference(StyleProperty, "ToggleSwitch");
             tick.SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, nameKey);
             bool hide = param == ProfileParam.HideWhileScrolling;
-            bool typing = param == ProfileParam.WaitForTyping;
-            System.Windows.Automation.AutomationProperties.SetAutomationId(tick,
-                filter ? "FilterCheck" : hide ? "HideScrollCheck" : typing ? "WaitForTypingCheck" : "KeepCheck");
+            System.Windows.Automation.AutomationProperties.SetAutomationId(tick, filter ? "FilterCheck" : hide ? "HideScrollCheck" : "KeepCheck");
             RoutedEventHandler changed = (_, _) =>
             {
                 if (_syncing) return;
                 bool on = tick.IsChecked == true;
                 if (filter) Commit(profile => profile.FilterNumbersAndAbbreviations = on, param);
                 else if (hide) Commit(profile => profile.HideWhileScrolling = on, param);
-                else if (typing) Commit(profile => profile.WaitForTyping = on, param);
                 else Commit(profile => profile.ClearAfterEmptyReads = on
                     ? RealtimeProfile.MinClearAfterEmptyReads
                     : RealtimeProfile.MaxClearAfterEmptyReads, param);

@@ -569,8 +569,6 @@
     <sys:String x:Key="S.Realtime.ProfileSettleAutoTip">No wait for passages; about 0.15 s for separate text.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSettleNone">No wait</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSeconds">About {0} s</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTyping">Translate once text finishes typing out</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTypingHint">When text appears letter by letter (such as the typing effect in dialogue games), translation waits until the text has finished appearing, which reduces the number of translations. Text that appears all at once is not affected.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">Clear translation as soon as source text disappears</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">The translation is cleared as soon as the source text disappears. In some situations it may briefly flicker.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">Hide translation while scrolling</sys:String>

@@ -515,8 +515,8 @@ public class RealtimeProfileEditingTests
     public void TheTimingValuesAndTheFilterApplyToVerticalText_TheRestDoNot()
     {
         var both = RealtimeProfileEditing.All.Where(param => !RealtimeProfileEditing.IsHorizontalOnly(param));
-        Assert.Equal([ProfileParam.FilterNumbersAndAbbreviations, ProfileParam.SettleSeconds, ProfileParam.WaitForTyping,
-            ProfileParam.ClearAfterEmptyReads, ProfileParam.HideWhileScrolling], both);
+        Assert.Equal([ProfileParam.FilterNumbersAndAbbreviations, ProfileParam.SettleSeconds, ProfileParam.ClearAfterEmptyReads,
+            ProfileParam.HideWhileScrolling], both);
     }
 
     // ── 滾動時隱藏譯文 (#452) ──
@@ -561,51 +561,5 @@ public class RealtimeProfileEditingTests
 
         Assert.Null(tidy.HideWhileScrolling);
         Assert.False(RealtimeProfileEditing.IsModified(tidy, ProfileParam.HideWhileScrolling));
-    }
-
-    // ── 文字逐字顯示完畢後再翻譯 ──
-
-    [Fact]
-    public void WaitForTyping_IsATickOnEveryDirection_RightAfterTheSettleRow()
-    {
-        Assert.True(RealtimeProfileEditing.IsTick(ProfileParam.WaitForTyping));
-        Assert.False(RealtimeProfileEditing.IsHorizontalOnly(ProfileParam.WaitForTyping));
-        Assert.Contains(ProfileParam.WaitForTyping, RealtimeProfileEditing.Shown);
-        Assert.DoesNotContain(ProfileParam.WaitForTyping, RealtimeProfileEditing.Advanced);
-        var all = RealtimeProfileEditing.All.ToList();
-        Assert.Equal(all.IndexOf(ProfileParam.SettleSeconds) + 1, all.IndexOf(ProfileParam.WaitForTyping));
-    }
-
-    [Fact]
-    public void WaitForTyping_TurnedOffCountsAsModifiedAndClearsBack()
-    {
-        var mode = Custom("a", "Mine", RealtimePresets.SubtitleId);
-        Assert.Equal(0, RealtimeProfileEditing.ModifiedCount(mode));
-
-        mode.WaitForTyping = false;
-        var tidy = RealtimeProfileEditing.WithoutTemplateValues(mode);
-        Assert.False(tidy.WaitForTyping);
-        Assert.True(RealtimeProfileEditing.IsSet(tidy, ProfileParam.WaitForTyping));
-        Assert.True(RealtimeProfileEditing.IsModified(tidy, ProfileParam.WaitForTyping));
-        Assert.Equal(1, RealtimeProfileEditing.ModifiedCount(tidy));
-
-        RealtimeProfileEditing.Clear(tidy, ProfileParam.WaitForTyping);
-        Assert.Null(tidy.WaitForTyping);
-        Assert.Equal(0, RealtimeProfileEditing.ModifiedCount(tidy));
-
-        mode.WaitForTyping = false;
-        Assert.Null(RealtimeProfileEditing.ResetAll(mode).WaitForTyping);
-    }
-
-    [Fact]
-    public void WaitForTyping_TurnedBackOnIsStoredAsFollowingThePreset()
-    {
-        var mode = Custom("a", "Mine");
-        mode.WaitForTyping = true;   // what every preset holds
-
-        var tidy = RealtimeProfileEditing.WithoutTemplateValues(mode);
-
-        Assert.Null(tidy.WaitForTyping);
-        Assert.False(RealtimeProfileEditing.IsModified(tidy, ProfileParam.WaitForTyping));
     }
 }

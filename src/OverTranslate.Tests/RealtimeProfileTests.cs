@@ -31,7 +31,6 @@ public class RealtimeProfileTests
         Assert.Equal(layout, profile.Layout);
         Assert.Equal(RealtimeRegionState.EmptyPassesBeforeClearing, profile.ClearAfterEmptyReads);
         Assert.True(profile.HideWhileScrolling);
-        Assert.True(profile.WaitForTyping);
         Assert.Same(AutoRules.Default, profile.Auto);
         Assert.Same(GroupingProfile.Realtime, profile.PanelGrouping);
         Assert.Equal(0, profile.IgnoreSmallFraction);
@@ -188,37 +187,6 @@ public class RealtimeProfileTests
     /// 滾動時隱藏譯文 only changes what is drawn, so a change of it alone does not start a block's
     /// loop again — the follow is told instead.
     /// </summary>
-    /// <summary>
-    /// 文字逐字顯示完畢後再翻譯: on in every preset; a mode follows the preset unless it turned it off.
-    /// </summary>
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void WaitForTyping_FollowsThePresetUnlessSet(bool? stored, bool resolved)
-    {
-        foreach (var preset in RealtimePresets.All)
-        {
-            Assert.True(preset.WaitForTyping);
-            Assert.True(ResolvedProfile.Resolve(preset.Id, []).WaitForTyping);
-            var mode = new RealtimeProfile { Id = "mine", BasedOn = preset.Id, WaitForTyping = stored };
-            Assert.Equal(resolved, mode.Filled().WaitForTyping);
-            Assert.Equal(resolved, ResolvedProfile.Resolve(mode).WaitForTyping);
-        }
-    }
-
-    /// <summary>
-    /// The hold lives in the block's loop, so a change of 文字逐字顯示完畢後再翻譯 starts the block
-    /// again rather than leaving a line held half way.
-    /// </summary>
-    [Fact]
-    public void WaitForTyping_ReadsDifferently()
-    {
-        var off = ResolvedProfile.Resolve(new RealtimeProfile { Id = "standard", WaitForTyping = false });
-        Assert.False(off.WaitForTyping);
-        Assert.False(off.ReadsLike(ResolvedProfile.Standard));
-    }
-
     [Fact]
     public void HideWhileScrolling_AloneReadsLikeTheModeItCameFrom()
     {

@@ -140,18 +140,6 @@ public sealed class RealtimeProfile
     public bool? HideWhileScrolling { get; set; }
 
     /// <summary>
-    /// 文字逐字顯示完畢後再翻譯: true to hold back a line while it is still being typed out and send
-    /// it once it stops, false to send every reading as it comes, as 即時翻譯 did before. Every
-    /// preset holds true.
-    /// </summary>
-    /// <remarks>
-    /// A file written before the switch existed has no value here and follows the preset, so it
-    /// reads as on. Both directions of text: the hold is decided on the lines read, before they are
-    /// sent — see Services.Realtime.RealtimeTypingHold.
-    /// </remarks>
-    public bool? WaitForTyping { get; set; }
-
-    /// <summary>
     /// 辨識解析度's 自動｜手動: true for 自動, false for <see cref="DetectorPercent"/>. Kept apart
     /// from the percentage as <see cref="SettleAutomatic"/> is from its seconds.
     /// </summary>
@@ -221,7 +209,6 @@ public sealed class RealtimeProfile
             ClearAfterEmptyReads = Math.Clamp(
                 ClearAfterEmptyReads ?? template.ClearAfterEmptyReads!.Value, MinClearAfterEmptyReads, MaxClearAfterEmptyReads),
             HideWhileScrolling = HideWhileScrolling ?? template.HideWhileScrolling,
-            WaitForTyping = WaitForTyping ?? template.WaitForTyping,
             DetectorAutomatic = StoredDetectorAutomatic ?? template.DetectorAutomatic,
             DetectorPercent = OwnDetectorPercent is { } percent
                 ? Math.Clamp(percent, MinDetectorPercent, MaxDetectorPercent)
@@ -401,7 +388,6 @@ public static class RealtimePresets
             SettleSeconds = id == SubtitleId ? 0 : ItemsSettleSeconds,
             ClearAfterEmptyReads = RealtimeProfile.MaxClearAfterEmptyReads,
             HideWhileScrolling = true,
-            WaitForTyping = true,
             DetectorAutomatic = id == StandardId,
             DetectorPercent = id == InterfaceId ? PanelPercent : StripPercent,
             IgnoreSmallPercent = 0,

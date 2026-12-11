@@ -557,31 +557,22 @@ public class SettingsParsingTests
     }
 
     /// <summary>
-    /// 文字逐字顯示完畢後再翻譯: a file from before it has no value, and reads as the preset's — on;
-    /// a mode that turned it off keeps it off, and writing the settings back keeps it so.
+    /// 文字逐字顯示完畢後再翻譯 was a mode setting in 2.15.0 and is gone: a file written then still
+    /// reads, every other value in its modes kept, and the old value is not written back.
     /// </summary>
     [Fact]
-    public void WaitForTyping_MissingReadsAsOnAndOffIsKept()
+    public void WaitForTyping_LeftInAFileFrom2_15_0_IsIgnored()
     {
         var settings = SettingsService.Parse(
             """
-            {"Realtime":{"Profiles":[{"Id":"a","Name":"A","BasedOn":"standard","HideWhileScrolling":false},
-                                     {"Id":"b","Name":"B","BasedOn":"interface","WaitForTyping":false}]}}
+            {"Realtime":{"Profiles":[{"Id":"a","Name":"A","BasedOn":"standard","WaitForTyping":true},
+                                     {"Id":"b","Name":"B","BasedOn":"subtitle","WaitForTyping":false,"HideWhileScrolling":false}]}}
             """);
 
-        var old = settings.Realtime.Profiles.Single(profile => profile.Id == "a");
-        Assert.Null(old.WaitForTyping);
-        Assert.True(old.Filled().WaitForTyping);
-        Assert.True(settings.Realtime.ResolveProfile("a").WaitForTyping);
-        Assert.True(settings.Realtime.ResolveProfile(RealtimePresets.StandardId).WaitForTyping);
-
-        var off = settings.Realtime.Profiles.Single(profile => profile.Id == "b");
-        Assert.False(off.WaitForTyping);
-        Assert.Equal(ResolvedProfile.Interface with { Id = "b", WaitForTyping = false }, settings.Realtime.ResolveProfile("b"));
-
-        var again = SettingsService.Parse(SettingsService.Serialize(settings));
-        Assert.False(again.Realtime.Profiles.Single(profile => profile.Id == "b").WaitForTyping);
-        Assert.Null(again.Realtime.Profiles.Single(profile => profile.Id == "a").WaitForTyping);
+        Assert.Equal(["a", "b"], settings.Realtime.Profiles.Select(profile => profile.Id));
+        Assert.Equal(ResolvedProfile.Standard with { Id = "a" }, settings.Realtime.ResolveProfile("a"));
+        Assert.Equal(ResolvedProfile.Subtitle with { Id = "b", HideWhileScrolling = false }, settings.Realtime.ResolveProfile("b"));
+        Assert.DoesNotContain("WaitForTyping", SettingsService.Serialize(settings));
     }
 
     /// <summary>

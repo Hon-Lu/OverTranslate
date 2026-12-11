@@ -589,8 +589,6 @@
     <sys:String x:Key="S.Realtime.ProfileSettleAutoTip">整段文字不等待；零散文字約等 0.15 秒。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSettleNone">不等待</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSeconds">約 {0} 秒</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTyping">文字逐字顯示完畢後再翻譯</sys:String>
-    <sys:String x:Key="S.Realtime.ProfileWaitForTypingHint">文字以逐字效果顯示時（如對話遊戲的打字效果），會等文字顯示完畢後再進行翻譯，可減少翻譯次數；直接顯示的文字則不受此影響。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeep">原文消失後立即清除譯文</sys:String>
     <sys:String x:Key="S.Realtime.ProfileKeepHint">原文消失時會立即清除譯文；部分情境下譯文可能會發生短暫閃爍。</sys:String>
     <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">滾動時隱藏譯文</sys:String>
