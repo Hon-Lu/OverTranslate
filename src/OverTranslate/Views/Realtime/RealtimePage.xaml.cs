@@ -128,8 +128,9 @@ public partial class RealtimePage : UserControl
     // would otherwise be a hundred writes.
     private bool _draggingOpacity;
 
-    // The same pair for 箭頭按鈕不透明度's slider.
-    private bool _syncingDockHandleOpacity;
+    // The same pair for 箭頭按鈕不透明度's slider. Syncing from the start: its floor is above the 0
+    // it is created at, so building the page already moves it, and that is not the user.
+    private bool _syncingDockHandleOpacity = true;
     private bool _draggingDockHandleOpacity;
 
     // True while this page is putting the stored 顯示外觀 modes on their trays rather than the user
@@ -1056,15 +1057,14 @@ public partial class RealtimePage : UserControl
 
     /// <summary>
     /// 箭頭按鈕不透明度, as 底色不透明度 above: the number on every step, the settings file at the end
-    /// of a drag or at once otherwise. A handle on the screen follows every step, stored or not — so
-    /// the value is announced before the flag that holds back a write is looked at, and putting the
-    /// stored value back on the slider tells the handle the same.
+    /// of a drag or at once otherwise. A handle on the screen follows every step, stored or not;
+    /// putting the stored value back on the slider tells it too — see <see cref="SyncDockHandleOpacity"/>.
     /// </summary>
     private void DockHandleOpacitySlider_ValueChanged(
         object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
         if (_syncingDockHandleOpacity) return;
+        SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
 
         if (_draggingDockHandleOpacity) RenderColours();
         else PersistDockHandleOpacity();
@@ -1076,6 +1076,7 @@ public partial class RealtimePage : UserControl
         _syncingDockHandleOpacity = true;
         DockHandleOpacitySlider.Value = SettingsService.Instance.Current.Realtime.DockHandleOpacity;
         _syncingDockHandleOpacity = false;
+        SettingsService.Instance.NotifyRealtimeDockHandleOpacity(CurrentDockHandleOpacity);
     }
 
     private void PersistDockHandleOpacity() =>

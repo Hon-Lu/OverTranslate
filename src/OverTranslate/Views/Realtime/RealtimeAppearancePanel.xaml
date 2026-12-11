@@ -2,7 +2,6 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
-        xmlns:models="clr-namespace:OverTranslate.Models"
         x:ClassModifier="internal"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -307,8 +306,8 @@
                             <TextBlock Grid.Column="1" Text="{DynamicResource S.Realtime.DockHandle}" Style="{StaticResource RowLabel}"/>
                             <Slider x:Name="DockHandleOpacitySlider" Grid.Column="2"
                                     Style="{StaticResource AppSlider}"
-                                    Minimum="{x:Static models:RealtimeSettings.MinDockHandleOpacity}"
-                                    Maximum="{x:Static models:RealtimeSettings.MaxDockHandleOpacity}"
+                                    Minimum="50"
+                                    Maximum="100"
                                     SmallChange="1" LargeChange="10"
                                     Focusable="False"
                                     AutomationProperties.Name="{DynamicResource S.Realtime.DockHandleOpacity}"/>
