@@ -43,6 +43,11 @@ public partial class RealtimeControlWindow
     // into framing in between.
     private System.Drawing.Point? _floatPosition;
 
+    // The capsule's top right corner where it floated as translation started docked: the right edge
+    // the framing bar had, and has to have again when the capsule comes back to it — whatever width
+    // the capsule's text gives it by then. Null when the bar was docked from floating instead.
+    private System.Drawing.Point? _floatRightEdge;
+
     private RealtimeDockHandleWindow? _handle;
     private int _handleDragStartCentre;
 
@@ -156,6 +161,7 @@ public partial class RealtimeControlWindow
         SetTakesMouse(false);
 
         _floatPosition = _position;
+        _floatRightEdge = null;
         var (work, scale) = DockArea();
         var centre = RealtimeBarDock.ClampCentre(
             BarCentre(), work, RealtimeBarDock.HandlePixelHeight(scale));
@@ -319,6 +325,7 @@ public partial class RealtimeControlWindow
         ApplySlide(0);
         UpdateLayout();
         _floatPosition = _position;
+        _floatRightEdge = RightEdge(_position);
 
         // Not on screen yet: the first clamp puts it at the edge.
         if (!_placed || !IsLoaded)
@@ -336,12 +343,12 @@ public partial class RealtimeControlWindow
         var handle = RealtimeBarDock.HandleRect(work, centre, scale);
         ShowHandle(handle, scale);
 
-        var from = _position;
-        var to = RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale);
+        var from = RightEdge(_position);
+        var to = RightEdge(RealtimeBarDock.BarPosition(handle, ChromeInWindow(), scale));
 
-        Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+        Animate(RealtimeBarDock.MoveDuration, t => StepBarRightEdge(RealtimeBarDock.Lerp(from, to, t)), () =>
         {
-            // Worked out again: the bar's width may have changed with its text on the way.
+            // Worked out again, in case the bar's chrome changed on the way.
             MoveBarToHandle();
             ApplySlide(0);
             SetTakesMouse(true);
@@ -372,7 +379,9 @@ public partial class RealtimeControlWindow
         }
 
         SetTakesMouse(false);
-        var to = ClampedIntoScreen(_floatPosition ?? _position);
+        var back = _floatRightEdge ?? RightEdge(_floatPosition ?? _position);
+        var to = RightEdge(ClampedIntoScreen(
+            new System.Drawing.Point(back.X - ScreenGeometry.PhysicalBounds(this).Width, back.Y)));
 
         void Travel()
         {
@@ -380,10 +389,10 @@ public partial class RealtimeControlWindow
             SyncHandleVisibility();
             ApplySlide(0);
 
-            var from = _position;
-            Animate(RealtimeBarDock.MoveDuration, t => StepBar(RealtimeBarDock.Lerp(from, to, t)), () =>
+            var from = RightEdge(_position);
+            Animate(RealtimeBarDock.MoveDuration, t => StepBarRightEdge(RealtimeBarDock.Lerp(from, to, t)), () =>
             {
-                MoveBar(to);
+                MoveBar(new System.Drawing.Point(to.X - ScreenGeometry.PhysicalBounds(this).Width, to.Y));
                 ShowModePanels();
 
                 // The framing bar is wider: laid out now, the resize holds the right edge the capsule
@@ -669,6 +678,17 @@ public partial class RealtimeControlWindow
         _position = position;
         ScreenGeometry.StepToPhysical(this, position.X, position.Y);
     }
+
+    // The trips between framing and the edge move the bar's top right corner rather than its window
+    // position: the text on the capsule can change on the way — 載入模型中… comes and goes as
+    // translation starts — and the width that changes with it is taken off the left end, with the
+    // right edge held (see OnWindowPosChanging). A trip worked out for the width it set off with
+    // would leave the bar short of the handle by the difference, and jump the rest at the end.
+    private System.Drawing.Point RightEdge(System.Drawing.Point position) =>
+        new(position.X + ScreenGeometry.PhysicalBounds(this).Width, position.Y);
+
+    private void StepBarRightEdge(System.Drawing.Point rightEdge) =>
+        StepBar(new System.Drawing.Point(rightEdge.X - ScreenGeometry.PhysicalBounds(this).Width, rightEdge.Y));
 
     /// <summary>
     /// Whether the mouse reaches the bar. Both halves: the window's style lets presses through to

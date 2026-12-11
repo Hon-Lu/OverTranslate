@@ -313,13 +313,24 @@ internal sealed class RealtimeBarDockAutoTuck
 /// moved, so what the press changed — the dock button's glyph, the handle's arrow — has to be on the
 /// screen before the first step, or it is not seen until the last one.
 /// </summary>
+/// <remarks>
+/// No frame moves the motion on by more than <see cref="MaxStep"/>. Starting translation puts its
+/// overlays up as the bar sets off for the edge, and a step of a layered window waits for the render
+/// thread: measured, a quarter of a second went by between two frames, and a clock that counted it
+/// put the bar at the end of its trip in one jump. Counted this way, a stall holds the bar where it
+/// is and the trip goes on from there.
+/// </remarks>
 internal sealed class RealtimeBarDockClock(TimeSpan duration)
 {
     /// <summary>One frame to draw the change in, one to be sure it has been handed over.</summary>
     public const int SettleFrames = 2;
 
+    /// <summary>The most one frame counts for: a frame at 30 a second.</summary>
+    public static readonly TimeSpan MaxStep = TimeSpan.FromSeconds(1.0 / 30);
+
     private int _frames;
-    private TimeSpan _start;
+    private TimeSpan _last;
+    private TimeSpan _elapsed;
 
     /// <summary>
     /// Told of each frame with a running time; null while still holding, then the eased progress,
@@ -330,11 +341,15 @@ internal sealed class RealtimeBarDockClock(TimeSpan duration)
         if (_frames < SettleFrames)
         {
             // The last held frame is where the time starts: the next one is the first step.
-            if (++_frames == SettleFrames) _start = now;
+            if (++_frames == SettleFrames) _last = now;
             return null;
         }
 
-        var t = (now - _start) / duration;
+        var step = now - _last;
+        _last = now;
+        _elapsed += step < TimeSpan.Zero ? TimeSpan.Zero : step > MaxStep ? MaxStep : step;
+
+        var t = _elapsed / duration;
         return t >= 1 ? 1 : RealtimeBarDock.EaseOut(t);
     }
 }

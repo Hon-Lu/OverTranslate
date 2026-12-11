@@ -415,9 +415,53 @@ public class RealtimeBarDockTests
         clock.Frame(TimeSpan.FromMilliseconds(400));
         clock.Frame(TimeSpan.FromMilliseconds(900));
 
-        Assert.True(clock.Frame(TimeSpan.FromMilliseconds(950)) < 1);
-        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(1100)));
-        Assert.Equal(1, clock.Frame(TimeSpan.FromMilliseconds(5000)));
+        // Frames at 60 a second from there: over after 200ms of them, not before.
+        double? progress = null;
+        var now = 900.0;
+        for (var i = 0; i < 11; i++) progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60));
+        Assert.True(progress < 1);
+        for (var i = 0; i < 2; i++) progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60));
+        Assert.Equal(1, progress);
+    }
+
+    /// <summary>
+    /// A stall mid-way — the render thread busy with the overlays that come up as translation starts —
+    /// holds the bar where it is rather than taking it to the end in one jump: no frame counts for
+    /// more than one at 30 a second.
+    /// </summary>
+    [Fact]
+    public void AStallMidWayIsNotSkipped()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(240));
+        clock.Frame(TimeSpan.FromMilliseconds(0));
+        clock.Frame(TimeSpan.FromMilliseconds(16));
+
+        var before = clock.Frame(TimeSpan.FromMilliseconds(32))!.Value;
+        var after = clock.Frame(TimeSpan.FromMilliseconds(300))!.Value;
+
+        Assert.True(after < 1);
+        Assert.Equal(RealtimeBarDock.EaseOut((16 + RealtimeBarDockClock.MaxStep.TotalMilliseconds) / 240), after, 6);
+        Assert.True(after > before);
+
+        // And the rest of the trip at the usual pace: about 190ms more at 60 frames a second.
+        var frames = 0;
+        var now = 300.0;
+        double progress;
+        do progress = clock.Frame(TimeSpan.FromMilliseconds(now += 1000.0 / 60))!.Value;
+        while (progress < 1 && ++frames < 100);
+        Assert.InRange(frames, 10, 12);
+    }
+
+    /// <summary>A clock told of a frame earlier than the last does not go backwards.</summary>
+    [Fact]
+    public void AMotionNeverGoesBack()
+    {
+        var clock = new RealtimeBarDockClock(TimeSpan.FromMilliseconds(240));
+        clock.Frame(TimeSpan.FromMilliseconds(0));
+        clock.Frame(TimeSpan.FromMilliseconds(16));
+        var first = clock.Frame(TimeSpan.FromMilliseconds(32))!.Value;
+
+        Assert.Equal(first, clock.Frame(TimeSpan.FromMilliseconds(20))!.Value, 6);
     }
 
     // ── Tucking itself away ─────────────────────────────────────────────────────────────────────
