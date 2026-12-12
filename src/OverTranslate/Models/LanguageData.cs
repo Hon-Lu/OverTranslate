@@ -186,6 +186,7 @@ public static class LanguageData
         // See OcrSourcePicker.
         new("RU",     "S.Lang.Russian",            "Russian"),
         new("UK",      "S.Lang.Ukrainian",          "Ukrainian"),
+        new("TH",      "S.Lang.Thai",               "Thai"),
     ];
 
     public static readonly List<ProviderItem> Providers =

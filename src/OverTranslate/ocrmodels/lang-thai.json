@@ -1,0 +1,23 @@
+{
+  "version": "1",
+  "sources": [
+    {
+      "name": "huggingface",
+      "url": "https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127/resolve/v2.2.1/{name}"
+    }
+  ],
+  "files": [
+    {
+      "role": "recognizer",
+      "name": "rec.onnx",
+      "size": 2392837,
+      "sha256": "82ec89533346faadcb30df96703dad2dd7521de65709e60d83fd9745b8968124"
+    },
+    {
+      "role": "dictionary",
+      "name": "rec_dict.txt",
+      "size": 1783,
+      "sha256": "259ef2636cec0eeae225ae9fd9a63fa9305285650c22d7ec34fe8a82b24c2f1a"
+    }
+  ]
+}

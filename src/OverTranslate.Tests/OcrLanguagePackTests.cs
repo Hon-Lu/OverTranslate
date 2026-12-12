@@ -131,6 +131,17 @@ public sealed class OcrLanguagePackTests : IDisposable
         Assert.True(OcrLanguageRouter.IsSupported(code));
     }
 
+    [Theory]
+    [InlineData("TH")]
+    [InlineData("th")]
+    public void Thai_IsAPackOfItsOwn(string code)
+    {
+        Assert.Equal("thai", OnnxOcrEngine.GetModelKeyForLanguage(code));
+        Assert.Same(OcrLanguagePacks.ForModelKey("thai"), OcrLanguagePacks.ForCode(code));
+        Assert.Equal(["TH"], OcrLanguagePacks.ForCode(code)!.Codes);
+        Assert.True(OcrLanguageRouter.IsSupported(code));
+    }
+
     // Someone updating from a version that shipped Korean, with it still chosen and nothing downloaded:
     // the screenshot falls back to 自動 and realtime, which has no 自動, to English.
     [Fact]
@@ -190,13 +201,28 @@ public sealed class OcrLanguagePackTests : IDisposable
         Assert.Equal(file.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }
 
+    [Theory]
+    [InlineData("recognizer", "rec.onnx", "rec.onnx")]
+    [InlineData("dictionary", "rec_dict.txt", "dict.txt")]
+    public void ThaiManifest_PinsAndMatchesOpenThaiFiles(string role, string download, string copy)
+    {
+        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "lang-thai.json")));
+        var file = manifest.File(role);
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "onnx", "thai", copy));
+
+        Assert.Equal($"https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127/resolve/v2.2.1/{download}",
+            Assert.Single(manifest.SourcesOf(file)).Url.AbsoluteUri);
+        Assert.Equal(file.Size, bytes.Length);
+        Assert.Equal(file.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
+    }
+
     // Korean keeps its place among the languages people already knew; the newer packs come last.
     [Fact]
     public void OcrSources_KeepKoreanWhereItWas()
     {
         var codes = LanguageData.OcrSourceLanguages.Select(language => language.Code).ToList();
 
-        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK"], codes);
+        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK", "TH"], codes);
     }
 
     [Theory]

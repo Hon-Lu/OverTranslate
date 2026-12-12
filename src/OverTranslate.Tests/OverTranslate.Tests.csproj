@@ -39,6 +39,7 @@
     <!-- The Korean model, which the app downloads as a language pack and so does not copy itself.
          OnnxOcrEngine reads a copy beside the binary when the pack is not downloaded. -->
     <None Include="..\OverTranslate\ocrmodels\onnx\korean\**" Link="ocrmodels\onnx\korean\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\OverTranslate\ocrmodels\onnx\thai\**" Link="ocrmodels\onnx\thai\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

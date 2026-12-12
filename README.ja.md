@@ -234,6 +234,7 @@ OCR はすべてお使いの PC 上で動き、画像が送信されることは
 | 中国語（繁体字・簡体字）、英語、日本語、ドイツ語、スペイン語、フランス語、イタリア語、ポルトガル語 | `PP-OCRv6_small_rec` | 内蔵 |
 | 韓国語 | `korean_PP-OCRv5_rec_mobile` | ダウンロード（約 14 MB） |
 | ロシア語、ウクライナ語 | `cyrillic_PP-OCRv5_rec_mobile` | ダウンロード（約 8 MB） |
+| タイ語 | [OpenThai2.2-OCR-Text v2.2.1](https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127) | ダウンロード（約 2 MB） |
 | 日本語縦書き（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | ダウンロード（約 342 MB） |
 
 文字検出（PP-OCRv6_det_tiny）と方向分類（cls）のモデルはすべての言語で共通で、RapidOcrNet が ONNX で実行します。漫画縦書きの認識は既定でグラフィックスカードを使い（設定ページで CPU に切り替え可能）、それ以外の認識モデルはすべて CPU で動きます。

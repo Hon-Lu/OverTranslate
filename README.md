@@ -232,6 +232,7 @@ OCR runs entirely on your PC, and images are never uploaded. Chinese, English, J
 | Chinese (Traditional / Simplified), English, Japanese, German, Spanish, French, Italian, Portuguese | `PP-OCRv6_small_rec` | Built in |
 | Korean | `korean_PP-OCRv5_rec_mobile` | Download (about 14 MB) |
 | Russian, Ukrainian | `cyrillic_PP-OCRv5_rec_mobile` | Download (about 8 MB) |
+| Thai | [OpenThai2.2-OCR-Text v2.2.1](https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127) | Download (about 2 MB) |
 | Vertical Japanese (manga) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch) (MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex) (CC BY-NC-SA 4.0) | Download (about 342 MB) |
 
 All languages share the text detection (PP-OCRv6_det_tiny) and orientation classification (cls) models, run by RapidOcrNet with ONNX. Manga vertical-text recognition uses the graphics card by default (it can be switched to the CPU on the settings page); all other recognition models run on the CPU.

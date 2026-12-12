@@ -372,6 +372,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             // Not in the installer: language packs, downloaded when first asked for. See OcrLanguagePack.
             "KO" => "korean",
             "RU" or "UK" => "cyrillic",
+            "TH" => "thai",
             // Everything else uses the general ("cjk") model — PP-OCRv6_small_rec, one model
             // covering 50 languages: Simplified and Traditional Chinese, English, Japanese, and 46
             // Latin-script ones. English UI captures very often contain embedded Chinese (chrome,
@@ -414,7 +415,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var runtime = AcquireRuntime(OcrLanguageRouter.Normalize(sourceLanguage));
         try
         {
-            using var skBitmap = ConvertToSkBitmap(bitmap);
+            using var skBitmap = PrepareInputBitmap(bitmap, sourceLanguage);
             // Smoothed as the full read is, so the hard block steps do not decide what the cheap look
             // finds; at the captured scale, since this look is asked for at a size of its own.
             using var smoothed = PixelArtSmoothing.ForDetection(skBitmap);
@@ -613,7 +614,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             _releasesRuntime = releasesRuntime;
             _engine = runtime.Engine;
             _language = normalizedLanguage;
-            _skBitmap = ConvertToSkBitmap(bitmap);
+            _skBitmap = PrepareInputBitmap(bitmap, normalizedLanguage);
             // Pixel art is read from a smooth redraw at a fixed number of pixels per block, detected
             // and recognised alike; see PixelArtSmoothing.ReadingBlock.
             using var pixelArt = verticalText ? null : PixelArtSmoothing.ForReading(_skBitmap);
@@ -2539,6 +2540,21 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         finally
         {
             bitmap.UnlockBits(source);
+        }
+    }
+
+    private static SKBitmap PrepareInputBitmap(Bitmap bitmap, string sourceLanguage)
+    {
+        var source = ConvertToSkBitmap(bitmap);
+        if (OcrLanguageRouter.Normalize(sourceLanguage) != "TH") return source;
+
+        try
+        {
+            return ThaiInputPreprocessor.ForRecognition(source);
+        }
+        finally
+        {
+            source.Dispose();
         }
     }
 

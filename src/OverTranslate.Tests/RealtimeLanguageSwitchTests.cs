@@ -23,7 +23,7 @@ public class RealtimeLanguageSwitchTests
     {
         var codes = RealtimeTranslationPanelItems.For(RealtimeLanguageKind.Source, "EN").Select(e => e.Code);
 
-        Assert.Equal(["EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK"], codes);
+        Assert.Equal(["EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK", "TH"], codes);
     }
 
     [Fact]

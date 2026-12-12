@@ -11,7 +11,7 @@ internal static class OcrLanguageRouter
 
     public static bool IsSupported(string code) =>
         Normalize(code) is "AUTO" or "EN" or "ZH" or "ZH-HANT" or "JA" or "KO" or "RU" or "UK"
-            or "FR" or "DE" or "ES" or "IT" or "PT";
+            or "FR" or "DE" or "ES" or "IT" or "PT" or "TH";
 
     /// <summary>Whether this language writes accented Latin letters, so a reading keeps them.</summary>
     public static bool KeepsLatinDiacritics(string code) =>

@@ -234,6 +234,7 @@ OCR 全程在本機執行，不會上傳圖片。中文、英文、日文、德�
 | 中文（繁／簡）、英文、日文、德文、西班牙文、法文、義大利文、葡萄牙文 | `PP-OCRv6_small_rec` | 內建 |
 | 韓文 | `korean_PP-OCRv5_rec_mobile` | 下載（約 14 MB） |
 | 俄文、烏克蘭文 | `cyrillic_PP-OCRv5_rec_mobile` | 下載（約 8 MB） |
+| 泰文 | [OpenThai2.2-OCR-Text v2.2.1](https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127) | 下載（約 2 MB） |
 | 日文直排（漫畫） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下載（約 342 MB） |
 
 所有語言共用文字偵測（PP-OCRv6_det_tiny）與方向分類（cls）模型，並透過 RapidOcrNet 使用 ONNX 執行。漫畫直排辨識預設使用顯示卡 (可在設定頁切換成 CPU)；其他辨識模型則皆使用 CPU。

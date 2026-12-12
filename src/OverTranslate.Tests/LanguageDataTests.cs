@@ -121,7 +121,6 @@ public class LanguageDataTests
     /// </summary>
     [Theory]
     [InlineData("FA")]
-    [InlineData("TH")]
     [InlineData("VI")]
     public void OcrSources_LeaveOutWhatOcrCannotRead(string code) =>
         Assert.DoesNotContain(LanguageData.OcrSourceLanguages, language => language.Code == code);
