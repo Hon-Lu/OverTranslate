@@ -1127,7 +1127,9 @@ public sealed class RealtimeTranslationSession
         // Not when the manga models read the page. Their detector sees the whole frame at 640×640
         // whatever size is asked for, so there is no other geometry to ask with: MEASURED, reading
         // the same frame twice returned the identical page on all 46 transcribed pages, and merging
-        // the two changed nothing. The previous reading is the answer, without a second GPU pass.
+        // the two changed nothing. Over that identical picture the previous reading is the answer,
+        // without a second GPU pass — and over any other the page is read, as every block's is: see
+        // ChooseConfirmationRead.
         var columnsAgain = region.Orientation == RealtimeTextOrientation.Vertical && state.ReadingAgain;
         var mangaModels = columnsAgain && _ocr.ReadsVerticalWithMangaModels(sourceLanguage);
         var otherSize = columnsAgain && !mangaModels
@@ -1476,12 +1478,24 @@ public sealed class RealtimeTranslationSession
     /// pass read, so that is the answer and the recognition is saved — measured as the second of
     /// the two reads every small scroll costs. It only ever spares a read: any cell that moved, and
     /// the pass reads as it always did.
+    ///
+    /// <para>The manga models included. Their confirmation used to reuse the last reading whenever
+    /// it was asked for, which only says the watched text strips look unchanged — and the pass then
+    /// records the frame in front of it as the one recognition read. A page that finished drawing
+    /// outside those strips after the first read (an image still loading, half a spread arriving
+    /// later) was then never read: the full rescan and the idle scan both compare against that
+    /// record, and the page holds still, so the missing balloons stayed missing until the page was
+    /// moved. MEASURED with OcrHarness <c>--manga-miss sequence</c> over 41 vertical pages, each
+    /// turned to through one frame still drawing: with the bottom 40% not drawn yet, 127 of 406
+    /// balloons on 37 pages were never shown; with the left half, 157 on 30; a page 3px short of
+    /// where a scroll settled, 1. Reusing over the identical picture only, none — for one more read
+    /// each time the page did change (40, 31 and 22 reads), and the same reads as before on pages
+    /// turned to at once.</para>
     /// </remarks>
     internal static ConfirmationRead ChooseConfirmationRead(
         bool columnsAgain, bool mangaModels, bool hasOtherSize, bool samePicture)
     {
         if (columnsAgain && !mangaModels && hasOtherSize) return ConfirmationRead.OtherSize;
-        if (columnsAgain && mangaModels) return ConfirmationRead.ReuseLastRead;
         return samePicture ? ConfirmationRead.ReuseLastRead : ConfirmationRead.Recognise;
     }
 
