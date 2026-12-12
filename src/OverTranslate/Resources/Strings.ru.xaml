@@ -968,6 +968,7 @@
     <sys:String x:Key="S.Lang.Slovak">Словацкий</sys:String>
     <sys:String x:Key="S.Lang.Slovenian">Словенский</sys:String>
     <sys:String x:Key="S.Lang.Swedish">Шведский</sys:String>
+    <sys:String x:Key="S.Lang.Thai">Тайский</sys:String>
     <sys:String x:Key="S.Lang.Turkish">Турецкий</sys:String>
     <sys:String x:Key="S.Lang.Ukrainian">Украинский</sys:String>
     <sys:String x:Key="S.Lang.Vietnamese">Вьетнамский</sys:String>

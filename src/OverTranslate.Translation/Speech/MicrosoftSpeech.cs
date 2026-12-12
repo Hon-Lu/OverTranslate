@@ -49,6 +49,7 @@ internal static class MicrosoftVoices
         ["sk"]    = ("sk-SK-LukasNeural", "sk-SK"),
         ["sl"]    = ("sl-SI-RokNeural", "sl-SI"),
         ["sv"]    = ("sv-SE-SofieNeural", "sv-SE"),
+        ["th"]    = ("th-TH-PremwadeeNeural", "th-TH"),
         ["tr"]    = ("tr-TR-EmelNeural", "tr-TR"),
         ["uk"]    = ("uk-UA-PolinaNeural", "uk-UA"),
         ["vi"]    = ("vi-VN-HoaiMyNeural", "vi-VN"),
