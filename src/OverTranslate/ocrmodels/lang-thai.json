@@ -3,21 +3,29 @@
   "sources": [
     {
       "name": "huggingface",
-      "url": "https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127/resolve/v2.2.1/{name}"
+      "url": "https://huggingface.co/hon-lu/ppocr-language-packs/resolve/main/thai/{name}"
+    },
+    {
+      "name": "github",
+      "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/ppocr-language-packs/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/ppocr-language-packs/{name}"
     }
   ],
   "files": [
     {
       "role": "recognizer",
-      "name": "rec.onnx",
-      "size": 2392837,
-      "sha256": "82ec89533346faadcb30df96703dad2dd7521de65709e60d83fd9745b8968124"
+      "name": "thai-v1-rec.onnx",
+      "size": 7915294,
+      "sha256": "de541dd83161c241ff426f7ecfd602a0ba77d686cf3ab9a6c255ea82fd08006e"
     },
     {
       "role": "dictionary",
-      "name": "rec_dict.txt",
-      "size": 1783,
-      "sha256": "259ef2636cec0eeae225ae9fd9a63fa9305285650c22d7ec34fe8a82b24c2f1a"
+      "name": "thai-v1-dict.txt",
+      "size": 1767,
+      "sha256": "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a"
     }
   ]
 }

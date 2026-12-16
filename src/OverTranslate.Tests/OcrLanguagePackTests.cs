@@ -169,6 +169,7 @@ public sealed class OcrLanguagePackTests : IDisposable
     [Theory]
     [InlineData("cyrillic")]
     [InlineData("korean")]
+    [InlineData("thai")]
     public void ShippedManifest_NamesTheFilesTheEngineAsksFor(string key)
     {
         var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", $"lang-{key}.json")));
@@ -184,34 +185,20 @@ public sealed class OcrLanguagePackTests : IDisposable
             manifest.SourcesOf(file).Select(s => s.Url.AbsoluteUri)));
     }
 
-    /// <summary>
-    /// The Korean the tests read with is the one the pack downloads: the same bytes the manifest asks for,
-    /// so a test passing on the copy says the same of the download.
-    /// </summary>
+    // Offline inference must use exactly the bytes that an installed app downloads.
     [Theory]
-    [InlineData("recognizer", "rec.onnx")]
-    [InlineData("dictionary", "dict.txt")]
-    public void KoreanManifest_MatchesTheCopyTheTestsReadWith(string role, string copy)
+    [InlineData("korean", "recognizer", "rec.onnx")]
+    [InlineData("korean", "dictionary", "dict.txt")]
+    [InlineData("thai", "recognizer", "rec.onnx")]
+    [InlineData("thai", "dictionary", "dict.txt")]
+    public void ShippedManifest_MatchesTheCopyTheTestsReadWith(string key, string role, string copy)
     {
-        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "lang-korean.json")));
-        var file = manifest.File(role)!;
-        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "onnx", "korean", copy));
-
-        Assert.Equal(file.Size, bytes.Length);
-        Assert.Equal(file.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
-    }
-
-    [Theory]
-    [InlineData("recognizer", "rec.onnx", "rec.onnx")]
-    [InlineData("dictionary", "rec_dict.txt", "dict.txt")]
-    public void ThaiManifest_PinsAndMatchesOpenThaiFiles(string role, string download, string copy)
-    {
-        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "lang-thai.json")));
+        var root = Path.Combine(AppContext.BaseDirectory, "ocrmodels");
+        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(root, $"lang-{key}.json")));
         var file = manifest.File(role);
-        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "onnx", "thai", copy));
+        var bytes = File.ReadAllBytes(Path.Combine(root, "onnx", key, copy));
 
-        Assert.Equal($"https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127/resolve/v2.2.1/{download}",
-            Assert.Single(manifest.SourcesOf(file)).Url.AbsoluteUri);
+        Assert.Equal($"{key}-v{manifest.Version}-{copy}", file.Name);
         Assert.Equal(file.Size, bytes.Length);
         Assert.Equal(file.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }

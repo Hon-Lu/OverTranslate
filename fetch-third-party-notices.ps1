@@ -48,17 +48,6 @@ $items = @(
         )
     },
     @{
-        Name = "OpenThai OCR (Thai language pack, downloaded separately)"
-        Version = "iapp/OpenThai2.2-OCR-Text-20261127, v2.2.1"
-        License = "Apache License 2.0"
-        Project = "https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127"
-        Note = "Only rec.onnx and rec_dict.txt are used, with OverTranslate's shared detector and RapidOcrNet runtime. Not included in the installer; downloaded on request."
-        Files = @(
-            @{ Label = "LICENSE"; Url = "https://www.apache.org/licenses/LICENSE-2.0.txt" },
-            @{ Label = "NOTICE"; Url = "https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127/raw/v2.2.1/NOTICE" }
-        )
-    },
-    @{
         Name = "ONNX Runtime (DirectML)"
         Version = "1.24.4 (native); Microsoft.ML.OnnxRuntime.Managed 1.27.0"
         License = "MIT License"

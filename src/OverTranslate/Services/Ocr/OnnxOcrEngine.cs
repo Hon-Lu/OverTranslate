@@ -415,7 +415,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var runtime = AcquireRuntime(OcrLanguageRouter.Normalize(sourceLanguage));
         try
         {
-            using var skBitmap = PrepareInputBitmap(bitmap, sourceLanguage);
+            using var skBitmap = ConvertToSkBitmap(bitmap);
             // Smoothed as the full read is, so the hard block steps do not decide what the cheap look
             // finds; at the captured scale, since this look is asked for at a size of its own.
             using var smoothed = PixelArtSmoothing.ForDetection(skBitmap);
@@ -614,7 +614,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             _releasesRuntime = releasesRuntime;
             _engine = runtime.Engine;
             _language = normalizedLanguage;
-            _skBitmap = PrepareInputBitmap(bitmap, normalizedLanguage);
+            _skBitmap = ConvertToSkBitmap(bitmap);
             // Pixel art is read from a smooth redraw at a fixed number of pixels per block, detected
             // and recognised alike; see PixelArtSmoothing.ReadingBlock.
             using var pixelArt = verticalText ? null : PixelArtSmoothing.ForReading(_skBitmap);
@@ -1437,7 +1437,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var detPath = Path.Combine(sharedPath, "det.onnx");
         var clsPath = Path.Combine(sharedPath, "cls.onnx");
         // A pack reads from its download. Until there is one it can still read from a copy beside the
-        // app, which only the tests and the OCR harness have: they carry the Korean model that way so
+        // app, which only the tests and the OCR harness have: they carry the Korean and Thai models so
         // they need no network, and the app's own build leaves it out (see OverTranslate.csproj).
         var pack = OcrLanguagePacks.ForModelKey(modelName);
         var fromPack = pack is not null
@@ -2540,21 +2540,6 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         finally
         {
             bitmap.UnlockBits(source);
-        }
-    }
-
-    private static SKBitmap PrepareInputBitmap(Bitmap bitmap, string sourceLanguage)
-    {
-        var source = ConvertToSkBitmap(bitmap);
-        if (OcrLanguageRouter.Normalize(sourceLanguage) != "TH") return source;
-
-        try
-        {
-            return ThaiInputPreprocessor.ForRecognition(source);
-        }
-        finally
-        {
-            source.Dispose();
         }
     }
 

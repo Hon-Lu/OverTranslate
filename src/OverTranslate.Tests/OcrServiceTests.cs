@@ -1,5 +1,6 @@
 using OverTranslate.Services;
 using OverTranslate.Services.Ocr;
+using OverTranslate.Services.Realtime;
 using System.Drawing;
 using System.Drawing.Text;
 using Xunit;
@@ -226,36 +227,6 @@ public class OcrServiceTests
         Assert.Equal("月島まりな", OnnxOcrEngine.FoldLatinDiacritics("月島まりな"));
     }
 
-    [Fact]
-    public void ThaiInput_InvertsDarkFramesAfterConvertingToLuminance()
-    {
-        using var source = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(
-            2, 1, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Opaque));
-        source.SetPixel(0, 0, new SkiaSharp.SKColor(20, 40, 60));
-        source.SetPixel(1, 0, new SkiaSharp.SKColor(30, 50, 70));
-
-        using var processed = ThaiInputPreprocessor.ForRecognition(source);
-
-        Assert.Equal(219, processed.GetPixel(0, 0).Red);
-        Assert.Equal(209, processed.GetPixel(1, 0).Red);
-        Assert.Equal(processed.GetPixel(0, 0).Red, processed.GetPixel(0, 0).Green);
-        Assert.Equal(processed.GetPixel(0, 0).Red, processed.GetPixel(0, 0).Blue);
-    }
-
-    [Fact]
-    public void ThaiInput_KeepsLightFramesDarkOnLight()
-    {
-        using var source = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(
-            2, 1, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Opaque));
-        source.SetPixel(0, 0, new SkiaSharp.SKColor(255, 255, 255));
-        source.SetPixel(1, 0, new SkiaSharp.SKColor(200, 200, 200));
-
-        using var processed = ThaiInputPreprocessor.ForRecognition(source);
-
-        Assert.Equal(255, processed.GetPixel(0, 0).Red);
-        Assert.Equal(200, processed.GetPixel(1, 0).Red);
-    }
-
     [Theory]
     [InlineData("EN")]
     [InlineData("ZH-HANT")]
@@ -338,6 +309,42 @@ public class OcrServiceTests
         Assert.Contains(blocks, block => OnnxOcrEngine.UsesCjkRenderMetricsForText(block.Text));
     }
 
+    // PP-OCRv5 sometimes omits the single space at a change of script. Require the full
+    // Thai phrase (including its tone marks) and the Latin name in the same reading.
+    private const string ThaiWelcome = "ยินดีต้อนรับสู่ ?OverTranslate";
+
+    // A light page with a dark banner, or a dark page with a light card. The two lines
+    // must be readable together, whichever background occupies most of the selection.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThaiPack_ReadsBothContrastsInOneRegion(bool darkPage)
+    {
+        using var bitmap = new Bitmap(1200, 360);
+        using (var graphics = Graphics.FromImage(bitmap))
+        using (var font = new Font("Leelawadee UI", 48, FontStyle.Regular, GraphicsUnit.Pixel))
+        {
+            graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            graphics.Clear(darkPage ? Color.Black : Color.White);
+            graphics.FillRectangle(darkPage ? Brushes.White : Brushes.Black, 0, 0, bitmap.Width, 130);
+            graphics.DrawString("ยินดีต้อนรับสู่ OverTranslate", font, darkPage ? Brushes.Black : Brushes.White, 40, 25);
+            graphics.DrawString("สวัสดีตอนเช้า", font, darkPage ? Brushes.White : Brushes.Black, 40, 200);
+        }
+
+        using var service = new OcrService();
+        var capture = await service.RecognizeAsync(bitmap, "TH");
+        var (size, _) = RealtimeDetectorSize.For(bitmap.Width, bitmap.Height, RealtimeBlockMode.Panel);
+        var realtime = await service.TryRecognizeAsync(bitmap, "TH", size);
+
+        Assert.NotNull(realtime);
+        foreach (var blocks in new[] { capture, realtime })
+        {
+            var text = TextOf(blocks);
+            Assert.Matches(ThaiWelcome, text);
+            Assert.Contains("สวัสดีตอนเช้า", text);
+        }
+    }
+
     [Fact]
     public async Task OnnxEngine_ThaiPackRecognizesPrintedText()
     {
@@ -354,7 +361,8 @@ public class OcrServiceTests
         using var engine = new OnnxOcrEngine();
         var text = TextOf(await engine.RecognizeAsync(bitmap, "TH"));
 
-        Assert.Contains("ยินดีต้อนรับสู่ OverTranslate", text);
+        Assert.Contains("สวัสดีชาวโลก", text);
+        Assert.Matches(ThaiWelcome, text);
     }
 
     [Fact]
@@ -372,7 +380,7 @@ public class OcrServiceTests
         using var engine = new OnnxOcrEngine();
         var text = TextOf(await engine.RecognizeAsync(bitmap, "TH"));
 
-        Assert.Contains("ยินดีต้อนรับสู่ OverTranslate", text);
+        Assert.Matches(ThaiWelcome, text);
     }
 
     [ScreenshotFact("mixed-interface-1060x904.png")]
@@ -405,7 +413,7 @@ public class OcrServiceTests
         using var engine = new OnnxOcrEngine();
         using var bitmap = new Bitmap(160, 60);
 
-        foreach (var language in new[] { "EN", "KO", "EN", "ZH-HANT", "EN" })
+        foreach (var language in new[] { "EN", "KO", "TH", "EN", "ZH-HANT", "EN" })
             Assert.NotNull(await engine.RecognizeAsync(bitmap, language));
     }
 }
