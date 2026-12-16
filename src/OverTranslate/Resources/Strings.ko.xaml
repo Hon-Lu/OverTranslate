@@ -979,6 +979,7 @@
     <sys:String x:Key="S.Lang.Slovak">슬로바키아어</sys:String>
     <sys:String x:Key="S.Lang.Slovenian">슬로베니아어</sys:String>
     <sys:String x:Key="S.Lang.Swedish">스웨덴어</sys:String>
+    <sys:String x:Key="S.Lang.Thai">태국어</sys:String>
     <sys:String x:Key="S.Lang.Turkish">튀르키예어</sys:String>
     <sys:String x:Key="S.Lang.Ukrainian">우크라이나어</sys:String>
     <sys:String x:Key="S.Lang.Vietnamese">베트남어</sys:String>

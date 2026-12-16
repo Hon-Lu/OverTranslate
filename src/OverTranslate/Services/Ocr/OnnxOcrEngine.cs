@@ -372,6 +372,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             // Not in the installer: language packs, downloaded when first asked for. See OcrLanguagePack.
             "KO" => "korean",
             "RU" or "UK" => "cyrillic",
+            "TH" => "thai",
             // Everything else uses the general ("cjk") model — PP-OCRv6_small_rec, one model
             // covering 50 languages: Simplified and Traditional Chinese, English, Japanese, and 46
             // Latin-script ones. English UI captures very often contain embedded Chinese (chrome,
@@ -1436,7 +1437,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var detPath = Path.Combine(sharedPath, "det.onnx");
         var clsPath = Path.Combine(sharedPath, "cls.onnx");
         // A pack reads from its download. Until there is one it can still read from a copy beside the
-        // app, which only the tests and the OCR harness have: they carry the Korean model that way so
+        // app, which only the tests and the OCR harness have: they carry the Korean and Thai models so
         // they need no network, and the app's own build leaves it out (see OverTranslate.csproj).
         var pack = OcrLanguagePacks.ForModelKey(modelName);
         var fromPack = pack is not null

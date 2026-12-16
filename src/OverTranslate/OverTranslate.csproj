@@ -75,9 +75,12 @@
     <None Update="ocrmodels\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Korean is a language pack (ocrmodels\lang-korean.json), downloaded when first chosen. The copy
-         stays in the repository for the tests and the OCR harness, which link it in themselves. -->
+    <!-- Korean and Thai are downloaded when first chosen. The copies in the repository
+         are linked only by the tests and the OCR harness. -->
     <None Update="ocrmodels\onnx\korean\**">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </None>
+    <None Update="ocrmodels\onnx\thai\**">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
     <None Update="NLog.config">

@@ -998,6 +998,7 @@
     <sys:String x:Key="S.Lang.Slovak">斯洛伐克文</sys:String>
     <sys:String x:Key="S.Lang.Slovenian">斯洛文尼亞文</sys:String>
     <sys:String x:Key="S.Lang.Swedish">瑞典文</sys:String>
+    <sys:String x:Key="S.Lang.Thai">泰文</sys:String>
     <sys:String x:Key="S.Lang.Turkish">土耳其文</sys:String>
     <sys:String x:Key="S.Lang.Ukrainian">烏克蘭文</sys:String>
     <sys:String x:Key="S.Lang.Vietnamese">越南文</sys:String>

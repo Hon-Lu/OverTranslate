@@ -1,0 +1,31 @@
+{
+  "version": "1",
+  "sources": [
+    {
+      "name": "huggingface",
+      "url": "https://huggingface.co/hon-lu/ppocr-language-packs/resolve/main/thai/{name}"
+    },
+    {
+      "name": "github",
+      "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/ppocr-language-packs/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/ppocr-language-packs/{name}"
+    }
+  ],
+  "files": [
+    {
+      "role": "recognizer",
+      "name": "thai-v1-rec.onnx",
+      "size": 7915294,
+      "sha256": "de541dd83161c241ff426f7ecfd602a0ba77d686cf3ab9a6c255ea82fd08006e"
+    },
+    {
+      "role": "dictionary",
+      "name": "thai-v1-dict.txt",
+      "size": 1767,
+      "sha256": "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a"
+    }
+  ]
+}

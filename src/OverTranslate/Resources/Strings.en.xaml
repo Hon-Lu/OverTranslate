@@ -977,6 +977,7 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Lang.Slovak">Slovak</sys:String>
     <sys:String x:Key="S.Lang.Slovenian">Slovenian</sys:String>
     <sys:String x:Key="S.Lang.Swedish">Swedish</sys:String>
+    <sys:String x:Key="S.Lang.Thai">Thai</sys:String>
     <sys:String x:Key="S.Lang.Turkish">Turkish</sys:String>
     <sys:String x:Key="S.Lang.Ukrainian">Ukrainian</sys:String>
     <sys:String x:Key="S.Lang.Vietnamese">Vietnamese</sys:String>

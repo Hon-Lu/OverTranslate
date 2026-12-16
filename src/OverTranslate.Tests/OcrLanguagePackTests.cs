@@ -131,6 +131,17 @@ public sealed class OcrLanguagePackTests : IDisposable
         Assert.True(OcrLanguageRouter.IsSupported(code));
     }
 
+    [Theory]
+    [InlineData("TH")]
+    [InlineData("th")]
+    public void Thai_IsAPackOfItsOwn(string code)
+    {
+        Assert.Equal("thai", OnnxOcrEngine.GetModelKeyForLanguage(code));
+        Assert.Same(OcrLanguagePacks.ForModelKey("thai"), OcrLanguagePacks.ForCode(code));
+        Assert.Equal(["TH"], OcrLanguagePacks.ForCode(code)!.Codes);
+        Assert.True(OcrLanguageRouter.IsSupported(code));
+    }
+
     // Someone updating from a version that shipped Korean, with it still chosen and nothing downloaded:
     // the screenshot falls back to 自動 and realtime, which has no 自動, to English.
     [Fact]
@@ -158,6 +169,7 @@ public sealed class OcrLanguagePackTests : IDisposable
     [Theory]
     [InlineData("cyrillic")]
     [InlineData("korean")]
+    [InlineData("thai")]
     public void ShippedManifest_NamesTheFilesTheEngineAsksFor(string key)
     {
         var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", $"lang-{key}.json")));
@@ -173,19 +185,20 @@ public sealed class OcrLanguagePackTests : IDisposable
             manifest.SourcesOf(file).Select(s => s.Url.AbsoluteUri)));
     }
 
-    /// <summary>
-    /// The Korean the tests read with is the one the pack downloads: the same bytes the manifest asks for,
-    /// so a test passing on the copy says the same of the download.
-    /// </summary>
+    // Offline inference must use exactly the bytes that an installed app downloads.
     [Theory]
-    [InlineData("recognizer", "rec.onnx")]
-    [InlineData("dictionary", "dict.txt")]
-    public void KoreanManifest_MatchesTheCopyTheTestsReadWith(string role, string copy)
+    [InlineData("korean", "recognizer", "rec.onnx")]
+    [InlineData("korean", "dictionary", "dict.txt")]
+    [InlineData("thai", "recognizer", "rec.onnx")]
+    [InlineData("thai", "dictionary", "dict.txt")]
+    public void ShippedManifest_MatchesTheCopyTheTestsReadWith(string key, string role, string copy)
     {
-        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "lang-korean.json")));
-        var file = manifest.File(role)!;
-        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "ocrmodels", "onnx", "korean", copy));
+        var root = Path.Combine(AppContext.BaseDirectory, "ocrmodels");
+        var manifest = MangaModelManifest.Parse(File.ReadAllText(Path.Combine(root, $"lang-{key}.json")));
+        var file = manifest.File(role);
+        var bytes = File.ReadAllBytes(Path.Combine(root, "onnx", key, copy));
 
+        Assert.Equal($"{key}-v{manifest.Version}-{copy}", file.Name);
         Assert.Equal(file.Size, bytes.Length);
         Assert.Equal(file.Sha256, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }
@@ -196,7 +209,7 @@ public sealed class OcrLanguagePackTests : IDisposable
     {
         var codes = LanguageData.OcrSourceLanguages.Select(language => language.Code).ToList();
 
-        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK"], codes);
+        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK", "TH"], codes);
     }
 
     [Theory]

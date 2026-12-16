@@ -159,6 +159,7 @@ public static class LanguageData
         new("SK",      "S.Lang.Slovak",             "Slovak"),
         new("SL",      "S.Lang.Slovenian",          "Slovenian"),
         new("SV",      "S.Lang.Swedish",            "Swedish"),
+        new("TH",      "S.Lang.Thai",               "Thai"),
         new("TR",      "S.Lang.Turkish",            "Turkish"),
         new("UK",      "S.Lang.Ukrainian",          "Ukrainian"),
         new("VI",      "S.Lang.Vietnamese",         "Vietnamese"),
@@ -185,6 +186,7 @@ public static class LanguageData
         // See OcrSourcePicker.
         new("RU",     "S.Lang.Russian",            "Russian"),
         new("UK",      "S.Lang.Ukrainian",          "Ukrainian"),
+        new("TH",      "S.Lang.Thai",               "Thai"),
     ];
 
     public static readonly List<ProviderItem> Providers =
@@ -249,6 +251,7 @@ public static class LanguageData
         new("SK",      "S.Lang.Slovak",             "Slovak"),
         new("SL",      "S.Lang.Slovenian",          "Slovenian"),
         new("SV",      "S.Lang.Swedish",            "Swedish"),
+        new("TH",      "S.Lang.Thai",               "Thai"),
         new("TR",      "S.Lang.Turkish",            "Turkish"),
         new("UK",      "S.Lang.Ukrainian",          "Ukrainian"),
         new("VI",      "S.Lang.Vietnamese",         "Vietnamese"),
