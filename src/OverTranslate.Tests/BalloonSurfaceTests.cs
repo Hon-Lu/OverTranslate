@@ -179,6 +179,23 @@ public sealed class BalloonSurfaceTests
         Assert.Equal(248, Canvas.GetLeft(layer));
     });
 
+    [Fact]
+    public void ShorterTranslationDoesNotExposeAnAdjacentCardOverTheLowerRim()
+    {
+        using var image = new Bitmap(360, 340, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(image))
+        {
+            g.Clear(System.Drawing.Color.LightBlue);
+            g.FillEllipse(System.Drawing.Brushes.White, 20, 20, 320, 300);
+            g.DrawEllipse(System.Drawing.Pens.Black, 20, 20, 320, 300);
+        }
+        var page = CaptureBubbleBackdrop.FromRepaired(image)!;
+        Rect read = new(60, 84, 240, 160);
+        var area = page.RowArea(read, new Rect(60, 84, 240, 142));
+        Assert.True(area.Contains(180, 320));
+        Assert.InRange(area.Bottom, 321, 328);
+    }
+
     private static void OnSta(Action test)
     {
         Exception? error = null;

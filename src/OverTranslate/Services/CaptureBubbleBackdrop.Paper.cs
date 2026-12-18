@@ -42,6 +42,31 @@ internal sealed partial class CaptureBubbleBackdrop
         return (area, 0, 0);
     }
 
+    // A nearby panel can have its own solid background. Keep the curved
+    // border above that panel even when a shorter translation ends well
+    // before the arc. Stop at the first boundary visible from the centre.
+    internal Rectangle RowArea(Rect read, Rect band)
+    {
+        var area = PaperArea(read, Rect.Inflate(band, 0, 28));
+        int centre = (int)(read.Top + read.Height / 2);
+        int reach = (int)(read.Height / 2) + Math.Clamp((int)(read.Height / 2), 12, 80);
+        int top = area.Top, bottom = area.Bottom;
+        for (int i = 1; i <= 3; i++)
+        {
+            int x = (int)(read.Left + i * read.Width / 4);
+            for (int direction = -1; direction <= 1; direction += 2)
+            for (int offset = 0; offset <= reach; offset++)
+            {
+                int y = centre + direction * offset;
+                if (PaperPixel(x, y)) continue;
+                top = Math.Min(top, y - 4);
+                bottom = Math.Max(bottom, y + 5);
+                break;
+            }
+        }
+        return Clip(Rectangle.FromLTRB(area.Left, top, area.Right, bottom));
+    }
+
     internal Rectangle PaperArea(Rect read, Rect written)
     {
         var rect = Rectangle.Inflate(Round(read), 4, 4);

@@ -847,7 +847,7 @@ public partial class OverlayWindow : Window
             {
                 var band = new Rect(left * _dpiX + winPhysLeft - selScreenX, top * _dpiY + winPhysTop - selScreenY,
                     targetBorderW * _dpiX, actualBorderH * _dpiY);
-                var area = _backdrop.PaperArea(block.Bounds, Rect.Inflate(band, 0, 28));
+                var area = _backdrop.RowArea(block.Bounds, band);
                 var rows = BalloonSurface.Place(_backdrop, area, _dpiX, _dpiY,
                     selScreenX - winPhysLeft, selScreenY - winPhysTop, blocks);
                 // A flat caption beside the balloon may also cover its rim.
