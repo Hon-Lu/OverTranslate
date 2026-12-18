@@ -85,8 +85,8 @@ internal static class TextLayerReader
     /// only evidence left, and it is weak: the dark counters of a white label on a dark page are
     /// enclosed 10–13%, a white glyph body in a black edge 57–100%, and black manga text inside a
     /// white outline over dark screentone only 16–35%, because the screentone inside the box is
-    /// the same black. Those last are left as they were: white, which is what they read as once
-    /// the erase takes the outline, rather than guessed at.</para>
+    /// the same black. Leave that case to the local stroke evidence in <see cref="MonochromeOutline"/>
+    /// rather than weakening this check for all text.</para>
     /// </remarks>
     private const double EnclosedWithContrast = .3;
 
@@ -107,12 +107,15 @@ internal static class TextLayerReader
             return new TextLayers(ring, null, null);
 
         var plate = Plate(window, outer, inner, first);
-        if (plate is { } body)
-            return new TextLayers(first, body, null);
+        if (plate is null && Enclosed(window, outer, inner, ring, first) is { } inside)
+            return new TextLayers(ring, inside, first);
 
-        return Enclosed(window, outer, inner, ring, first) is { } inside
-            ? new TextLayers(ring, inside, first)
-            : new TextLayers(ring, first, null);
+        // A white edge that joins a balloon looks like the balloon itself. Check for ink
+        // surrounded by that edge before accepting the result, keeping the surface unchanged.
+        var surface = plate is null ? ring : first;
+        return MonochromeOutline.Read(window, outer, inner) is { } pair
+            ? new TextLayers(surface, pair.Ink, pair.Edge)
+            : new TextLayers(surface, plate ?? first, null);
     }
 
     /// <summary>The glyphs' colour against <paramref name="first"/>, when that is a plate.</summary>

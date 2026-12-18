@@ -71,7 +71,12 @@ internal sealed class CaptureBubbleShapes
             if (pieces.Count != shapes.Count) return null;
 
             blocks.AddRange(pieces.Select((piece, k) =>
-                piece with { BackgroundColor = shapes[k].BackgroundColor, TextColor = shapes[k].TextColor }));
+                piece with
+                {
+                    BackgroundColor = shapes[k].BackgroundColor,
+                    TextColor = shapes[k].TextColor,
+                    TextOutline = shapes[k].TextOutline,
+                }));
         }
 
         return blocks;

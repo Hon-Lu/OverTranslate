@@ -345,7 +345,7 @@ public class RealtimeTextAlignTests
             var texts = new Canvas();
             foreach (var line in settled)
             {
-                var visual = build.Invoke(window, [line, 700.0, 240.0, null, null, alignment])!;
+                var visual = build.Invoke(window, [line, 700.0, 240.0, null, null, alignment, null])!;
                 var background = (Border?)visual.GetType().GetProperty("Background")!.GetValue(visual);
                 if (background is not null) backgrounds.Children.Add(background);
                 texts.Children.Add((UIElement)visual.GetType().GetProperty("Text")!.GetValue(visual)!);

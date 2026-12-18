@@ -10,10 +10,14 @@ namespace OverTranslate.Services.Realtime;
 /// </param>
 internal record CpuTextRegion(
     double X, double Y, double Width, double Height, double? GlyphHeight,
-    IReadOnlyList<System.Windows.Point[]>? Within = null);
+    IReadOnlyList<System.Windows.Point[]>? Within = null)
+{
+    // Only set on the first synthetic cell of one OCR block.
+    internal int ColumnCells { get; init; }
+}
 
 /// <summary>Stateless CPU segmentation: the text, and the outline and antialiasing drawn with it.</summary>
-internal static class CpuTextMask
+internal static partial class CpuTextMask
 {
     /// <summary>How much picture is taken in around a recognition box, as a share of glyph height.</summary>
     /// <remarks>
@@ -177,16 +181,32 @@ internal static class CpuTextMask
         return reach;
     }
 
-    /// <summary>The mask <see cref="Build"/> returns, reporting where each line followed past its box reached.</summary>
-    private static ImageBuffer Trace(ImageBuffer source, IReadOnlyList<CpuTextRegion> lines, Action<int, Rectangle>? followed)
+    /// <summary>
+    /// Applies direct paper repairs to a private BGR frame. Returns the mask for the remaining
+    /// strokes. Unlike Build, this consumes the working copy and must never run on shared pixels.
+    /// </summary>
+    internal static ImageBuffer Prepare(ImageBuffer scratch, IReadOnlyList<CpuTextRegion> lines,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ImageBuffer.RequireSize(scratch, scratch.Size, PixelType.U8C3);
+        return Trace(scratch, lines, followed: null, prepare: true, token);
+    }
+
+    private static ImageBuffer Trace(ImageBuffer source, IReadOnlyList<CpuTextRegion> lines,
+        Action<int, Rectangle>? followed, bool prepare = false, CancellationToken token = default)
     {
         var mask = new ImageBuffer(source.Size, PixelType.U8C1);
         try
         {
             using var gray = ColorConversion.ToGray(source);
             var one = StructuringElement.Ellipse(3, 3);
+            Span<(Rectangle Box, int Spill)> outlines = lines.Count <= 128
+                ? stackalloc (Rectangle, int)[lines.Count] : new (Rectangle, int)[lines.Count];
+            int outlineCount = 0;
             for (int index = 0; index < lines.Count; index++)
             {
+                token.ThrowIfCancellationRequested();
                 var line = lines[index];
                 if (!double.IsFinite(line.X + line.Y + line.Width + line.Height) || line.Width <= 0 || line.Height <= 0) continue;
                 double height = Math.Max(1, Math.Min(line.GlyphHeight ?? line.Height, line.Height));
@@ -199,6 +219,19 @@ internal static class CpuTextMask
                 var box = Clip(line.X - padding, line.Y - padding, line.X + line.Width + padding,
                     line.Y + line.Height + padding, source.Size);
                 if (box.Width == 0 || box.Height == 0) continue;
+                if (prepare && line.ColumnCells >= 3 && line.ColumnCells <= lines.Count - index)
+                {
+                    var column = Clip(line.X - padding, line.Y - padding, line.X + line.Width + padding,
+                        line.Y + line.Height * line.ColumnCells + padding, source.Size);
+                    if (TryCellPaper(source, gray, column, height))
+                    {
+                        index += line.ColumnCells - 1;
+                        continue;
+                    }
+                }
+                if (prepare && TryRuledPaper(source, gray, box, line)) continue;
+                if (prepare && line.Within is null && line.GlyphHeight.HasValue &&
+                    TryColumn(source, gray, box, height, mask)) continue;
                 using var roi = new ImageBuffer(gray, box);
                 using var light = ImageBuffer.Uninitialized(box.Size, PixelType.U8C1);
                 using var dark = ImageBuffer.Uninitialized(box.Size, PixelType.U8C1);
@@ -215,6 +248,9 @@ internal static class CpuTextMask
                 int spill = Math.Min(FurthestSpill, Math.Min(
                     Math.Max(3, (int)Math.Round(height * Spill)),
                     Math.Max(2, Room(line, lines, whole: true))));
+                if (followed is null && line.Within is null && box.Height >= 24 &&
+                    box.Width >= 2 * box.Height)
+                    outlines[outlineCount++] = (box, spill);
                 var reach = Clip(box.X - spill, box.Y - spill, box.Right + spill, box.Bottom + spill, source.Size);
                 if (reach != box && FollowPast(gray, reach, box, seed, height, brighter, dimmer, spill, one, growth) is { } past)
                 {
@@ -240,6 +276,34 @@ internal static class CpuTextMask
                 // against 28.9% on the panel corpus and 22.3% against 17.6% on the game corpus, to
                 // disturb between a tenth and a quarter of a point less of the picture.
                 Publish(mask, seed, box, halo, one, line, source.Size);
+            }
+            // Overlapping rows must see each other's base mask, including
+            // strokes already found in a neighbouring OCR rectangle.
+            Span<(Rectangle Box, int Spill)> inverse = outlineCount <= 128
+                ? stackalloc (Rectangle, int)[outlineCount] : new (Rectangle, int)[outlineCount];
+            int inverseCount = 0;
+            for (int i = 0; i < outlineCount; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (CompleteOutline(gray, mask, outlines[i].Box, outlines[i].Spill))
+                    inverse[inverseCount++] = outlines[i];
+            }
+            // Decide all pale rims against the same mask before adding any of them.
+            int rims = 0;
+            for (int i = 0; i < outlineCount; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (HasLightRim(gray, mask, outlines[i].Box, out var area))
+                    outlines[rims++].Box = area;
+            }
+            for (int i = 0; i < rims; i++)
+                CompleteLightRim(gray, mask, outlines[i].Box);
+            // Complete high-contrast white rims after the faint-edge test,
+            // which relies on the number of still unmasked peaks.
+            for (int i = 0; i < inverseCount; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                CompleteInverseOutline(gray, mask, inverse[i].Box, inverse[i].Spill);
             }
             return mask;
         }
@@ -724,7 +788,7 @@ internal sealed record Reduction(ImageBuffer Sum, ImageBuffer Seen) : IDisposabl
 /// blended by <see cref="SlopeShare"/>, which asks of each place how far the picture there departs
 /// from a slope.</para>
 /// </remarks>
-internal static class CpuHoleRepair
+internal static partial class CpuHoleRepair
 {
     /// <summary>How far around a pixel the inpainting that fills a tile reads — Navier–Stokes, see <see cref="Inpaint.NavierStokes"/>.</summary>
     /// <remarks>
@@ -783,6 +847,8 @@ internal static class CpuHoleRepair
         var holes = Statistics.BoundingRect(mask);
         if (holes.Width == 0 || holes.Height == 0) return new(source.Clone(), 0, 0);
 
+        if (PatternFill.TryRepair(source, mask, holes, token) is { } exact) return new(exact, 0, 0);
+        if (PartitionLine.TryRepair(source, mask, holes, token) is { } line) return new(line, 0, 0);
         var area = Clip(holes, Margin, source.Size);
         using var frame = new ImageBuffer(source, area);
         using var within = new ImageBuffer(mask, area);
@@ -793,7 +859,7 @@ internal static class CpuHoleRepair
         most /= 255;
         token.ThrowIfCancellationRequested();
 
-        if (most <= .02) return Grained(Structured(source, mask, token), source, mask, area);
+        if (most <= .02) return Grained(Structured(source, mask, token), source, mask, area, holes, token);
 
         using var smooth = SmoothFill(reduced, frame.Size);
         token.ThrowIfCancellationRequested();
@@ -801,13 +867,13 @@ internal static class CpuHoleRepair
         {
             var only = source.Clone();
             using (var target = new ImageBuffer(only, area)) smooth.CopyTo(target, within);
-            return Grained(new(only, 0, 0), source, mask, area);
+            return Grained(new(only, 0, 0), source, mask, area, holes, token);
         }
 
         // Both fills are wanted, and mixing whole frames would pay for every pixel of a screen to
         // settle a question only the text asks. The tile loop already walks what the mask covers,
         // so the mix happens there, on the tiles and through the same mask the fill is written by.
-        return Grained(Structured(source, mask, token, smooth, slope, area), source, mask, area);
+        return Grained(Structured(source, mask, token, smooth, slope, area), source, mask, area, holes, token);
     }
 
     /// <summary>The window the surrounding grain is measured over, in full-resolution pixels.</summary>
@@ -859,10 +925,16 @@ internal static class CpuHoleRepair
     /// self-limiting — where the surroundings are smooth the measurement is near zero and nothing is
     /// added, so a clear sky stays a clear sky.</para>
     /// </remarks>
-    private static CpuRepair Grained(CpuRepair repair, ImageBuffer source, ImageBuffer mask, Rectangle area)
+    private static CpuRepair Grained(CpuRepair repair, ImageBuffer source, ImageBuffer mask, Rectangle area, Rectangle holes, CancellationToken token)
     {
         try
         {
+            token.ThrowIfCancellationRequested();
+            EdgeTrace.Apply(source, mask, repair.Image, holes, token);
+            StripBridge.Apply(source, mask, repair.Image, holes, token);
+            StepBridge.Apply(source, mask, repair.Image, holes, token);
+            SeparateBands.Apply(source, mask, repair.Image, holes, token);
+            SlantedLine.Apply(source, mask, repair.Image, holes, token);
             using var outside = ImageBuffer.Uninitialized(mask.Size, PixelType.U8C1);
             Arithmetic.Not(mask, outside);
             // What the fill wrote, before any of it is grained. A tile reads its neighbours for
@@ -875,14 +947,24 @@ internal static class CpuHoleRepair
             // tiles the mask actually touches are paid for. On a subtitle that is a twentieth of them.
             const int guard = GrainWindow / 2 + 1;
             const int span = Tile * 2;
-            for (int y = area.Y; y < area.Bottom; y += span)
-            for (int x = area.X; x < area.Right; x += span)
+            // Grain and seam reads come from the immutable snapshot. Each job writes only
+            // its own tile. Keep the working set bounded even on many-core machines.
+            int columns = (area.Width + span - 1) / span;
+            int rows = (area.Height + span - 1) / span;
+            void Paint(int index)
             {
+                int x = area.X + index % columns * span;
+                int y = area.Y + index / columns * span;
+                token.ThrowIfCancellationRequested();
                 var block = new Rectangle(x, y, Math.Min(span, area.Right - x), Math.Min(span, area.Bottom - y));
                 using var covered = new ImageBuffer(mask, block);
-                if (Statistics.CountNonZero(covered) == 0) continue;
-
-                var crop = Clip(block, guard, source.Size);
+                var active = Statistics.BoundingRect(covered);
+                if (active.IsEmpty) return;
+                active.Offset(block.Location);
+                // The local energy looks 16 pixels out, and the detail filter reads another two.
+                // Keep the original tile boundary where it is closer, including its reflection.
+                var crop = Rectangle.Intersect(Clip(block, guard, source.Size),
+                    Clip(active, GrainWindow / 2 + 2, source.Size));
                 using var frame = new ImageBuffer(source, crop);
                 using var filled = new ImageBuffer(smoothed, crop);
                 using var beyond = new ImageBuffer(outside, crop);
@@ -890,21 +972,22 @@ internal static class CpuHoleRepair
                 using var ambient = Energy(frame, beyond);
                 using var present = Energy(filled, within);
 
-                using var strength = ImageBuffer.Uninitialized(crop.Size, PixelType.F32C1);
-                Arithmetic.Subtract(ambient, present, strength);
-                Arithmetic.Max(strength, 0.0, strength);
-                Arithmetic.Min(strength, GrainCeiling * GrainExpectation, strength);
-                Arithmetic.Divide(strength, GrainExpectation, strength);
+                AddGrain(repair.Image, mask, ambient, present, active, crop);
+                if (repair.FullTiles + repair.ReducedTiles != 0)
+                    SeamBlend.Apply(source, mask, smoothed, repair.Image, active, token);
+            }
 
-                using var noise = Noise(crop);
-                Arithmetic.Multiply(noise, strength, noise);
-                using var grain = Channels.Spread(noise);
-                using var grained = ImageBuffer.Uninitialized(crop.Size, PixelType.U8C3);
-                Arithmetic.AddToBytes(filled, grain, grained);
-
-                using var interior = new ImageBuffer(grained, new Rectangle(block.X - crop.X, block.Y - crop.Y, block.Width, block.Height));
-                using var target = new ImageBuffer(repair.Image, block);
-                interior.CopyTo(target, covered);
+            int jobs = columns * rows;
+            // Reserve CPU for recognition and the foreground app. One extra worker was
+            // sufficient on moving subtitles, and avoids large per-thread scratch pools.
+            if (ParallelRows.Threads < 8 || jobs < 3 || repair.FullTiles + repair.ReducedTiles == 0)
+            {
+                for (int i = 0; i < jobs; i++) Paint(i);
+            }
+            else
+            {
+                var options = new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token };
+                Parallel.For(0, jobs, options, Paint);
             }
             return repair;
         }
@@ -958,22 +1041,72 @@ internal static class CpuHoleRepair
     /// <summary>The side of the square <see cref="Speckle"/> is tiled from.</summary>
     private const int SpeckleSide = 256;
 
-    /// <remarks>Taken at the crop's own place in the field, so neighbouring crops agree.</remarks>
-    private static unsafe ImageBuffer Noise(Rectangle crop)
+    // Evaluate the noise only where it will actually be published. The two energy maps
+    // still read the unmodified repair, so the answer cannot depend on tile order.
+    private static unsafe void AddGrain(ImageBuffer image, ImageBuffer mask, ImageBuffer ambient,
+        ImageBuffer present, Rectangle active, Rectangle crop)
     {
-        // Read straight off the tiled field rather than by tiling it out first: the same values,
-        // without a field the size of the crop rounded up to whole tiles.
         var field = Speckle.Value;
-        int left = ((crop.X % SpeckleSide) + SpeckleSide) % SpeckleSide;
-        int top = ((crop.Y % SpeckleSide) + SpeckleSide) % SpeckleSide;
-        var noise = ImageBuffer.Uninitialized(crop.Size, PixelType.F32C1);
-        for (int y = 0; y < crop.Height; y++)
+        for (int y = active.Top; y < active.Bottom; y++)
         {
-            float* row = noise.Row<float>(y);
-            int from = ((top + y) % SpeckleSide) * SpeckleSide;
-            for (int x = 0; x < crop.Width; x++) row[x] = field[from + (left + x) % SpeckleSide];
+            byte* row = image.Row(y), holes = mask.Row(y);
+            float* outside = ambient.Row<float>(y - crop.Y), inside = present.Row<float>(y - crop.Y);
+            int offset = y % SpeckleSide * SpeckleSide;
+            for (int x = active.Left; x < active.Right; x++)
+            {
+                if (holes[x] == 0) continue;
+                float missing = outside[x - crop.X] - inside[x - crop.X];
+                if (missing <= 0) continue;
+                float strength = Math.Min(missing, (float)(GrainCeiling * GrainExpectation)) / (float)GrainExpectation;
+                int delta = (int)MathF.Round(field[offset + x % SpeckleSide] * strength);
+                if (delta == 0) continue;
+                byte* pixel = row + x * 3;
+                for (int c = 0; c < 3; c++) pixel[c] = (byte)Math.Clamp(pixel[c] + delta, 0, 255);
+            }
         }
-        return noise;
+    }
+
+    // Only the predicate max(chamfer3) > 5 is used. The 3x3 costs are
+    // 0.955 straight and 1.3693 diagonal, so the exact <=5 neighbourhood
+    // has row half-widths 5,4,4,3,2,0. Outside the frame never counts as
+    // an observed pixel. Stop on the first deep point in the tile.
+    internal static unsafe bool HasDeepPixel(ImageBuffer mask, Rectangle tile)
+    {
+        ReadOnlySpan<int> radius = [5, 4, 4, 3, 2, 0];
+        int width = mask.Width;
+        for (int y = tile.Top; y < tile.Bottom; y++)
+        {
+            byte* row = mask.Row(y);
+            int left = Math.Max(tile.Left - 5, 0), right = Math.Min(width, tile.Right + 5);
+            while (left < right)
+            {
+                var rest = new ReadOnlySpan<byte>(row + left, right - left);
+                int begin = rest.IndexOfAnyExcept((byte)0);
+                if (begin < 0) break;
+                left += begin;
+                int length = rest[begin..].IndexOf((byte)0);
+                int end = length < 0 ? right : left + length;
+                int start = left == 0 ? 0 : left + 5;
+                int stop = end == width ? width : end - 5;
+                for (int x = Math.Max(tile.Left, start); x < Math.Min(stop, tile.Right); x++)
+                {
+                    bool deep = true;
+                    for (int d = 5; d >= 1; d--)
+                    {
+                        int l = Math.Max(0, x-radius[d]), r = Math.Min(width, x+radius[d]+1);
+                        if ((y >= d && new ReadOnlySpan<byte>(mask.Row(y-d)+l, r-l).Contains((byte)0)) ||
+                            (y+d < mask.Height && new ReadOnlySpan<byte>(mask.Row(y+d)+l, r-l).Contains((byte)0)))
+                        {
+                            deep = false;
+                            break;
+                        }
+                    }
+                    if (deep) return true;
+                }
+                left = end + 1;
+            }
+        }
+        return false;
     }
 
     /// <summary>Inpainting, tile by tile, at the resolution each tile's holes are thin enough for.</summary>
@@ -985,7 +1118,6 @@ internal static class CpuHoleRepair
         ImageBuffer? coarse = null;
         try
         {
-            using var distance = DistanceTransform.Chamfer3(mask);
             int full = 0, reduced = 0;
             const int tile = Tile, guard = 24;
             int width = source.Width, height = source.Height;
@@ -1006,8 +1138,6 @@ internal static class CpuHoleRepair
                     only.CopyTo(onlyTarget, tileMask);
                     continue;
                 }
-                using var tileDistance = new ImageBuffer(distance, area);
-                var (_, radius) = Statistics.MinMax(tileDistance);
                 var context = new Rectangle(Math.Max(0, x - guard), Math.Max(0, y - guard),
                     Math.Min(width, area.Right + guard) - Math.Max(0, x - guard),
                     Math.Min(height, area.Bottom + guard) - Math.Max(0, y - guard));
@@ -1020,7 +1150,7 @@ internal static class CpuHoleRepair
                 // source text stood untouched inside the erase.
                 bool blind = Statistics.CountNonZero(holes) == holes.Height * holes.Width;
                 ImageBuffer filled;
-                if (!blind && (radius <= 5 || Math.Min(context.Width, context.Height) < 8))
+                if (!blind && (Math.Min(context.Width, context.Height) < 8 || !HasDeepPixel(mask, area)))
                 {
                     filled = Inpaint.NavierStokes(frame, holes, FillRadius);
                     full++;
@@ -1030,8 +1160,7 @@ internal static class CpuHoleRepair
                     coarse ??= RepairReduced(source, mask);
                     using var coarseTile = new ImageBuffer(coarse, area);
                     using var coarseTarget = new ImageBuffer(result, area);
-                    using var coarseFill = Blend(coarseTile, smooth, share, area, within);
-                    coarseFill.CopyTo(coarseTarget, tileMask);
+                    Blend(coarseTile, smooth, share, area, within, coarseTarget, tileMask);
                     reduced++;
                     continue;
                 }
@@ -1042,8 +1171,7 @@ internal static class CpuHoleRepair
                     var local = new Rectangle(x - context.X, y - context.Y, area.Width, area.Height);
                     using var interior = new ImageBuffer(filled, local);
                     using var target = new ImageBuffer(result, area);
-                    using var fill = Blend(interior, smooth, share, area, within);
-                    fill.CopyTo(target, tileMask);
+                    Blend(interior, smooth, share, area, within, target, tileMask);
                 }
             }
             token.ThrowIfCancellationRequested();
@@ -1057,15 +1185,40 @@ internal static class CpuHoleRepair
     /// <remarks>The two fills cover <paramref name="within"/> rather than the frame, so the tile is
     /// looked up relative to it. Every tile the loop reaches lies inside the mask's own bounds, and
     /// those are what <paramref name="within"/> was cut around.</remarks>
-    private static ImageBuffer Blend(ImageBuffer structured, ImageBuffer? smooth, ImageBuffer? share, Rectangle area, Rectangle within)
+    private static unsafe void Blend(ImageBuffer structured, ImageBuffer? smooth, ImageBuffer? share,
+        Rectangle area, Rectangle within, ImageBuffer target, ImageBuffer mask)
     {
-        if (smooth is null || share is null) return structured.Clone();
+        if (smooth is null || share is null)
+        {
+            structured.CopyTo(target, mask);
+            return;
+        }
         var local = Local(area, within);
         using var shareTile = new ImageBuffer(share, local);
-        // Nothing of the smooth fill belongs here, so nothing of it is computed.
-        if (Statistics.Mean(shareTile) <= 2) return structured.Clone();
-        using var smoothTile = new ImageBuffer(smooth, local);
-        return Mix(structured, smoothTile, shareTile);
+        if (Statistics.Mean(shareTile) <= 2)
+        {
+            structured.CopyTo(target, mask);
+            return;
+        }
+
+        // Only the masked bytes are published. Mix those directly instead of expanding
+        // both complete tiles and their weights to three-channel floats, then copying.
+        for (int y = 0; y < area.Height; y++)
+        {
+            byte* a = structured.Row(y);
+            byte* b = smooth.Row(local.Top + y) + 3 * local.Left;
+            byte* w = shareTile.Row(y);
+            byte* m = mask.Row(y);
+            byte* dst = target.Row(y);
+            for (int x = 0; x < area.Width; x++)
+            {
+                if (m[x] == 0) continue;
+                float towards = w[x] * (1f / 255);
+                float away = 1 - towards;
+                for (int i = 3 * x; i < 3 * x + 3; i++)
+                    dst[i] = Saturate.ToByte(a[i] * away + b[i] * towards);
+            }
+        }
     }
 
     /// <summary>The average share over the part of a tile the mask covers.</summary>
@@ -1277,20 +1430,15 @@ internal static class CpuHoleRepair
     /// <summary><paramref name="second"/> where the share is 1, <paramref name="first"/> where it is 0.</summary>
     private static ImageBuffer Mix(ImageBuffer first, ImageBuffer second, ImageBuffer share)
     {
-        using var scale = share.Type == PixelType.U8C1 ? Conversion.Convert(share, PixelType.F32C1, 1.0 / 255) : share.Clone();
-        using var towards = Channels.Spread(scale);
+        using var towards = Channels.Spread(share);
         using var away = ImageBuffer.Uninitialized(towards.Size, PixelType.F32C3);
         Arithmetic.Subtract(1.0, towards, away);
-        using var a = Float(first);
-        using var b = Float(second);
-        Arithmetic.Multiply(a, away, a);
-        Arithmetic.Multiply(b, towards, b);
-        Arithmetic.Add(a, b, a);
-        return first.Type == PixelType.U8C3 ? Conversion.Convert(a, PixelType.U8C3) : a.Clone();
+        Arithmetic.Multiply(first, away, away);
+        Arithmetic.Multiply(second, towards, towards);
+        var result = ImageBuffer.Uninitialized(first.Size, PixelType.F32C3);
+        Arithmetic.Add(away, towards, result);
+        return result;
     }
-
-    private static ImageBuffer Float(ImageBuffer image) =>
-        image.Type == PixelType.F32C3 ? image.Clone() : Conversion.Convert(image, PixelType.F32C3);
 
     private static Rectangle Clip(Rectangle area, int margin, Size size)
     {
@@ -1316,8 +1464,10 @@ internal static class CpuHoleRepair
         using var small = Resize.To(source, size, Interpolation.Area);
         using var smallMask = Resize.To(expanded, size, Interpolation.Area);
         Threshold.Binary(smallMask, smallMask, 0, 255);
+        TemperDonors(small, smallMask, source, mask);
         using var filled = Inpaint.NavierStokes(small, smallMask, FillRadius);
-        using var full = Resize.To(filled, source.Size, Interpolation.Linear);
+        RelaxFront(filled, smallMask, small, source, mask);
+        using var full = Resize.To(small, source.Size, Interpolation.Linear);
         var result = source.Clone();
         full.CopyTo(result, mask);
         return result;

@@ -28,6 +28,12 @@ public record TranslatedBlock(
     OverlayLayoutIntent LayoutIntent = OverlayLayoutIntent.Default)
 {
     /// <summary>
+    /// The contrasting edge sampled along with TextColor for a capture. A plate may adjust
+    /// plain ink for readability, but a sampled pair has to stay together.
+    /// </summary>
+    internal System.Windows.Media.Color? TextOutline { get; init; }
+
+    /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.RunsAcross"/>.
     /// </summary>
     /// <remarks>

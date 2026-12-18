@@ -593,6 +593,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         // False when the caller acquired the runtime itself and releases it in its own finally.
         private readonly bool _releasesRuntime;
         private readonly bool _verticalText;
+        private readonly bool _checkOutlinedInitial;
         // The boxes HorizontalLineEnds grew, and the detector's own box each one replaced.
         private Dictionary<RapidOcrNet.TextBox, HorizontalLineEnds.Growth>? _grown;
 
@@ -610,6 +611,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         {
             _owner = owner;
             _verticalText = verticalText;
+            _checkOutlinedInitial = repairRows && !verticalText && normalizedLanguage is "AUTO" or "EN";
             _releasesRuntime = releasesRuntime;
             _engine = runtime.Engine;
             _language = normalizedLanguage;
@@ -803,6 +805,46 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             }),
         ];
 
+        private (SKPointI[] Points, TextLine Read)? TryOutlinedInitial(
+            int index, RapidOcrNet.TextBox box, SKPointI[] points, TextLine original, TextRecognizer recognizer)
+        {
+            if (OutlinedInitial.FindLeft(_skBitmap, points, original.Chars) is not int left)
+                return null;
+
+            // Leave neighboring labels to their own boxes.
+            for (int i = 0; i < Boxes.Count; i++)
+            {
+                var other = Boxes[i].Bounds;
+                if (i != index && other.Left < points[0].X && other.Right > left &&
+                    other.Top < points[3].Y && other.Bottom > points[0].Y)
+                    return null;
+            }
+
+            var p = box.BoxPoints;
+            int delta = (int)Math.Round((Math.Min(points[0].X, points[3].X) - left) * _frame.RatioX);
+            if (delta <= 0 || delta > Math.Min(p[0].X, p[3].X)) return null;
+            var wider = new RapidOcrNet.TextBox
+            {
+                Score = box.Score,
+                BoxPoints = [new(p[0].X - delta, p[0].Y), p[1], p[2], new(p[3].X - delta, p[3].Y)],
+            };
+            var parts = (SKBitmap[])GetPartImagesMethod.Invoke(
+                null, new object[] { _detectorBitmap, new List<RapidOcrNet.TextBox> { wider } })!;
+            try
+            {
+                var read = RecognizerLines.Read(recognizer, parts);
+                if (read.Length != 1 || OutlinedInitial.Merge(original, read[0]) is not { } merged) return null;
+                var mapped = wider.BoxPoints;
+                MapToOriginalMethod.Invoke(_detectorInput, new object[] { mapped });
+                _frame.MapToSource(mapped);
+                return (mapped, merged);
+            }
+            finally
+            {
+                foreach (var part in parts) part.Dispose();
+            }
+        }
+
         /// <summary>
         /// Recognises the boxes at the given indices into <see cref="Boxes"/> and nothing else.
         /// </summary>
@@ -860,7 +902,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                 // No classifier pass: DoAngle is false on every options set the app builds, and the
                 // library's own 180° rotation is gated on it.
                 var recognizer = (TextRecognizer)TextRecognizerField.GetValue(_engine)!;
-                var lines = recognizer.GetTextLines(partImages);
+                var lines = RecognizerLines.Read(recognizer, partImages);
                 // Every reading a line can end up with (its own, or the detector's box when a grown
                 // one is not kept) read again with room above and below; merged in below, once the
                 // line's reading is chosen, so the comparisons that choose it see the readings as they
@@ -869,6 +911,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                     ? SmallKanaReread.Reread(recognizer, partImages, lines, chosen.Count + originals.Count)
                     : null;
 
+                Dictionary<System.Windows.Rect, System.Windows.Rect>? initials = null;
                 var textBlocks = new List<TextBlock>(chosen.Count);
                 for (var i = 0; i < chosen.Count; i++)
                 {
@@ -965,6 +1008,15 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                     MapToOriginalMethod.Invoke(_detectorInput, new object[] { points });
                     _frame.MapToSource(points);
 
+                    if (_checkOutlinedInitial && dashChars is null &&
+                        TryOutlinedInitial(boxIndices[i], box, points, line, recognizer) is { } initial)
+                    {
+                        (initials ??= [])[BoundsOf(initial.Points)] = BoundsOf(points);
+                        points = initial.Points;
+                        line = initial.Read;
+                        scores = line.CharScores;
+                    }
+
                     textBlocks.Add(new TextBlock
                     {
                         BoxPoints = points,
@@ -981,11 +1033,18 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                 if (_verticalText)
                     return VerticalOcrGeometry.PrepareBlocks(ConvertBlocks(recognised));
 
-                return ApplyBlockFilters(
+                var filtered = ApplyBlockFilters(
                     recognised,
                     _language,
                     OcrLanguageRouter.UsesCjkOnnx(_language),
                     OcrLanguageRouter.UsesAutomaticLayout(_language));
+                // Preserve the detector's word gaps for grouping. The extra stem belongs in
+                // Bounds for coverage, but closing the gap can glue a separate label to the line.
+                if (initials is not null)
+                    for (int i = 0; i < filtered.Count; i++)
+                        if (initials.TryGetValue(filtered[i].LayoutBounds, out var layout))
+                            filtered[i] = filtered[i] with { LayoutBounds = layout };
+                return filtered;
             }
             finally
             {
@@ -1144,7 +1203,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
     private static DetectorInputTensor DetectorInput(TextDetector detector, SKBitmap bitmap, ScaleParam scale)
     {
         using var resized = bitmap.Resize(
-            new SKSizeI(scale.DstWidth, scale.DstHeight), (SKSamplingOptions)NetworkSamplingField.GetValue(null)!);
+            new SKSizeI(scale.DstWidth, scale.DstHeight), NetworkSampling);
         return DetectorInputTensor.From(
             resized, (float[])DetectorMeanField.GetValue(detector)!, (float[])DetectorNormField.GetValue(detector)!);
     }
@@ -1161,6 +1220,8 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         };
         return session.Run(inputs);
     }
+
+    internal static SKSamplingOptions NetworkSampling => (SKSamplingOptions)NetworkSamplingField.GetValue(null)!;
 
     private static readonly FieldInfo NetworkSamplingField =
         typeof(RapidOcr).Assembly.GetType("RapidOcrNet.OcrUtils")!
@@ -1714,6 +1775,12 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         return RemoveMisshapenBlocks(normalized, normalizedLanguage);
     }
 
+    private static System.Windows.Rect BoundsOf(SKPointI[] points)
+    {
+        int x = points.Min(q => q.X), y = points.Min(q => q.Y);
+        return new(x, y, points.Max(q => q.X) - x, points.Max(q => q.Y) - y);
+    }
+
     private static List<OcrTextBlock> ConvertBlocks(TextBlock[] textBlocks)
     {
         var blocks = new List<OcrTextBlock>(textBlocks.Length);
@@ -1733,13 +1800,9 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             if (Log.IsDebugEnabled)
                 Log.Debug("ONNX OCR kept score={Score:0.00} text=\"{Text}\"", confidence, text);
 
-            var left = block.BoxPoints.Min(p => p.X);
-            var top = block.BoxPoints.Min(p => p.Y);
-            var right = block.BoxPoints.Max(p => p.X);
-            var bottom = block.BoxPoints.Max(p => p.Y);
             blocks.Add(new OcrTextBlock(
                 text,
-                new System.Windows.Rect(left, top, right - left, bottom - top),
+                BoundsOf(block.BoxPoints),
                 Confidence: confidence)
             {
                 LineGeometry = OcrLineGeometry.FromQuad(block.BoxPoints),

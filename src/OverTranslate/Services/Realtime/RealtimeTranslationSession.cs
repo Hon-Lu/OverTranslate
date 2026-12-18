@@ -688,6 +688,13 @@ public sealed class RealtimeTranslationSession
         var state = new RealtimeRegionState(region.Orientation, region.Profile.ClearAfterEmptyReads);
         var pump = new RegionTranslationPump(this, region, follow, sourceLanguage, targetLanguage, token);
 
+        // Follow incoming frames using the last completed reading. An OCR
+        // worker may still be deciding the automatic layout for the next one.
+        bool CanHaveCaptions() => region.Orientation == RealtimeTextOrientation.Horizontal &&
+            state.ReadsAs(region.Profile.Layout) == RealtimeBlockMode.Subtitle;
+        bool lookForCaptions = CanHaveCaptions();
+        ScrollPace Observe(Bitmap frame) => follow.Observe(frame, Stopwatch.GetTimestamp(), lookForCaptions);
+
         try
         {
             using var timer = new PeriodicTimer(PollInterval);
@@ -736,7 +743,7 @@ public sealed class RealtimeTranslationSession
                     using var arrived = _capture?.GrabRegion(region.Bounds);
                     var pace = arrived is null
                         ? ScrollPace.Readable
-                        : follow.Observe(arrived, Stopwatch.GetTimestamp());
+                        : Observe(arrived);
                     // Stopped, and nothing is waiting on a reading: the picture is read now rather
                     // than at the next tick, which is what a tick is for and up to a poll sooner.
                     if (first == stopped && pace == ScrollPace.Readable && unless is null) return true;
@@ -795,7 +802,7 @@ public sealed class RealtimeTranslationSession
                 // not followed in. So the picture is left to stop, but not for ever: content that
                 // never stops is still read, a little less often, as it always was.
                 step.Set("follow");
-                var pace = follow.Observe(frame, Stopwatch.GetTimestamp());
+                var pace = Observe(frame);
                 if (pace == ScrollPace.Scrolling && !demanded && scrolledPast < MaxPollsScrolledPast)
                 {
                     scrolledPast++;
@@ -821,14 +828,16 @@ public sealed class RealtimeTranslationSession
                 // A reading caught mid-change is not lost either — the next pass keeps the better of
                 // the two, see RealtimeReadingMerge.
                 step.Set("examine");
+                // Redrawing a picture confirmed still needs no second wait. If it is still
+                // scrolling here we already waited MaxPollsScrolledPast, and deferring again
+                // would cost another entire scroll interval per settle poll.
+                var settlePolls = redraw && (follow.PictureAtRest || pace == ScrollPace.Scrolling)
+                    ? 0 : region.Profile.SettlePolls;
                 var reason = demanded
                     ? RealtimeReadReason.TextChanged
                     : state.Examine(
                         Capture, region.Profile.Dialogue(state.ReadsAs(region.Profile.Layout)), CaptureEnds,
-                        region.Profile.SettlePolls);
-                // Asked for by the screen rather than by the pixels: a page scrolled away and back
-                // is the picture that was read, and its translations are gone all the same.
-                if (redraw && reason == RealtimeReadReason.Nothing) reason = RealtimeReadReason.TextChanged;
+                        settlePolls, redraw);
 
                 // A line held back while it was typed out goes once the text has stopped changing,
                 // without reading it again: the read it came from is the finished line. Not when
@@ -921,7 +930,7 @@ public sealed class RealtimeTranslationSession
                         // recorded, and the region stops asking until something changes or the idle
                         // scan comes back for a proper read — see RealtimeRegionState.IdleScan for
                         // the 1 frame in 23 that neither size can see.
-                        if (++gateTurnedAway >= 2) state.MarkScanned(Capture, CaptureEnds);
+                        if (++gateTurnedAway >= 2) state.MarkScanned(Capture);
                         skippedPolls++;
                         redraw = false;
                         continue;
@@ -944,7 +953,7 @@ public sealed class RealtimeTranslationSession
                         {
                             overdue = true;
                             using var meanwhile = _capture?.GrabRegion(region.Bounds);
-                            if (meanwhile is not null) follow.Observe(meanwhile, Stopwatch.GetTimestamp());
+                            if (meanwhile is not null) Observe(meanwhile);
                             step.Set("read (ocr)");
                         }
                     }
@@ -962,6 +971,7 @@ public sealed class RealtimeTranslationSession
                         throw;
                     }
                     var reading = await read;
+                    lookForCaptions = CanHaveCaptions();
 
                     // One line per look at the region, because every question about this feature
                     // being late or missing a line comes down to two things the outside cannot see:

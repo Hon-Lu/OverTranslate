@@ -100,6 +100,29 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RedrawCanReuseAConfirmedStopButNotARepeatedFrameOrANewChange()
+    {
+        using var page = new Page();
+        var screen = new Screen();
+        using var first = page.View(0);
+        using var moved = page.View(120);
+        using var next = page.View(170);
+
+        screen.Poll(first);
+        screen.Read(1, first, page.Read(0));
+        screen.Poll(moved);
+        Assert.False(screen.Follow.PictureAtRest);
+        screen.Poll(moved, 0.25);
+        Assert.False(screen.Follow.PictureAtRest);
+
+        screen.Poll(moved);
+        Assert.True(screen.Follow.PictureAtRest);
+        Assert.True(screen.Follow.TakeReadAfresh());
+        screen.Poll(next);
+        Assert.False(screen.Follow.PictureAtRest);
+    }
+
+    [Fact]
     public void AScrolledPageHidesItsTranslationsAndBringsThemBackWhereTheTextStopped()
     {
         using var page = new Page();

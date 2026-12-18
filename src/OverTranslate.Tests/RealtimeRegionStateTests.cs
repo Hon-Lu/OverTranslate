@@ -1,4 +1,5 @@
 using System.Drawing;
+using OverTranslate.Models;
 using OverTranslate.Services.Realtime;
 using OverTranslate.Services.Realtime.Capture;
 using Xunit;
@@ -308,6 +309,88 @@ public class RealtimeRegionStateTests
             Assert.True(polls <= RealtimeRegionState.MaxTextUnsettledPolls,
                 "a changed line of text took too long to be recognised");
         }
+    }
+
+    [Fact]
+    public void RedrawingAfterAScrollStillWaitsForTheNewLineToSettle()
+    {
+        var state = new RealtimeRegionState();
+        var frame = new FakeFrame();
+        state.MarkRendered(OneLine, frame.Capture, "old line");
+
+        frame.ChangeText();
+        Assert.Equal(RealtimeReadReason.Nothing, state.Examine(frame.Capture, textSettlePolls: 4, redraw: true));
+
+        // Once the next poll confirms the same pixels, there is no reason to wait the full 0.6 s.
+        Assert.Equal(RealtimeReadReason.TextChanged, state.Examine(frame.Capture, textSettlePolls: 4, redraw: true));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.15, 1)]
+    [InlineData(0.30, 2)]
+    [InlineData(0.45, 3)]
+    [InlineData(1.50, 10)]
+    public void RedrawRespectsTheProfileLimitWhileTextKeepsChanging(double seconds, int polls)
+    {
+        var custom = RealtimeProfile.CreateCustom(RealtimePresets.InterfaceId, "Chat");
+        custom.SettleSeconds = seconds;
+        var profile = ResolvedProfile.Resolve(custom);
+        var state = new RealtimeRegionState();
+        state.MarkRendered(OneLine, new FakeFrame().Capture, "old line");
+        var a = new FakeFrame();
+        var b = new FakeFrame();
+        a.ChangeText();
+        b.ChangeText();
+        b.ChangeText();
+
+        for (var i = 0; i <= polls; i++)
+        {
+            var frame = i % 2 == 0 ? a : b;
+            var reason = state.Examine(frame.Capture, profile.Dialogue(profile.Layout),
+                textSettlePolls: profile.SettlePolls, redraw: true);
+            Assert.Equal(i < polls ? RealtimeReadReason.Nothing : RealtimeReadReason.TextChanged, reason);
+        }
+    }
+
+    [Fact]
+    public void ScrollingBackToTheOriginalLineDoesNotWaitOutAPendingChange()
+    {
+        var state = new RealtimeRegionState();
+        var original = new FakeFrame();
+        var other = new FakeFrame();
+        other.ChangeText();
+        state.MarkRendered(OneLine, original.Capture, "hello");
+
+        Assert.Equal(RealtimeReadReason.Nothing, state.Examine(other.Capture, redraw: true));
+        Assert.Equal(RealtimeReadReason.TextChanged, state.Examine(original.Capture, redraw: true));
+        state.MarkRendered(OneLine, original.Capture, "hello");
+        Assert.Equal(RealtimeReadReason.Nothing, state.Examine(original.Capture));
+    }
+
+    [Fact]
+    public void ARedrawOfKnownTextCannotBeFilteredOutByAScheduledRescan()
+    {
+        var state = new RealtimeRegionState();
+        var frame = new FakeFrame();
+        state.MarkRendered(OneLine, frame.Capture, "hello");
+        for (var i = 1; i < RealtimeRegionState.FullRescanPolls; i++)
+            Assert.Equal(RealtimeReadReason.Nothing, state.Examine(frame.Capture));
+
+        // The rescan looks only for new boxes outside the old line. We need the old line itself.
+        frame.MoveBackground();
+        Assert.Equal(RealtimeReadReason.TextChanged, state.Examine(frame.Capture, redraw: true));
+    }
+
+    [Fact]
+    public void PendingRedrawKeepsTheBackoffAfterAFailedRead()
+    {
+        var state = new RealtimeRegionState();
+        var frame = new FakeFrame();
+        state.MarkRendered(OneLine, frame.Capture, "hello");
+        state.MarkFailed(frame.Capture);
+
+        Assert.Equal(RealtimeReadReason.Nothing, state.Examine(frame.Capture, redraw: true));
     }
 
     [Fact]

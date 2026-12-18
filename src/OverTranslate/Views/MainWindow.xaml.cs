@@ -1248,6 +1248,18 @@ public partial class MainWindow : Window
             var layoutMode = CaptureLayoutPolicy.ForApplication(req.LayoutMode);
             var bubbles = new CaptureBubbleShapes(_lastOcrBlocks, layoutMode, req.IsVerticalText, req.TargetLang);
 
+            TranslatedBlock SampleColours(TranslatedBlock b)
+            {
+                // A group off a tilted card is read from inside the card: its upright box and
+                // the gaps between its upright lines are mostly the page beside it. A row on a
+                // vertical page has its lines one above the other, as any paragraph across does.
+                var (bg, fg, edge) = b.Tilt is { } tilt
+                    ? SourceTextColorSampler.ForCaptureOverlayWithOutline(workBitmap, tilt.SampleArea)
+                    : SourceTextColorSampler.ForCaptureOverlayWithOutline(
+                        workBitmap, b.Bounds, b.SourceLineBounds, req.IsVerticalText && !b.RunsAcross);
+                return b with { BackgroundColor = bg, TextColor = fg, TextOutline = edge };
+            }
+
             // Re-use sampled colours from the previous overlay, but only where the block at that
             // index is recognisably the same block. Re-translating after switching capture mode,
             // re-drawing the selection, or simply letting the detector wobble all change how many
@@ -1265,18 +1277,12 @@ public partial class MainWindow : Window
                         return b with
                         {
                             BackgroundColor = _lastColoredBlocks[i].BackgroundColor,
-                            TextColor       = _lastColoredBlocks[i].TextColor
+                            TextColor       = _lastColoredBlocks[i].TextColor,
+                            TextOutline     = _lastColoredBlocks[i].TextOutline,
                         };
                     }
 
-                    // A group off a tilted card is read from inside the card: its upright box and
-                    // the gaps between its upright lines are mostly the page beside it. A row on a
-                    // vertical page has its lines one above the other, as any paragraph across does.
-                    var (bg, fg) = b.Tilt is { } tilt
-                        ? SourceTextColorSampler.ForCaptureOverlay(workBitmap, tilt.SampleArea)
-                        : SourceTextColorSampler.ForCaptureOverlay(
-                            workBitmap, b.Bounds, b.SourceLineBounds, req.IsVerticalText && !b.RunsAcross);
-                    return b with { BackgroundColor = bg, TextColor = fg };
+                    return SampleColours(b);
                 })
                 .ToList();
             bubbles.Colour(coloredShapes);
@@ -1331,14 +1337,7 @@ public partial class MainWindow : Window
                 : null;
             var coloredTranslated = final
                 ?? [.. OverlayPlacement.Place(answer, layoutMode, req.IsVerticalText, req.TargetLang)
-                    .Select(b =>
-                    {
-                        var (bg, fg) = b.Tilt is { } tilt
-                            ? SourceTextColorSampler.ForCaptureOverlay(workBitmap, tilt.SampleArea)
-                            : SourceTextColorSampler.ForCaptureOverlay(
-                                workBitmap, b.Bounds, b.SourceLineBounds, req.IsVerticalText && !b.RunsAcross);
-                        return b with { BackgroundColor = bg, TextColor = fg };
-                    })];
+                    .Select(SampleColours)];
 
             _lastColoredBlocks = coloredTranslated;
             _lastVerticalText = req.IsVerticalText;

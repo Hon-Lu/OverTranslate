@@ -7,6 +7,10 @@ internal static unsafe class DistanceTransform
     // diagonal 1.3693.
     private const float Straight = 0.955f, Diagonal = 1.3693f;
 
+    // The chamfer passes use only positive step lengths, +0 and float.MaxValue.
+    // No NaN or negative zero can enter, so a numeric minimum is exact here.
+    private static float MinDistance(float a, float b) => a < b ? a : b;
+
     /// <summary>
     /// For each non-zero pixel, the chamfer distance to the nearest zero pixel; zero on zero pixels.
     /// Past the edge of the image counts as infinitely far, not as zero.
@@ -38,9 +42,9 @@ internal static unsafe class DistanceTransform
             {
                 if (s[x] == 0) { t[x] = 0; continue; }
                 float best = t[x - step - 1] + Diagonal;
-                best = MathF.Min(best, t[x - step] + Straight);
-                best = MathF.Min(best, t[x - step + 1] + Diagonal);
-                best = MathF.Min(best, t[x - 1] + Straight);
+                best = MinDistance(best, t[x - step] + Straight);
+                best = MinDistance(best, t[x - step + 1] + Diagonal);
+                best = MinDistance(best, t[x - 1] + Straight);
                 t[x] = best;
             }
         }
@@ -51,10 +55,10 @@ internal static unsafe class DistanceTransform
             for (int x = width - 1; x >= 0; x--)
             {
                 float best = t[x];
-                best = MathF.Min(best, t[x + step + 1] + Diagonal);
-                best = MathF.Min(best, t[x + step] + Straight);
-                best = MathF.Min(best, t[x + step - 1] + Diagonal);
-                best = MathF.Min(best, t[x + 1] + Straight);
+                best = MinDistance(best, t[x + step + 1] + Diagonal);
+                best = MinDistance(best, t[x + step] + Straight);
+                best = MinDistance(best, t[x + step - 1] + Diagonal);
+                best = MinDistance(best, t[x + 1] + Straight);
                 t[x] = best;
                 d[x] = best;
             }

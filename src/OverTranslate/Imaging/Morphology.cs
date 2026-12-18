@@ -230,7 +230,21 @@ internal static unsafe class Morphology
                 if (centre) both = Pick(both, Vector128.Load(previous + x), max);
                 Vector128.Store(both, next + x);
             }
-        for (; x < w - 1; x++) next[x] = Pick(Pick(previous[x - 1], previous[x + 1], max), previous[x], max);
+        // For a partial byte vector, overlap the last complete one. Widen
+        // reads and writes separate planes, so the overlap gets identical values.
+        if (typeof(T) == typeof(byte) && Vector128.IsHardwareAccelerated &&
+            x < w - 1 && w - 2 >= Vector128<T>.Count)
+        {
+            int at = w - 1 - Vector128<T>.Count;
+            var both = Pick(Vector128.Load(previous + at - 1), Vector128.Load(previous + at + 1), max);
+            if (centre) both = Pick(both, Vector128.Load(previous + at), max);
+            Vector128.Store(both, next + at);
+        }
+        else
+        {
+            for (; x < w - 1; x++)
+                next[x] = Pick(Pick(previous[x - 1], previous[x + 1], max), previous[x], max);
+        }
         next[w - 1] = Pick(previous[w - 2], previous[w - 1], max);
     }
 
@@ -244,7 +258,17 @@ internal static unsafe class Morphology
         if (Vector128.IsHardwareAccelerated)
             for (; x <= w - Vector128<T>.Count; x += Vector128<T>.Count)
                 Vector128.Store(Pick(Vector128.Load(d + x), Vector128.Load(row + x), max), d + x);
-        for (; x < w; x++) d[x] = Pick(d[x], row[x], max);
+        // Repeating a byte min/max with the same row is idempotent.
+        if (typeof(T) == typeof(byte) && Vector128.IsHardwareAccelerated &&
+            x < w && w >= Vector128<T>.Count)
+        {
+            int at = w - Vector128<T>.Count;
+            Vector128.Store(Pick(Vector128.Load(d + at), Vector128.Load(row + at), max), d + at);
+        }
+        else
+        {
+            for (; x < w; x++) d[x] = Pick(d[x], row[x], max);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

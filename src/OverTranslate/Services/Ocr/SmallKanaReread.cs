@@ -87,7 +87,7 @@ internal static class SmallKanaReread
             .ToArray();
         try
         {
-            var again = recognizer.GetTextLines(padded);
+            var again = RecognizerLines.Read(recognizer, padded);
             var result = new TextLine?[lines.Length];
             for (var k = 0; k < picked.Count; k++)
                 result[picked[k]] = again[k];

@@ -27,6 +27,28 @@ public class RealtimeSentenceEndTests
     }
 
     [Fact]
+    public void DetectingNoNewBoxesWhileTypingDoesNotMarkTheEndingAsRead()
+    {
+        var (state, ends) = Watching("We sh");
+        // The original strip stays the same while the line grows beyond it. Two rescans
+        // find no separate box, so the session records the frame without recognising it.
+        FrameFingerprint Capture(IReadOnlyList<Rectangle>? areas) =>
+            areas is null ? new(Enumerable.Repeat((byte)120, 100).ToArray()) : Still(areas);
+
+        for (var i = 1; i <= 2 * RealtimeRegionState.FullRescanPolls; i++)
+        {
+            ends.Add();
+            var reason = state.Examine(Capture, captureEnds: ends.Capture, textSettlePolls: 2);
+            Assert.Equal(i % RealtimeRegionState.FullRescanPolls == 0
+                ? RealtimeReadReason.Rescan : RealtimeReadReason.Nothing, reason);
+        }
+        state.MarkScanned(Capture);
+
+        Assert.Equal(RealtimeReadReason.TextChanged, state.Examine(Capture, captureEnds: ends.Capture));
+        Assert.True(state.ReadForEnding);
+    }
+
+    [Fact]
     public void AnEndingStillChangingIsLeftAlone()
     {
         // A line still being typed out, or a video behind the zone: never the same twice running.

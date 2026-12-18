@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using OverTranslate.Controls;
 using OverTranslate.Services;
 using OverTranslate.Layout;
 
@@ -10,6 +11,11 @@ namespace OverTranslate.Views.Overlay;
 
 public partial class OverlayWindow : Window
 {
+    // A plate may tune neutral type. Preserve a sampled colour and decide
+    // whether it needs a rim only after the translation has been laid out.
+    private static SolidColorBrush Ink(TranslatedBlock block, System.Windows.Media.Color onPlate) =>
+        new(OverlayInk.IsColoured(block.TextColor) ? block.TextColor : onPlate);
+
     private const double OverlayPadding = 6;
     private const double BubbleExpand = 2;
     private const double BubbleMinWidth = 30;
@@ -371,6 +377,9 @@ public partial class OverlayWindow : Window
             for (var i = texts; i < owner.BubbleTextCanvas.Children.Count; i++)
                 added.Add(new(owner.BubbleTextCanvas.Children[i], Background: false));
             if (added.Count == 0) return;
+            if (added.LastOrDefault(item => item.Background).Element is Border surface)
+                OverlayInkPlan.Create(surface,
+                    added.Where(item => !item.Background).Select(item => item.Element).OfType<FrameworkElement>());
             if (owner._pieceElements.TryGetValue(index, out var elements)) elements.AddRange(added);
             else owner._pieceElements[index] = added;
         }
@@ -558,6 +567,7 @@ public partial class OverlayWindow : Window
         double canvasWidth = BubbleBackgroundCanvas.ActualWidth > 0 ? BubbleBackgroundCanvas.ActualWidth : Width;
         double canvasHeight = BubbleBackgroundCanvas.ActualHeight > 0 ? BubbleBackgroundCanvas.ActualHeight : Height;
 
+        var balloons = new BalloonFlow();
         for (var index = 0; index < blocks.Count; index++)
         {
             var block = blocks[index];
@@ -572,7 +582,7 @@ public partial class OverlayWindow : Window
             // it is set across is its shape, not its angle.
             if (block.LayoutIntent == OverlayLayoutIntent.AcrossInColumns)
             {
-                BuildAcrossInColumns(block, blocks, translatedFont, selScreenX, selScreenY, selScreenWidth, selScreenHeight);
+                BuildAcrossInColumns(block, blocks, translatedFont, selScreenX, selScreenY, selScreenWidth, selScreenHeight, balloons);
                 continue;
             }
             // Drawn as a column already; here only to be counted as a neighbour.
@@ -831,10 +841,50 @@ public partial class OverlayWindow : Window
                 : Math.Clamp(canvasX - BubbleExpand - expandedOffsetX, OverlayPadding, Math.Max(OverlayPadding, canvasWidth - targetBorderW - OverlayPadding));
             double top = Math.Clamp(canvasY - BubbleExpand, OverlayPadding, Math.Max(OverlayPadding, canvasHeight - actualBorderH - OverlayPadding));
 
-            var (backgroundBorder, plateText) = BubbleBackground(
-                left, top, targetBorderW, actualBorderH, bg, textColor,
-                sourceFontReferenceHeight * _dpiY, writtenH * _dpiY, selScreenX, selScreenY);
-            var textBrush = new SolidColorBrush(plateText);
+            Border backgroundBorder;
+            System.Windows.Media.Color plateText;
+            if (_backdrop?.RowPaper(block.Bounds) == true)
+            {
+                var band = new Rect(left * _dpiX + winPhysLeft - selScreenX, top * _dpiY + winPhysTop - selScreenY,
+                    targetBorderW * _dpiX, actualBorderH * _dpiY);
+                var area = _backdrop.PaperArea(block.Bounds, Rect.Inflate(band, 0, 28));
+                var rows = BalloonSurface.Place(_backdrop, area, _dpiX, _dpiY,
+                    selScreenX - winPhysLeft, selScreenY - winPhysTop, blocks);
+                // A flat caption beside the balloon may also cover its rim.
+                System.Windows.Controls.Panel.SetZIndex(rows, 1);
+                rows.Reserve(band, block.Bounds, blocks);
+                backgroundBorder = rows;
+                plateText = CaptureBubbleBackdrop.PaperInk(textColor);
+            }
+            else
+                (backgroundBorder, plateText) = BubbleBackground(
+                    left, top, targetBorderW, actualBorderH, bg, textColor,
+                    sourceFontReferenceHeight * _dpiY, writtenH * _dpiY, selScreenX, selScreenY);
+            if (_backdrop is { } repaired)
+            {
+                var bubble = new Rect(left * _dpiX + winPhysLeft - selScreenX,
+                    top * _dpiY + winPhysTop - selScreenY, targetBorderW * _dpiX, actualBorderH * _dpiY);
+                if (repaired.RepairGuard(block.Bounds, bubble) is { } region && !blocks.Any(b => b.Hidden))
+                    Underlay(repaired, region);
+                else
+                    foreach (var dot in repaired.TerminalDots(block.Bounds))
+                        if (!bubble.Contains(new Rect(dot.X, dot.Y, dot.Width, dot.Height)))
+                            Underlay(repaired, dot);
+            }
+            void Underlay(CaptureBubbleBackdrop source, System.Drawing.Rectangle rim)
+            {
+                var underlay = new Border
+                {
+                    Background = source.CropBrush(rim),
+                    Width = rim.Width / _dpiX,
+                    Height = rim.Height / _dpiY,
+                };
+                Canvas.SetLeft(underlay, (rim.X + selScreenX - winPhysLeft) / _dpiX);
+                Canvas.SetTop(underlay, (rim.Y + selScreenY - winPhysTop) / _dpiY);
+                System.Windows.Controls.Panel.SetZIndex(underlay, -1);
+                BubbleBackgroundCanvas.Children.Add(underlay);
+            }
+            var textBrush = Ink(block, plateText);
 
             var textContainer = new Border
             {
@@ -843,7 +893,7 @@ public partial class OverlayWindow : Window
                 Height = actualBorderH,
                 ClipToBounds = true,
                 Background = System.Windows.Media.Brushes.Transparent,
-                Child = new TextBlock
+                Child = GlyphOutline.Automatic(new TextBlock
                 {
                     Text = block.TranslatedText,
                     FontSize = fontSize,
@@ -873,7 +923,7 @@ public partial class OverlayWindow : Window
                     FontFamily = translatedFont,
                     // Right to left for Persian: starts at the bubble's right edge — see TextDirection.
                     FlowDirection = TextDirection.Of(block.TranslatedText, _currentTargetLanguage),
-                }
+                }, block.TextColor.A != 0)
             };
 
             Canvas.SetLeft(textContainer, left);
@@ -906,7 +956,7 @@ public partial class OverlayWindow : Window
             (selScreenX + pixel.X - _physBounds.Left) / _dpiX,
             (selScreenY + pixel.Y - _physBounds.Top) / _dpiY);
 
-        var level = tilt.Box;
+        var level = _backdrop?.Tilted(tilt)?.Room ?? tilt.Box;
         double boxWidth = level.Width / _dpiX;
         double boxHeight = level.Height / _dpiY;
         if (boxWidth <= 0 || boxHeight <= 0) return;
@@ -949,7 +999,12 @@ public partial class OverlayWindow : Window
                 : Colors.White;
 
         Border? surface = null;
-        if (_backdrop is { } backdrop)
+        if (_backdrop?.Tilted(tilt) is { } paper)
+        {
+            surface = paper.Surface(_backdrop, ToCanvas);
+            textColor = CaptureBubbleBackdrop.PaperInk(textColor);
+        }
+        else if (_backdrop is { } backdrop)
         {
             double glyphPixels = referenceHeight * _dpiY;
             double feather = CaptureBubbleBackdrop.Feather(glyphPixels);
@@ -999,12 +1054,12 @@ public partial class OverlayWindow : Window
             ClipToBounds = true,
             Background = System.Windows.Media.Brushes.Transparent,
             RenderTransform = turn,
-            Child = new TextBlock
+            Child = GlyphOutline.Automatic(new TextBlock
             {
                 Text = block.TranslatedText,
                 FontSize = fontSize,
                 FontWeight = TranslatedWeight,
-                Foreground = new SolidColorBrush(textColor),
+                Foreground = Ink(block, textColor),
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.None,
                 // Against the card's margin, where its lines begin — the right one for a translation
@@ -1013,7 +1068,7 @@ public partial class OverlayWindow : Window
                 VerticalAlignment = VerticalAlignment.Center,
                 FontFamily = translatedFont,
                 FlowDirection = TextDirection.Of(block.TranslatedText, _currentTargetLanguage),
-            },
+            }, block.TextColor.A != 0),
         };
         Canvas.SetLeft(text, corner.X);
         Canvas.SetTop(text, corner.Y);
@@ -1036,7 +1091,7 @@ public partial class OverlayWindow : Window
     /// </remarks>
     private void BuildAcrossInColumns(
         TranslatedBlock block, IReadOnlyList<TranslatedBlock> blocks, System.Windows.Media.FontFamily translatedFont,
-        double selScreenX, double selScreenY, double selScreenWidth, double selScreenHeight)
+        double selScreenX, double selScreenY, double selScreenWidth, double selScreenHeight, BalloonFlow balloons)
     {
         if (block.Tilt is { Column: true } tilt)
         {
@@ -1056,36 +1111,40 @@ public partial class OverlayWindow : Window
 
         // In the selection's pixels, then in this window's units, less the bubble's own padding on
         // each side so the bubble round the text stays inside what the room allows.
-        var neighbours = blocks
-            .Where(other => !ReferenceEquals(other, block) && !string.IsNullOrWhiteSpace(other.TranslatedText))
-            .Select(other => other.Bounds);
         var limit = new Rect(0, 0, selScreenWidth, selScreenHeight);
         limit.Intersect(new Rect(
             _physBounds.Left - selScreenX + OverlayPadding * _dpiX,
             _physBounds.Top - selScreenY + OverlayPadding * _dpiY,
             Math.Max(0, _physBounds.Width - OverlayPadding * 2 * _dpiX),
             Math.Max(0, _physBounds.Height - OverlayPadding * 2 * _dpiY)));
-        var room = limit.IsEmpty
-            ? AcrossInColumnsRoom.None
-            : AcrossInColumnsRoom.Within(block.Bounds, neighbours, limit);
         double padX = BubbleHorizontalPadding / 2;
         double padY = BubbleVerticalPadding / 2;
-        room = new(
-            Math.Max(0, room.Left / _dpiX - padX),
-            Math.Max(0, room.Right / _dpiX - padX),
-            Math.Max(0, room.Below / _dpiY - padY));
-
         var typeface = new Typeface(translatedFont, FontStyles.Normal, TranslatedWeight, FontStretches.Normal);
         string text = block.TranslatedText.Trim();
-        // Started at the size the columns would have been drawn at, so a target set across comes
-        // out as large as one set downwards over the same balloon.
-        var fit = AcrossInColumnsLayout.Fit(
-            text, wpfW, wpfH,
-            preferredFontSize: glyph * 0.92,
-            readableFontSize: SingleLineAbsoluteMinFontSize,
-            emergencyFontSize: GroupedEmergencyMinFontSize,
-            room,
-            (part, size, width) => MeasureText(part, typeface, size, width));
+        AcrossInColumnsFit MeasureGroup(TranslatedBlock group)
+        {
+            double w = group.Bounds.Width / _dpiX;
+            double pitch = Math.Min(GetSourceFontReferenceHeight(group, w), w);
+            var neighbours = blocks
+                .Where(other => !ReferenceEquals(other, group) && !string.IsNullOrWhiteSpace(other.TranslatedText))
+                .Select(other => other.Bounds);
+            var room = limit.IsEmpty
+                ? AcrossInColumnsRoom.None
+                : AcrossInColumnsRoom.Within(group.Bounds, neighbours, limit);
+            room = new(
+                Math.Max(0, room.Left / _dpiX - padX),
+                Math.Max(0, room.Right / _dpiX - padX),
+                Math.Max(0, room.Below / _dpiY - padY));
+            return AcrossInColumnsLayout.Fit(
+                group.TranslatedText.Trim(), w, group.Bounds.Height / _dpiY,
+                preferredFontSize: pitch * 0.92,
+                readableFontSize: SingleLineAbsoluteMinFontSize,
+                emergencyFontSize: GroupedEmergencyMinFontSize,
+                room,
+                (part, size, width) => MeasureText(part, typeface, size, width));
+        }
+        var fit = balloons.Place(block, blocks, _backdrop, typeface, _dpiX, _dpiY,
+            GroupedEmergencyMinFontSize, limit, _currentTargetLanguage, MeasureGroup);
 
         double textLeft = canvasX + fit.Left;
         double textTop = canvasY + fit.Top;
@@ -1100,9 +1159,21 @@ public partial class OverlayWindow : Window
             : (0.299 * background.R + 0.587 * background.G + 0.114 * background.B) / 255.0 > 0.5
                 ? Colors.Black
                 : Colors.White;
-        var (backgroundBorder, plateText) = BubbleBackground(
-            left, top, right - left, bottom - top, background, textColor,
-            glyph * _dpiY, fit.Height * _dpiY, selScreenX, selScreenY);
+        Border backgroundBorder;
+        System.Windows.Media.Color plateText;
+        if (_backdrop?.HasPaper(block.Bounds) == true)
+        {
+            var writtenArea = new Rect(block.Bounds.X + fit.Left * _dpiX, block.Bounds.Y + fit.Top * _dpiY,
+                fit.Width * _dpiX, fit.Height * _dpiY);
+            var area = _backdrop.PaperArea(block.Bounds, writtenArea);
+            backgroundBorder = BalloonSurface.Place(_backdrop, area, _dpiX, _dpiY,
+                selScreenX - _physBounds.Left, selScreenY - _physBounds.Top, blocks);
+            plateText = CaptureBubbleBackdrop.PaperInk(textColor);
+        }
+        else
+            (backgroundBorder, plateText) = BubbleBackground(
+                left, top, right - left, bottom - top, background, textColor,
+                glyph * _dpiY, fit.Height * _dpiY, selScreenX, selScreenY);
         BubbleBackgroundCanvas.Children.Add(backgroundBorder);
 
         var written = new TextBlock
@@ -1112,7 +1183,7 @@ public partial class OverlayWindow : Window
             FontSize = fit.FontSize,
             FontWeight = TranslatedWeight,
             FontFamily = translatedFont,
-            Foreground = new SolidColorBrush(plateText),
+            Foreground = Ink(block, plateText),
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.None,
             // Every line centred: this is a balloon, lettered the way a balloon is, not a paragraph.
@@ -1121,7 +1192,7 @@ public partial class OverlayWindow : Window
         };
         Canvas.SetLeft(written, textLeft);
         Canvas.SetTop(written, textTop);
-        BubbleTextCanvas.Children.Add(written);
+        BubbleTextCanvas.Children.Add(GlyphOutline.Automatic(written, block.TextColor.A != 0));
     }
 
     /// <summary>
@@ -1140,7 +1211,7 @@ public partial class OverlayWindow : Window
         TranslatedBlock block, Services.Ocr.TiltedText tilt, System.Windows.Media.FontFamily translatedFont,
         double selScreenX, double selScreenY)
     {
-        var level = tilt.Box;
+        var level = _backdrop?.Tilted(tilt)?.Room ?? tilt.Box;
         double wpfW = level.Width / _dpiX;
         double wpfH = level.Height / _dpiY;
         if (wpfW <= 0 || wpfH <= 0) return;
@@ -1175,7 +1246,7 @@ public partial class OverlayWindow : Window
             FontSize = fit.FontSize,
             FontWeight = TranslatedWeight,
             FontFamily = translatedFont,
-            Foreground = new SolidColorBrush(textColor),
+            Foreground = Ink(block, textColor),
             TextWrapping = TextWrapping.Wrap,
             TextTrimming = TextTrimming.None,
             TextAlignment = TextAlignment.Center,
@@ -1185,7 +1256,7 @@ public partial class OverlayWindow : Window
         Canvas.SetTop(written, fit.Top - top);
         // Laid out level in the bubble and turned with it; not clipped, as the upright one is not.
         var layer = new Canvas { Width = borderW, Height = borderH, RenderTransform = turn };
-        layer.Children.Add(written);
+        layer.Children.Add(GlyphOutline.Automatic(written, block.TextColor.A != 0));
         Canvas.SetLeft(layer, corner.X);
         Canvas.SetTop(layer, corner.Y);
         BubbleTextCanvas.Children.Add(layer);
@@ -1292,17 +1363,34 @@ public partial class OverlayWindow : Window
                 textColor = luminance > 0.5 ? Colors.Black : Colors.White;
             }
             // Vertical text fills its grid, so the written part is the whole bubble.
-            var (backgroundBorder, plateText) = BubbleBackground(
-                left, top, borderW, borderH, background, textColor,
-                sourceGlyphSize * _dpiY, borderH * _dpiY, selScreenX, selScreenY);
-            BubbleBackgroundCanvas.Children.Add(backgroundBorder);
-            System.Windows.Media.Brush foreground = new SolidColorBrush(plateText);
-
             // The grid sits on the source inside the bubble, so the coverage the bubble adds is
             // spent on covering and not on where the type goes. Centred across, top-aligned down:
             // see VerticalTextGrid.Cells for why those are two different answers.
             var gridBounds = new Rect(
                 left + BubbleExpand + widthPadding, top + BubbleExpand, wpfW, gridHeight);
+            System.Windows.Media.Brush foreground;
+            if (_backdrop?.HasPaper(block.Bounds) == true)
+            {
+                var occupied = VerticalCells(text, gridBounds, cellSize, grid.Breaks)
+                    .Select(cell => cell.Cell).Aggregate(Rect.Empty, Rect.Union);
+                var written = occupied.IsEmpty ? Rect.Empty :
+                    new Rect(occupied.X * _dpiX + winPhysLeft - selScreenX,
+                        occupied.Y * _dpiY + winPhysTop - selScreenY, occupied.Width * _dpiX, occupied.Height * _dpiY);
+                var (area, dx, dy) = _backdrop.PlaceColumn(block.Bounds, written, cellSize * _dpiY);
+                var surface = BalloonSurface.Place(_backdrop, area, _dpiX, _dpiY,
+                    selScreenX - winPhysLeft, selScreenY - winPhysTop, blocks);
+                BubbleBackgroundCanvas.Children.Add(surface);
+                gridBounds.Offset(dx / _dpiX, dy / _dpiY);
+                foreground = Ink(block, CaptureBubbleBackdrop.PaperInk(textColor));
+            }
+            else
+            {
+                var (backgroundBorder, plateText) = BubbleBackground(
+                    left, top, borderW, borderH, background, textColor,
+                    sourceGlyphSize * _dpiY, borderH * _dpiY, selScreenX, selScreenY);
+                BubbleBackgroundCanvas.Children.Add(backgroundBorder);
+                foreground = Ink(block, plateText);
+            }
             double fontSize = cellSize * 0.92;
             foreach (var (glyph, cellBounds) in VerticalCells(text, gridBounds, cellSize, grid.Breaks))
             {
@@ -1323,7 +1411,7 @@ public partial class OverlayWindow : Window
                 }
 
                 PositionVerticalGlyph(cell, cellBounds);
-                BubbleTextCanvas.Children.Add(cell);
+                BubbleTextCanvas.Children.Add(GlyphOutline.Automatic(cell, block.TextColor.A != 0));
             }
         }
     }
@@ -1346,7 +1434,7 @@ public partial class OverlayWindow : Window
         TranslatedBlock block, Services.Ocr.TiltedText tilt, System.Windows.Media.FontFamily translatedFont,
         double selScreenX, double selScreenY)
     {
-        var level = tilt.Box;
+        var level = _backdrop?.Tilted(tilt)?.Room ?? tilt.Box;
         double wpfW = level.Width / _dpiX;
         double wpfH = level.Height / _dpiY;
         if (wpfW <= 0 || wpfH <= 0) return;
@@ -1377,7 +1465,7 @@ public partial class OverlayWindow : Window
         var cells = new Canvas { Width = borderW, Height = borderH, RenderTransform = turn };
         Canvas.SetLeft(cells, corner.X);
         Canvas.SetTop(cells, corner.Y);
-        var foreground = new SolidColorBrush(textColor);
+        var foreground = Ink(block, textColor);
         var gridBounds = new Rect(BubbleExpand + widthPadding, BubbleExpand, wpfW, grid.Height);
         double fontSize = grid.CellSize * 0.92;
         foreach (var (glyph, cellBounds) in VerticalCells(text, gridBounds, grid.CellSize))
@@ -1399,7 +1487,7 @@ public partial class OverlayWindow : Window
             }
 
             PositionVerticalGlyph(cell, cellBounds);
-            cells.Children.Add(cell);
+            cells.Children.Add(GlyphOutline.Automatic(cell, block.TextColor.A != 0));
         }
         BubbleTextCanvas.Children.Add(cells);
     }
@@ -1431,7 +1519,12 @@ public partial class OverlayWindow : Window
                 : Colors.White;
 
         Border? surface = null;
-        if (_backdrop is { } backdrop)
+        if (_backdrop?.Tilted(tilt) is { } paper)
+        {
+            surface = paper.Surface(_backdrop, ToCanvas);
+            textColor = CaptureBubbleBackdrop.PaperInk(textColor);
+        }
+        else if (_backdrop is { } backdrop)
         {
             double glyphPixels = sourceGlyphSize * _dpiY;
             double feather = CaptureBubbleBackdrop.Feather(glyphPixels);
@@ -1898,6 +1991,12 @@ public partial class OverlayWindow : Window
         foreach (var other in blocks)
         {
             if (ReferenceEquals(current, other) || other.Bounds.Y <= current.Bounds.Y)
+                continue;
+
+            // Neighbours on the same row can touch through padding alone.
+            // A slightly lower top then leaves the group no height at high DPI.
+            if (other.Bounds.Top < current.Bounds.Bottom &&
+                (other.Bounds.Right <= current.Bounds.Left || other.Bounds.Left >= current.Bounds.Right))
                 continue;
 
             double otherLeft = canvasX + (other.Bounds.X - current.Bounds.X) / _dpiX - BubbleExpand;

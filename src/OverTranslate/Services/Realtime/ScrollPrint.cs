@@ -83,32 +83,68 @@ internal sealed class ScrollPrint
     private readonly int _rowLanes;
     private readonly int _columnLanes;
 
-    private ScrollPrint(int width, int height, uint[] rows, int rowLanes, uint[] columns, int columnLanes)
+    private ScrollPrint(int width, int height)
     {
         Width = width;
         Height = height;
-        _rows = rows;
-        _rowLanes = rowLanes;
-        _columns = columns;
-        _columnLanes = columnLanes;
+        _rowLanes = LaneCount(width);
+        _columnLanes = LaneCount(height);
+        _rows = new uint[_rowLanes * height];
+        _columns = new uint[_columnLanes * width];
     }
 
     public int Width { get; }
 
     public int Height { get; }
 
-    /// <param name="previous">
-    /// The print of the frame before, if there is one. Handed back as it is when this frame's rows
-    /// are that frame's rows: the picture has not changed, and marking its columns again would be
-    /// most of the work of looking at it, at every poll of a picture that is standing still.
-    /// </param>
-    public static unsafe ScrollPrint Capture(FramePixels frame, ScrollPrint? previous = null)
+    /// <summary>
+    /// One region's last two prints. The owner serialises observations and only
+    /// uses the pair during one observation. Shifts own their lane flags.
+    /// </summary>
+    internal sealed class History
     {
-        int width = frame.Width, height = frame.Height;
-        var rowLanes = LaneCount(width);
-        var columnLanes = LaneCount(height);
-        var rows = new uint[rowLanes * height];
+        private ScrollPrint? _spare;
+        private uint[] _changed = [];
+        private readonly Dictionary<int, int> _votes = new();
+        private readonly Dictionary<uint, int> _places = new();
+        private readonly Dictionary<uint, int> _seen = new();
 
+        public ScrollPrint? Latest { get; private set; }
+
+        public ScrollPrint Capture(FramePixels frame)
+        {
+            if (_spare is null || _spare.Width != frame.Width || _spare.Height != frame.Height)
+                _spare = new ScrollPrint(frame.Width, frame.Height);
+            if (_changed.Length != frame.Width) _changed = new uint[frame.Width];
+
+            var current = _spare.Read(frame, Latest, _changed);
+            if (ReferenceEquals(current, Latest)) return current;
+            _spare = Latest;
+            Latest = current;
+            return current;
+        }
+
+        public IReadOnlyList<ScrollShift> FindShifts(ScrollPrint before, ScrollPrint after)
+        {
+            if (before.Width != after.Width || before.Height != after.Height) return [];
+
+            var down = FindShift(before._rows, after._rows, before._rowLanes, before.Height, _votes, _places, _seen);
+            var across = FindShift(before._columns, after._columns, before._columnLanes, before.Width, _votes, _places, _seen);
+
+            var shifts = new List<ScrollShift>(2);
+            if (down is { } y) shifts.Add(new ScrollShift(0, y.Distance, y.Share, y.Lanes));
+            if (across is { } x) shifts.Add(new ScrollShift(x.Distance, 0, x.Share, x.Lanes));
+            if (shifts.Count == 2 && shifts[1].Share > shifts[0].Share) shifts.Reverse();
+            return shifts;
+        }
+    }
+
+    // If the rows are unchanged the old print stands, columns and all.
+    private unsafe ScrollPrint Read(FramePixels frame, ScrollPrint? previous, uint[] differ)
+    {
+        int width = Width, height = Height;
+        int rowLanes = _rowLanes, columnLanes = _columnLanes;
+        var rows = _rows;
         fixed (uint* marks = rows)
         {
             for (var y = 0; y < height; y++)
@@ -136,10 +172,8 @@ internal sealed class ScrollPrint
             return previous;
 
         // Row by row for the columns too, so the frame is still read in the order it is stored.
-        var columns = new uint[columnLanes * width];
-        var firsts = new uint[width];
-        var differ = new uint[width];
-        fixed (uint* marks = columns, start = firsts, changed = differ)
+        Array.Clear(_columns);
+        fixed (uint* marks = _columns, changed = differ)
         {
             for (var lane = 0; lane < columnLanes; lane++)
             {
@@ -147,7 +181,7 @@ internal sealed class ScrollPrint
                 var step = Math.Max(1, (to - from) / SamplesPerLane);
                 var column = marks + lane * width;
                 new Span<uint>(changed, width).Clear();
-                new ReadOnlySpan<uint>(frame.Row(from), width).CopyTo(new Span<uint>(start, width));
+                var start = frame.Row(from);
                 for (var y = from; y < to; y += step)
                 {
                     var row = frame.Row(y);
@@ -163,7 +197,7 @@ internal sealed class ScrollPrint
             }
         }
 
-        return new ScrollPrint(width, height, rows, rowLanes, columns, columnLanes);
+        return this;
     }
 
     private static int LaneCount(int size) => Math.Clamp(size / MinLaneSize, 1, MaxLanes);
@@ -181,34 +215,16 @@ internal sealed class ScrollPrint
         ReferenceEquals(this, other) || other is not null && other.Width == Width && other.Height == Height &&
         _rows.AsSpan().SequenceEqual(other._rows) && _columns.AsSpan().SequenceEqual(other._columns);
 
-    /// <summary>
-    /// The moves that explain how <paramref name="before"/> became <paramref name="after"/>: at most
-    /// one up or down and one sideways, the stronger first; none when the picture did not move, or
-    /// changed in some other way.
-    /// </summary>
-    public static IReadOnlyList<ScrollShift> FindShifts(ScrollPrint before, ScrollPrint after)
-    {
-        if (before.Width != after.Width || before.Height != after.Height) return [];
-
-        var down = FindShift(before._rows, after._rows, before._rowLanes, before.Height);
-        var across = FindShift(before._columns, after._columns, before._columnLanes, before.Width);
-
-        var shifts = new List<ScrollShift>(2);
-        if (down is { } y) shifts.Add(new ScrollShift(0, y.Distance, y.Share, y.Lanes));
-        if (across is { } x) shifts.Add(new ScrollShift(x.Distance, 0, x.Share, x.Lanes));
-        if (shifts.Count == 2 && shifts[1].Share > shifts[0].Share) shifts.Reverse();
-        return shifts;
-    }
-
     private static (int Distance, double Share, bool[] Lanes)? FindShift(
-        uint[] before, uint[] after, int lanes, int length)
+        uint[] before, uint[] after, int lanes, int length,
+        Dictionary<int, int> votes, Dictionary<uint, int> places, Dictionary<uint, int> seen)
     {
         // Each mark that is the only one of its kind in its lane, before and after, votes for the
         // distance between its two places. Marks that repeat — the rows down the side of a frame,
         // a tiled background — would vote for every distance between any two of them.
-        var votes = new Dictionary<int, int>();
-        var places = new Dictionary<uint, int>(length);
-        var seen = new Dictionary<uint, int>(length);
+        votes.Clear();
+        places.EnsureCapacity(length);
+        seen.EnsureCapacity(length);
         for (var lane = 0; lane < lanes; lane++)
         {
             Index(before.AsSpan(lane * length, length), places);

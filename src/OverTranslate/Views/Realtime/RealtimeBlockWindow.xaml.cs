@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OverTranslate.Controls;
 using OverTranslate.Layout;
 using OverTranslate.Services;
 using OverTranslate.Services.Realtime;
@@ -424,7 +425,7 @@ public partial class RealtimeBlockWindow : Window
         _lines = lines;
         if (_isLoaded)
         {
-            Rebuild();
+            DrawLines(Volatile.Read(ref _naturalPatches));
             UpdateNaturalRefreshTimer();
         }
     }
@@ -507,7 +508,33 @@ public partial class RealtimeBlockWindow : Window
         return true;
     }
 
-    private void Rebuild()
+    // An explicit change of appearance or layout starts with fresh ink.
+    private void Rebuild() => DrawLines([]);
+
+    // A line entering or leaving the picture can shift every following index.
+    // Allow small box jitter; the plan also checks the actual displayed text.
+    private static OverlayInkPlan? PreviousInk(NaturalPatchVisual[] previous, int index, System.Drawing.Rectangle bounds)
+    {
+        bool Nearby(NaturalPatchVisual patch)
+        {
+            var prior = patch.PatchBounds;
+            if (Math.Abs(prior.Left - bounds.Left) <= 8 && Math.Abs(prior.Top - bounds.Top) <= 8)
+                return true;
+
+            // A moving caption can be cropped differently at both ends.
+            // Require substantial overlap on BOTH axes, even for a long line.
+            var shared = System.Drawing.Rectangle.Intersect(prior, bounds);
+            return shared.Width >= .60 * Math.Max(prior.Width, bounds.Width) &&
+                shared.Height >= .60 * Math.Max(prior.Height, bounds.Height);
+        }
+
+        if (index < previous.Length && Nearby(previous[index])) return previous[index].Ink;
+        foreach (var patch in previous)
+            if (Nearby(patch)) return patch.Ink;
+        return null;
+    }
+
+    private void DrawLines(NaturalPatchVisual[] previous)
     {
         ScrimCanvas.Children.Clear();
         TextCanvas.Children.Clear();
@@ -571,14 +598,31 @@ public partial class RealtimeBlockWindow : Window
             if (visual.Background is { } drawnBackground) boxes[^1].Add(drawnBackground);
 
             TextCanvas.Children.Add(visual.Text);
-            if (visual.Background is not { } background) continue;
-            ScrimCanvas.Children.Add(background);
+            if (visual.Background is { } background) ScrimCanvas.Children.Add(background);
+        }
 
-            // Only the repaired backgrounds are worth revisiting: a band drawn in a fixed colour has
-            // nothing to follow, and recording one here would have the refresh below replace it with
-            // a patch the user never asked for.
-            if (_naturalBackground)
-                patches.Add(new NaturalPatchVisual(background, visual.PatchBounds, visual.Replate));
+        // Both layers must be in the same visual tree before reading a turned or
+        // fitted label's location on the patch. Split rows can share one surface.
+        for (int i = 0; i < visuals.Count; i++)
+        {
+            var visual = visuals[i];
+            if (visual.Background is not { } surface) continue;
+            OverlayInkPlan? plan = null;
+            if (_sampleTextColor && frame is not null)
+            {
+                int end = i + 1;
+                while (end < visuals.Count && visuals[end].JoinsPrevious && visuals[end].Background is null) end++;
+                var behind = surface.Background is SolidColorBrush { Color.A: < 255 }
+                    ? BuildNaturalBrush(frame, visual.PatchBounds)?.ImageSource as System.Windows.Media.Imaging.BitmapSource
+                    : null;
+                plan = OverlayInkPlan.Create(surface,
+                    Enumerable.Range(i, end - i).Select(index => visuals[index].Text), behind,
+                    PreviousInk(previous, patches.Count, visual.PatchBounds));
+            }
+            // A fixed translucent band can also cover a moving picture.
+            // Keep its automatic ink for SetLines without starting a refresh loop.
+            if (_naturalBackground || plan is not null)
+                patches.Add(new NaturalPatchVisual(surface, visual.PatchBounds, visual.Replate, plan));
         }
 
         // Holds this rebuild's frame, which is disposed on the way out.
@@ -635,7 +679,7 @@ public partial class RealtimeBlockWindow : Window
     /// </param>
     private readonly record struct NaturalPatchVisual(
         Border Surface, System.Drawing.Rectangle PatchBounds,
-        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate);
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate, OverlayInkPlan? Ink);
 
     /// <summary>Outlines a background patch when 顯示外觀 → 邊框 is on.</summary>
     /// <remarks>
@@ -660,7 +704,7 @@ public partial class RealtimeBlockWindow : Window
     /// </param>
     private LineVisual? BuildLine(
         TranslatedBlock line, double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame,
-        SourceAlignment? alignment = null)
+        SourceAlignment? alignment = null, System.Drawing.Size? paper = null)
     {
         if (line.Tilt is { } tilt)
             return BuildTiltedLine(line, tilt, canvasWidth, canvasHeight, frame, repairedFrame);
@@ -804,6 +848,32 @@ public partial class RealtimeBlockWindow : Window
             }
         }
 
+        bool inBalloon = false;
+        // Even a single source row can turn into a paragraph. Prefer a
+        // measured wrap inside the balloon over a screen-wide subtitle.
+        if (!isGrouped && paper is { Width: > 0, Height: > 0 } room &&
+            textWidth > room.Width / _dpiX && alignment != SourceAlignment.Left)
+        {
+            double height = Math.Min(maxTextHeight, room.Height / _dpiY);
+            for (int pass = 0; pass < (_fixedFontSize is null ? 4 : 2); pass++)
+            {
+                double width = Math.Min(maxWidth, room.Width / _dpiX * (pass % 2 == 0 ? .86 : 1));
+                double size = pass < 2 ? fontSize : Math.Max(MinFontSize, fontSize * .94);
+                var measured = Measure(line.TranslatedText, typeface, size, width);
+                if (measured.Height > height) continue;
+                var paragraph = new Rect(line.Bounds.X + (line.Bounds.Width - width * _dpiX) / 2,
+                    line.Bounds.Y + (line.Bounds.Height - measured.Height * _dpiY) / 2,
+                    width * _dpiX, measured.Height * _dpiY);
+                paragraph.Inflate(2, 2);
+                if (_layoutLines.Any(b => b.Bounds != line.Bounds && b.Bounds.IntersectsWith(paragraph))) break;
+                fontSize = size;
+                textWidth = width;
+                textHeight = measured.Height;
+                wrapped = inBalloon = true;
+                break;
+            }
+        }
+
         double scrimWidth = Math.Min(canvasWidth, Math.Max(textWidth, sourceWidth) + ScrimPaddingX * 2);
 
         // A union of loose Latin detection boxes still includes the first/last row's padding.
@@ -859,21 +929,27 @@ public partial class RealtimeBlockWindow : Window
             (patchLeft, patchTop, patchWidth, patchHeight) = CoverOverhang(
                 OverhangOf(line), patchLeft, patchTop, patchWidth, patchHeight, canvasWidth, canvasHeight);
         var patchBounds = ToPhysicalPatchBounds(patchLeft, patchTop, patchWidth, patchHeight);
-
-        var background = new Border
+        if (naturalBrush is not null && !_border)
         {
-            Width = patchWidth,
-            Height = patchHeight,
-            Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush,
-            // A repaired patch has to meet the surrounding picture edge-for-edge: rounded corners
-            // would leave four pieces of the source text showing through. A band is the opposite case
-            // — it is visibly a band, and the corners are what stop it looking like a crash — so the
-            // radius belongs to the kind of background being drawn rather than to the window.
-            CornerRadius = new CornerRadius(naturalBrush is null ? BandCornerRadius : 0),
-        };
+            // Match the physical bitmap exactly. Stretching an outward-rounded
+            // crop back to fractional DIPs resamples even the unchanged pixels.
+            patchLeft = patchBounds.X / _dpiX;
+            patchTop = patchBounds.Y / _dpiY;
+            patchWidth = patchBounds.Width / _dpiX;
+            patchHeight = patchBounds.Height / _dpiY;
+        }
+        Border background = paper != null && naturalBrush is not null ? new BalloonSurface() : new Border();
+        background.Width = patchWidth;
+        background.Height = patchHeight;
+        background.Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush;
+        // A repair must meet the surrounding picture edge-for-edge.
+        if (naturalBrush is null) background.CornerRadius = new CornerRadius(BandCornerRadius);
+        if (background is BalloonSurface rows)
+            rows.Reserve(new Rect(scrimLeft * _dpiX, scrimTop * _dpiY, scrimWidth * _dpiX, scrimHeight * _dpiY),
+                line.Bounds, _layoutLines);
         ApplyBorder(background, line);
 
-        var (foreground, edge) = SampleForeground(frame, line);
+        var foreground = SampleForeground(frame, line);
 
         // Same geometry, no background: the two are stacked in separate layers, so the text has to
         // carry its own box to land in exactly the place the repaired background covers.
@@ -883,7 +959,7 @@ public partial class RealtimeBlockWindow : Window
             Height = scrimHeight,
             Padding = new Thickness(ScrimPaddingX, ScrimPaddingY, ScrimPaddingX, ScrimPaddingY),
             ClipToBounds = true,
-            Child = Outlined(edge, fontSize, () => new TextBlock
+            Child = GlyphOutline.Automatic(new TextBlock
             {
                 Text = line.TranslatedText,
                 FontFamily = _textFont,
@@ -913,18 +989,18 @@ public partial class RealtimeBlockWindow : Window
                 //
                 // Set against the source's left edge (譯文對齊), the text keeps to that side of the
                 // box, one line or several, its lines starting at the same edge as ever.
-                TextAlignment = wrapped || alignment is SourceAlignment.Left
+                TextAlignment = (wrapped && !inBalloon) || alignment is SourceAlignment.Left
                     ? TextAlignment.Left
                     : TextAlignment.Center,
                 FlowDirection = TextDirection.Of(line.TranslatedText, _targetLanguage),
                 HorizontalAlignment = alignment switch
                 {
                     SourceAlignment.Left => System.Windows.HorizontalAlignment.Left,
-                    _ => wrapped
+                    _ => wrapped && !inBalloon
                         ? System.Windows.HorizontalAlignment.Center
                         : System.Windows.HorizontalAlignment.Stretch,
                 },
-            })
+            }, _sampleTextColor)
         };
 
         Canvas.SetLeft(background, patchLeft);
@@ -952,11 +1028,11 @@ public partial class RealtimeBlockWindow : Window
     /// </remarks>
     private LineVisual? BuildTiltedLine(
         TranslatedBlock line, Services.Ocr.TiltedText tilt, double canvasWidth, double canvasHeight,
-        System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame)
+        System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame, TiltedPaper? paper = null)
     {
         Point ToCanvas(Point pixel) => new(pixel.X / _dpiX, pixel.Y / _dpiY);
 
-        var level = tilt.Box;
+        var level = paper?.Room ?? tilt.Box;
         double boxLeft = level.X / _dpiX, boxTop = level.Y / _dpiY;
         double boxWidth = level.Width / _dpiX, boxHeight = level.Height / _dpiY;
         if (boxWidth <= 0 || boxHeight <= 0) return null;
@@ -1019,7 +1095,8 @@ public partial class RealtimeBlockWindow : Window
             double guardX = Math.Clamp(fontGlyphHeight * 0.20, MinNaturalGuardX, 20) * _dpiX;
             double guardY = Math.Clamp(fontGlyphHeight * 0.40, MinNaturalGuardY, 26) * _dpiY;
             var band = new Rect(bandLeft * _dpiX, bandTop * _dpiY, bandWidth * _dpiX, bandHeight * _dpiY);
-            Point[][] shape = [TiltedPlacement.Outline(tilt, band, guardX, guardY), .. tilt.EraseQuads];
+            Point[][] shape = paper is not null ? [paper.Outline] :
+                [TiltedPlacement.Outline(tilt, band, guardX, guardY), .. tilt.EraseQuads];
             var reach = Services.Ocr.TiltedText.Enclosing(shape.SelectMany(polygon => polygon));
             var crop = ToPhysicalPatchBounds(reach.X / _dpiX, reach.Y / _dpiY, reach.Width / _dpiX, reach.Height / _dpiY);
 
@@ -1073,7 +1150,7 @@ public partial class RealtimeBlockWindow : Window
             ApplyBorder(background, line);
         }
 
-        var (foreground, edge) = SampleForeground(frame, line);
+        var foreground = SampleForeground(frame, line);
         var text = new Border
         {
             Width = bandWidth,
@@ -1081,7 +1158,7 @@ public partial class RealtimeBlockWindow : Window
             Padding = new Thickness(ScrimPaddingX, ScrimPaddingY, ScrimPaddingX, ScrimPaddingY),
             ClipToBounds = true,
             RenderTransform = turn,
-            Child = Outlined(edge, fontSize, () => new TextBlock
+            Child = GlyphOutline.Automatic(new TextBlock
             {
                 Text = line.TranslatedText,
                 FontFamily = _textFont,
@@ -1099,7 +1176,7 @@ public partial class RealtimeBlockWindow : Window
                     ? System.Windows.HorizontalAlignment.Right
                     : System.Windows.HorizontalAlignment.Left,
                 FlowDirection = TextDirection.Of(line.TranslatedText, _targetLanguage),
-            })
+            }, _sampleTextColor)
         };
         Canvas.SetLeft(text, bandLeft);
         Canvas.SetTop(text, bandTop);
@@ -1111,11 +1188,17 @@ public partial class RealtimeBlockWindow : Window
     private IEnumerable<LineVisual> BuildVisuals(
         double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame, IReadOnlySet<int> leftOut)
     {
-        using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut)) : null;
+        // Omitted blocks still reserve their space. A distant hidden
+        // number must not move the letters of a separate paper column.
+        var coverage = _naturalBackground && !_border &&
+            (_orientation == RealtimeTextOrientation.Vertical || _mode != RealtimeBlockMode.Subtitle)
+                ? new RealtimeCpuBackground.RepairCoverage { Obstacles = leftOut.Count == 0 ? null : _lines } : null;
+        using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut), coverage: coverage) : null;
         // Read out of the repair once, and only when a column is about to ask for a plate.
         var backdrop = new Lazy<CaptureBubbleBackdrop?>(() =>
-            repairedFrame is null ? null : CaptureBubbleBackdrop.FromRepaired(repairedFrame));
+            repairedFrame is null ? null : CaptureBubbleBackdrop.FromRepaired(repairedFrame, coverage));
         var typeface = new Typeface(_textFont, FontStyles.Normal, _textWeight, FontStretches.Normal);
+        var balloons = new BalloonFlow();
         for (int lineIndex = 0; lineIndex < _layoutLines.Count; lineIndex++)
         {
             var block = _layoutLines[lineIndex];
@@ -1139,7 +1222,7 @@ public partial class RealtimeBlockWindow : Window
                 // is set across in the column's place (#315, VerticalTargetLanguages).
                 var column = _setsDown
                     ? BuildVerticalLine(block, canvasWidth, canvasHeight, frame, repairedFrame, backdrop)
-                    : BuildAcrossInColumnsLine(block, canvasWidth, canvasHeight, frame, repairedFrame, backdrop);
+                    : BuildAcrossInColumnsLine(block, canvasWidth, canvasHeight, frame, repairedFrame, backdrop, balloons);
                 if (column is { } drawn)
                     yield return drawn;
             }
@@ -1148,7 +1231,8 @@ public partial class RealtimeBlockWindow : Window
                 // Before the mode, for the same reason a column is: a group off a tilted card is
                 // set along the card, and splitting it into level rows would lay each row across the
                 // comments either side of it — see Ocr.TiltedText.
-                if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame) is { } tilted)
+                if (BuildTiltedLine(block, block.Tilt, canvasWidth, canvasHeight, frame, repairedFrame,
+                        _sampleTextColor ? coverage?.Tilted(block.Tilt) : null) is { } tilted)
                     yield return tilted;
             }
             // 自動 says group by group what it took each for; a block set to one mode reads every
@@ -1233,12 +1317,14 @@ public partial class RealtimeBlockWindow : Window
                         ? BuildLine(row, canvasWidth, canvasHeight, frame, repairedFrame, alignment)
                         : BuildPanelLine(row, canvasWidth, canvasHeight, frame, fontSize, index == 0 ? scrim : null, repairedFrame,
                             // The group's patch is the first row's, so it is measured against the whole group.
-                            () => OverhangOf(block), alignment);
+                            () => OverhangOf(block), alignment, coverage?.Outer(_lines[lineIndex].Bounds),
+                            coverage?.Ends(_lines[lineIndex].Bounds));
                     if (visual is { } drawn) yield return index == 0 ? drawn : drawn with { JoinsPrevious = true };
                 }
             }
             else if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame,
-                         RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds)) is { } visual)
+                         RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds),
+                         _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is { } visual)
                 yield return visual;
         }
     }
@@ -1357,10 +1443,40 @@ public partial class RealtimeBlockWindow : Window
         double scrimWidth = Math.Max(0, scrimRight - scrimLeft);
         double scrimHeight = Math.Max(0, scrimBottom - scrimTop);
 
-        var (background, patchBounds, foreground, edge, replate) = ColumnBackground(
+        if (_naturalBackground && !_border && backdrop.Value is { } page && page.HasPaper(line.Bounds))
+        {
+            var occupied = VerticalTextGrid.Cells(glyphs, new Rect(gridLeft, gridTop, gridWidth, gridHeight),
+                    cellSize, breaks).Select(cell => cell.Cell).Aggregate(Rect.Empty, Rect.Union);
+            var written = occupied.IsEmpty ? Rect.Empty :
+                new Rect(occupied.X * _dpiX, occupied.Y * _dpiY, occupied.Width * _dpiX, occupied.Height * _dpiY);
+            var sampled = SampleForeground(frame, line);
+            // Fixed colours have no automatic ink pass to provide local contrast.
+            if (!_sampleTextColor && page.PaperColumn(line.Bounds, written, sampled.Color, cellSize * _dpiY) is { } fixedPaper)
+            {
+                var patch = fixedPaper.Area;
+                var fixedSurface = new Border
+                {
+                    Background = fixedPaper.Brush, Width = patch.Width / _dpiX, Height = patch.Height / _dpiY,
+                };
+                Canvas.SetLeft(fixedSurface, patch.X / _dpiX);
+                Canvas.SetTop(fixedSurface, patch.Y / _dpiY);
+                return VerticalVisual(line, fixedSurface, patch, sampled, glyphs, cellSize,
+                    gridLeft + fixedPaper.X / _dpiX, gridTop + fixedPaper.Y / _dpiY, gridWidth, gridHeight,
+                    next => next.RepaintColumn(patch, fixedPaper.Cells, sampled.Color), breaks: breaks);
+            }
+            if (_sampleTextColor)
+            {
+                var (area, dx, dy) = page.PlaceColumn(line.Bounds, written, cellSize * _dpiY);
+                var surface = BalloonSurface.Place(page, area, _dpiX, _dpiY);
+                var ink = UsePlateInk(sampled.Color) ? CaptureBubbleBackdrop.PaperInk(sampled.Color) : sampled.Color;
+                return VerticalVisual(line, surface, area, Freeze(new SolidColorBrush(ink)), glyphs, cellSize,
+                    gridLeft + dx / _dpiX, gridTop + dy / _dpiY, gridWidth, gridHeight, null, breaks: breaks);
+            }
+        }
+        var (background, patchBounds, foreground, replate) = ColumnBackground(
             line, frame, repairedFrame, backdrop, cellPreferred, sourceWidth,
             scrimLeft, scrimTop, scrimWidth, scrimHeight, canvasWidth, canvasHeight);
-        return VerticalVisual(line, background, patchBounds, foreground, edge,
+        return VerticalVisual(line, background, patchBounds, foreground,
             glyphs, cellSize, gridLeft, gridTop, gridWidth, gridHeight, replate, breaks: breaks);
     }
 
@@ -1380,7 +1496,7 @@ public partial class RealtimeBlockWindow : Window
     private LineVisual? BuildAcrossInColumnsLine(
         TranslatedBlock line, double canvasWidth, double canvasHeight,
         System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame,
-        Lazy<CaptureBubbleBackdrop?> backdrop)
+        Lazy<CaptureBubbleBackdrop?> backdrop, BalloonFlow balloons)
     {
         if (line.Tilt is { Column: true } tilt)
             return BuildTiltedAcrossInColumnsLine(line, tilt, frame, repairedFrame, backdrop);
@@ -1404,22 +1520,28 @@ public partial class RealtimeBlockWindow : Window
             ScrimPaddingX * _dpiX, ScrimPaddingY * _dpiY,
             Math.Max(0, _sourceBounds.Width - ScrimPaddingX * 2 * _dpiX),
             Math.Max(0, _sourceBounds.Height - ScrimPaddingY * 2 * _dpiY));
-        var room = AcrossInColumnsRoom.Within(
-            line.Bounds,
-            _lines.Where(other => !ReferenceEquals(other, line) && !string.IsNullOrWhiteSpace(other.TranslatedText))
-                .Select(other => other.Bounds),
-            limit);
-        room = new(room.Left / _dpiX, room.Right / _dpiX, room.Below / _dpiY);
-
         var typeface = new Typeface(_textFont, FontStyles.Normal, _textWeight, FontStretches.Normal);
-        var fit = AcrossInColumnsLayout.Fit(
-            text, sourceWidth, sourceHeight,
-            preferredFontSize: _fixedFontSize ?? cellPreferred * VerticalGlyphFill,
-            readableFontSize: MinFontSize,
-            emergencyFontSize: MinFontSize,
-            room,
-            (part, size, width) => Measure(part, typeface, size, width),
-            keepSize: _fixedFontSize is not null);
+        AcrossInColumnsFit MeasureGroup(TranslatedBlock group)
+        {
+            double w = group.Bounds.Width / _dpiX;
+            double pitch = Math.Max(MinFontSize, Math.Min(GetGlyphHeight(group, w), w));
+            var room = AcrossInColumnsRoom.Within(group.Bounds,
+                _lines.Where(other => other.Bounds != group.Bounds && !string.IsNullOrWhiteSpace(other.TranslatedText))
+                    .Select(other => other.Bounds), limit);
+            room = new(room.Left / _dpiX, room.Right / _dpiX, room.Below / _dpiY);
+            return AcrossInColumnsLayout.Fit(
+                group.TranslatedText.Trim(), w, group.Bounds.Height / _dpiY,
+                preferredFontSize: _fixedFontSize ?? pitch * VerticalGlyphFill,
+                readableFontSize: MinFontSize,
+                emergencyFontSize: MinFontSize,
+                room,
+                (part, size, width) => Measure(part, typeface, size, width),
+                keepSize: _fixedFontSize is not null);
+        }
+
+        var page = _naturalBackground && !_border && _sampleTextColor ? backdrop.Value : null;
+        var fit = balloons.Place(line, _layoutLines, page, typeface, _dpiX, _dpiY,
+            _fixedFontSize is null ? MinFontSize : double.PositiveInfinity, limit, _targetLanguage, MeasureGroup);
 
         double textLeft = left + fit.Left;
         double textTop = top + fit.Top;
@@ -1432,16 +1554,30 @@ public partial class RealtimeBlockWindow : Window
         double scrimWidth = Math.Max(0, scrimRight - scrimLeft);
         double scrimHeight = Math.Max(0, scrimBottom - scrimTop);
 
-        var (background, patchBounds, foreground, edge, replate) = ColumnBackground(
-            line, frame, repairedFrame, backdrop, cellPreferred, sourceWidth,
-            scrimLeft, scrimTop, scrimWidth, scrimHeight, canvasWidth, canvasHeight);
+        Border background;
+        System.Drawing.Rectangle patchBounds;
+        SolidColorBrush foreground;
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? replate = null;
+        if (page?.HasPaper(line.Bounds) == true)
+        {
+            patchBounds = page.PaperArea(line.Bounds, new Rect(textLeft * _dpiX, textTop * _dpiY,
+                fit.Width * _dpiX, fit.Height * _dpiY));
+            background = BalloonSurface.Place(page, patchBounds, _dpiX, _dpiY);
+            foreground = SampleForeground(frame, line);
+            if (UsePlateInk(foreground.Color))
+                foreground = Freeze(new SolidColorBrush(CaptureBubbleBackdrop.PaperInk(foreground.Color)));
+        }
+        else
+            (background, patchBounds, foreground, replate) = ColumnBackground(
+                line, frame, repairedFrame, backdrop, cellPreferred, sourceWidth,
+                scrimLeft, scrimTop, scrimWidth, scrimHeight, canvasWidth, canvasHeight);
 
         // Not clipped: the fit's last resort is taller than the room, and the sentence is worth more
         // than the edge of the band — see AcrossInColumnsLayout.
         var written = new Border
         {
             Width = fit.Width,
-            Child = Outlined(edge, fit.FontSize, () => new TextBlock
+            Child = GlyphOutline.Automatic(new TextBlock
             {
                 Text = text,
                 FontFamily = _textFont,
@@ -1453,7 +1589,7 @@ public partial class RealtimeBlockWindow : Window
                 // Every line centred: a balloon is lettered that way, not set as a paragraph.
                 TextAlignment = TextAlignment.Center,
                 FlowDirection = TextDirection.Of(text, _targetLanguage),
-            }),
+            }, _sampleTextColor),
         };
         Canvas.SetLeft(written, textLeft);
         Canvas.SetTop(written, textTop);
@@ -1477,7 +1613,7 @@ public partial class RealtimeBlockWindow : Window
     {
         Point ToCanvas(Point pixel) => new(pixel.X / _dpiX, pixel.Y / _dpiY);
 
-        var level = tilt.Box;
+        var level = _sampleTextColor ? backdrop.Value?.Tilted(tilt)?.Room ?? tilt.Box : tilt.Box;
         double left = level.X / _dpiX, top = level.Y / _dpiY;
         double sourceWidth = level.Width / _dpiX, sourceHeight = level.Height / _dpiY;
         if (sourceWidth <= 0 || sourceHeight <= 0) return null;
@@ -1504,14 +1640,14 @@ public partial class RealtimeBlockWindow : Window
         double scrimWidth = Math.Max(textLeft + fit.Width, left + sourceWidth) + ScrimPaddingX - scrimLeft;
         double scrimHeight = Math.Max(textTop + fit.Height, top + sourceHeight) + ScrimPaddingY - scrimTop;
 
-        var (background, patchBounds, foreground, edge, replate) = TiltedColumnBackground(
+        var (background, patchBounds, foreground, replate) = TiltedColumnBackground(
             line, tilt, frame, repairedFrame, backdrop, cellPreferred, sourceWidth,
             scrimLeft, scrimTop, scrimWidth, scrimHeight);
 
         var written = new Border
         {
             Width = fit.Width,
-            Child = Outlined(edge, fit.FontSize, () => new TextBlock
+            Child = GlyphOutline.Automatic(new TextBlock
             {
                 Text = text,
                 FontFamily = _textFont,
@@ -1522,7 +1658,7 @@ public partial class RealtimeBlockWindow : Window
                 TextTrimming = TextTrimming.None,
                 TextAlignment = TextAlignment.Center,
                 FlowDirection = TextDirection.Of(text, _targetLanguage),
-            }),
+            }, _sampleTextColor),
             RenderTransform = TiltedPlacement.For(tilt, ToCanvas, textLeft, textTop),
         };
         Canvas.SetLeft(written, textLeft);
@@ -1541,7 +1677,7 @@ public partial class RealtimeBlockWindow : Window
     /// the source's detached marks, and those sit where the source's writing puts them.
     /// </remarks>
     private (Border Background, System.Drawing.Rectangle PatchBounds, SolidColorBrush Foreground,
-        SolidColorBrush? Edge, Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate) ColumnBackground(
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate) ColumnBackground(
         TranslatedBlock line, System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame,
         Lazy<CaptureBubbleBackdrop?> backdrop, double cellPreferred, double sourceWidth,
         double scrimLeft, double scrimTop, double scrimWidth, double scrimHeight,
@@ -1552,19 +1688,15 @@ public partial class RealtimeBlockWindow : Window
         double patchWidth = scrimWidth;
         double patchHeight = scrimHeight;
         ImageBrush? naturalBrush = null;
-        var (foreground, edge) = SampleForeground(frame, line);
+        var foreground = SampleForeground(frame, line);
 
         if (_naturalBackground && frame is not null && backdrop.Value is { } plates
             && Plated(line, plates, frame, cellPreferred, foreground.Color,
                 scrimLeft, scrimTop, scrimWidth, scrimHeight) is { } plated)
         {
-            // The capture overlay's bubble rather than a repaired patch — see Plated. Its colour for
-            // the text replaces the sampled one, and the outline goes: the text was chosen against
-            // this plate, so it already reads on it.
-            foreground = plated.Text;
-            edge = null;
+            if (UsePlateInk(foreground.Color)) foreground = plated.Text;
             ApplyBorder(plated.Surface, line);
-            return (plated.Surface, plated.Bounds, foreground, edge, plated.Replate);
+            return (plated.Surface, plated.Bounds, foreground, plated.Replate);
         }
 
         if (_naturalBackground)
@@ -1600,7 +1732,15 @@ public partial class RealtimeBlockWindow : Window
             (patchLeft, patchTop, patchWidth, patchHeight) = CoverOverhang(
                 OverhangOf(line), patchLeft, patchTop, patchWidth, patchHeight, canvasWidth, canvasHeight);
         var patchBounds = ToPhysicalPatchBounds(patchLeft, patchTop, patchWidth, patchHeight);
-
+        if (naturalBrush is not null && !_border)
+        {
+            // Match the physical bitmap exactly. Stretching an outward-rounded
+            // crop back to fractional DIPs resamples even the unchanged pixels.
+            patchLeft = patchBounds.X / _dpiX;
+            patchTop = patchBounds.Y / _dpiY;
+            patchWidth = patchBounds.Width / _dpiX;
+            patchHeight = patchBounds.Height / _dpiY;
+        }
         var background = new Border
         {
             Width = patchWidth,
@@ -1612,7 +1752,7 @@ public partial class RealtimeBlockWindow : Window
 
         Canvas.SetLeft(background, patchLeft);
         Canvas.SetTop(background, patchTop);
-        return (background, patchBounds, foreground, edge, null);
+        return (background, patchBounds, foreground, null);
     }
 
     /// <summary>
@@ -1641,7 +1781,7 @@ public partial class RealtimeBlockWindow : Window
     {
         Point ToCanvas(Point pixel) => new(pixel.X / _dpiX, pixel.Y / _dpiY);
 
-        var level = tilt.Box;
+        var level = _sampleTextColor ? backdrop.Value?.Tilted(tilt)?.Room ?? tilt.Box : tilt.Box;
         double left = level.X / _dpiX, top = level.Y / _dpiY;
         double sourceWidth = level.Width / _dpiX, sourceHeight = level.Height / _dpiY;
         if (sourceWidth <= 0 || sourceHeight <= 0) return null;
@@ -1666,10 +1806,10 @@ public partial class RealtimeBlockWindow : Window
         double scrimWidth = Math.Max(gridLeft + gridWidth, left + sourceWidth) + ScrimPaddingX - scrimLeft;
         double scrimHeight = Math.Max(gridTop + gridHeight, top + sourceHeight) + ScrimPaddingY - scrimTop;
         var turnText = TiltedPlacement.For(tilt, ToCanvas, gridLeft, gridTop);
-        var (background, patchBounds, foreground, edge, replate) = TiltedColumnBackground(
+        var (background, patchBounds, foreground, replate) = TiltedColumnBackground(
             line, tilt, frame, repairedFrame, backdrop, cellPreferred, sourceWidth,
             scrimLeft, scrimTop, scrimWidth, scrimHeight);
-        return VerticalVisual(line, background, patchBounds, foreground, edge,
+        return VerticalVisual(line, background, patchBounds, foreground,
             glyphs, cellSize, gridLeft, gridTop, gridWidth, gridHeight, replate, turnText);
     }
 
@@ -1680,7 +1820,7 @@ public partial class RealtimeBlockWindow : Window
     /// </summary>
     /// <param name="scrimLeft">The band in the level frame, in this window's units, as the next three are.</param>
     private (Border Background, System.Drawing.Rectangle PatchBounds, SolidColorBrush Foreground,
-        SolidColorBrush? Edge, Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate) TiltedColumnBackground(
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate) TiltedColumnBackground(
         TranslatedBlock line, Services.Ocr.TiltedText tilt, System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame,
         Lazy<CaptureBubbleBackdrop?> backdrop, double cellPreferred, double sourceWidth,
         double scrimLeft, double scrimTop, double scrimWidth, double scrimHeight)
@@ -1688,7 +1828,7 @@ public partial class RealtimeBlockWindow : Window
         Point ToCanvas(Point pixel) => new(pixel.X / _dpiX, pixel.Y / _dpiY);
         // The band in capture pixels, in the level frame.
         var band = new Rect(scrimLeft * _dpiX, scrimTop * _dpiY, scrimWidth * _dpiX, scrimHeight * _dpiY);
-        var (foreground, edge) = SampleForeground(frame, line);
+        var foreground = SampleForeground(frame, line);
 
         // Round the band, as a tilted line's patch is, rather than round the upright element it is
         // painted on. Inset by half the stroke, as a Border's lies inside its box.
@@ -1711,6 +1851,12 @@ public partial class RealtimeBlockWindow : Window
         {
             // The plate an upright column gets (see Plated), cut to the turned band and fading out
             // beyond it, as the capture overlay's tilted bubble is.
+            if (_sampleTextColor && plates.Tilted(tilt) is { } paper)
+            {
+                var ink = UsePlateInk(foreground.Color)
+                    ? Freeze(new SolidColorBrush(CaptureBubbleBackdrop.PaperInk(foreground.Color))) : foreground;
+                return (paper.Surface(plates, ToCanvas), paper.Pixels, ink, next => next.RepaintTilted(paper, ink.Color));
+            }
             var outline = tilt.Corners(band);
             double glyphPixels = cellPreferred * _dpiX;
             double feather = CaptureBubbleBackdrop.Feather(glyphPixels);
@@ -1731,10 +1877,11 @@ public partial class RealtimeBlockWindow : Window
                 Canvas.SetLeft(surface, plateLeft);
                 Canvas.SetTop(surface, plateTop);
                 Outline(surface, plateLeft, plateTop);
+                var ink = UsePlateInk(foreground.Color) ? plate.Text : foreground.Color;
                 return (surface,
                     ToPhysicalPatchBounds(plateLeft, plateTop, area.Width / _dpiX, area.Height / _dpiY),
-                    Freeze(new SolidColorBrush(plate.Text)), null,
-                    next => next.Plate(area, wash, text, glyphPixels, band.Height, [outline])?.Brush);
+                    Freeze(new SolidColorBrush(ink)),
+                    next => next.Plate(area, wash, ink, glyphPixels, band.Height, [outline], fixedInk: true)?.Brush);
             }
 
             // Read from inside the card: the upright box round the band is partly the page.
@@ -1753,8 +1900,8 @@ public partial class RealtimeBlockWindow : Window
                 ApplyBorder(surface, line);
                 return (surface,
                     ToPhysicalPatchBounds(scrimLeft, scrimTop, scrimWidth, scrimHeight),
-                    Freeze(new SolidColorBrush(card.Text)), null,
-                    next => next.Card(sample, text) is { } again ? Freeze(new SolidColorBrush(again.Background)) : null);
+                    UsePlateInk(foreground.Color) ? Freeze(new SolidColorBrush(card.Text)) : foreground,
+                    next => next.Card(sample, card.Text, fixedInk: true) is { } again ? Freeze(new SolidColorBrush(again.Background)) : null);
             }
         }
 
@@ -1800,7 +1947,7 @@ public partial class RealtimeBlockWindow : Window
             ApplyBorder(background, line);
         }
 
-        return (background, patchBounds, foreground, edge, null);
+        return (background, patchBounds, foreground, null);
     }
 
     /// <summary>
@@ -1849,10 +1996,11 @@ public partial class RealtimeBlockWindow : Window
             };
             Canvas.SetLeft(surface, left - feather / _dpiX);
             Canvas.SetTop(surface, top - feather / _dpiY);
+            var ink = plate.Text;
             return (surface, ToPhysicalPatchBounds(left - feather / _dpiX, top - feather / _dpiY,
                     width + feather * 2 / _dpiX, height + feather * 2 / _dpiY),
                 Freeze(new SolidColorBrush(plate.Text)),
-                next => next.Plate(area, wash, text, glyphPixels, bubble.Height)?.Brush);
+                next => next.Plate(area, wash, ink, glyphPixels, bubble.Height, fixedInk: true)?.Brush);
         }
 
         if (backdrop.Card(bubble, text) is { } card)
@@ -1868,7 +2016,7 @@ public partial class RealtimeBlockWindow : Window
             Canvas.SetTop(surface, top);
             return (surface, ToPhysicalPatchBounds(left, top, width, height),
                 Freeze(new SolidColorBrush(card.Text)),
-                next => next.Card(bubble, text) is { } again ? Freeze(new SolidColorBrush(again.Background)) : null);
+                next => next.Card(bubble, card.Text, fixedInk: true) is { } again ? Freeze(new SolidColorBrush(again.Background)) : null);
         }
 
         return null;
@@ -1877,7 +2025,7 @@ public partial class RealtimeBlockWindow : Window
     /// <summary>A column's glyph cells over the background already built and placed for it.</summary>
     private LineVisual VerticalVisual(
         TranslatedBlock line, Border background, System.Drawing.Rectangle patchBounds,
-        SolidColorBrush foreground, SolidColorBrush? edge, string glyphs, double cellSize,
+        SolidColorBrush foreground, string glyphs, double cellSize,
         double gridLeft, double gridTop, double gridWidth, double gridHeight,
         Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? replate, Transform? turn = null,
         VerticalTextGrid.Breaks breaks = VerticalTextGrid.Breaks.None)
@@ -1890,35 +2038,26 @@ public partial class RealtimeBlockWindow : Window
                  VerticalTextGrid.Cells(glyphs, new Rect(0, 0, gridWidth, gridHeight), cellSize, breaks))
         {
             var drawn = VerticalTextGrid.VerticalGlyphFor(glyph, _targetLanguage);
-            TextBlock Cell(System.Windows.Media.Brush brush, double dx, double dy)
+            var cell = new TextBlock
             {
-                var cell = new TextBlock
-                {
-                    Text = drawn.Glyph.ToString(),
-                    FontFamily = drawn.Font ?? _textFont,
-                    FontSize = cellSize * VerticalGlyphFill,
-                    FontWeight = drawn.WeightOr(_textWeight),
-                    Foreground = brush,
-                    TextAlignment = TextAlignment.Center,
-                };
+                Text = drawn.Glyph.ToString(),
+                FontFamily = drawn.Font ?? _textFont,
+                FontSize = cellSize * VerticalGlyphFill,
+                FontWeight = drawn.WeightOr(_textWeight),
+                Foreground = foreground,
+                TextAlignment = TextAlignment.Center,
+            };
 
-                // Brackets and dashes are drawn lying down in horizontal text and standing up in
-                // vertical: the glyph is the same, the orientation is not.
-                if (drawn.Rotates)
-                {
-                    cell.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
-                    cell.RenderTransform = new RotateTransform(90);
-                }
-
-                VerticalTextGrid.PositionGlyph(cell, new Rect(
-                    cellBounds.X + dx, cellBounds.Y + dy, cellBounds.Width, cellBounds.Height));
-                return cell;
+            // Brackets and dashes are drawn lying down in horizontal text and standing up in
+            // vertical: the glyph is the same, the orientation is not.
+            if (drawn.Rotates)
+            {
+                cell.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+                cell.RenderTransform = new RotateTransform(90);
             }
 
-            if (edge is not null)
-                foreach (var (dx, dy) in OutlineOffsets(cellSize * VerticalGlyphFill))
-                    cells.Children.Add(Cell(edge, dx, dy));
-            cells.Children.Add(Cell(foreground, 0, 0));
+            VerticalTextGrid.PositionGlyph(cell, cellBounds);
+            cells.Children.Add(GlyphOutline.Automatic(cell, _sampleTextColor));
         }
 
         var textLayer = new Border
@@ -1987,7 +2126,8 @@ public partial class RealtimeBlockWindow : Window
     private LineVisual? BuildPanelLine(
         TranslatedBlock line, double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame,
         double fontSize, Rect? scrim, System.Drawing.Bitmap? repairedFrame, Func<System.Drawing.Rectangle?> overhang,
-        SourceAlignment? alignment = null)
+        SourceAlignment? alignment = null, System.Drawing.Rectangle? spill = null,
+        IReadOnlyList<System.Drawing.Rectangle>? ends = null)
     {
         var canvas = new Rect(0, 0, canvasWidth * _dpiX, canvasHeight * _dpiY);
         var cell = Rect.Intersect(line.Bounds, canvas);
@@ -2008,7 +2148,7 @@ public partial class RealtimeBlockWindow : Window
             height = needed;
         }
 
-        var (foreground, edge) = SampleForeground(frame, line);
+        var foreground = SampleForeground(frame, line);
         Border? background = null;
         var patchBounds = default(System.Drawing.Rectangle);
         if (scrim is { } scrimBounds && Rect.Intersect(scrimBounds, canvas) is { IsEmpty: false } patch)
@@ -2016,7 +2156,19 @@ public partial class RealtimeBlockWindow : Window
             double patchLeft = patch.X / _dpiX, patchTop = patch.Y / _dpiY;
             double patchWidth = patch.Width / _dpiX, patchHeight = patch.Height / _dpiY;
             patchBounds = ToPhysicalPatchBounds(patchLeft, patchTop, patchWidth, patchHeight);
-            var naturalBrush = _naturalBackground ? BuildNaturalBrush(repairedFrame, patchBounds) : null;
+            var initial = patchBounds;
+            var guarded = spill is { } reach ? System.Drawing.Rectangle.Union(patchBounds, reach) : patchBounds;
+            if (spill is null && ends is { Count: > 0 })
+                foreach (var dot in ends) guarded = System.Drawing.Rectangle.Union(guarded, dot);
+            var naturalBrush = _naturalBackground ? BuildNaturalBrush(repairedFrame, guarded) : null;
+            if (naturalBrush is not null && !_border)
+            {
+                patchBounds = guarded;
+                patchLeft = guarded.X / _dpiX;
+                patchTop = guarded.Y / _dpiY;
+                patchWidth = guarded.Width / _dpiX;
+                patchHeight = guarded.Height / _dpiY;
+            }
             if (naturalBrush is null)
             {
                 // Grown with its bounds, for the reason BuildLine gives.
@@ -2029,6 +2181,18 @@ public partial class RealtimeBlockWindow : Window
                 Width = patchWidth, Height = patchHeight,
                 Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush,
             };
+            // Retain one patch and one refresh, but do not reveal any
+            // neighbouring repair in the strip above or below an end dot.
+            if (naturalBrush is not null && spill is null && ends is { Count: > 0 } && initial != guarded)
+            {
+                RectangleGeometry Local(System.Drawing.Rectangle r) => new(new Rect(
+                    (r.X - guarded.X) / _dpiX, (r.Y - guarded.Y) / _dpiY, r.Width / _dpiX, r.Height / _dpiY));
+                var clip = new GeometryGroup { FillRule = FillRule.Nonzero };
+                clip.Children.Add(Local(initial));
+                foreach (var dot in ends) clip.Children.Add(Local(dot));
+                clip.Freeze();
+                background.Clip = clip;
+            }
             ApplyBorder(background, line);
             Canvas.SetLeft(background, patchLeft);
             Canvas.SetTop(background, patchTop);
@@ -2053,13 +2217,13 @@ public partial class RealtimeBlockWindow : Window
                 // their left edges line up — a menu read down its margin stays read down it. A row
                 // whose source is centred (譯文對齊) keeps to that instead, its box placed round the
                 // row's centre — see RealtimePanelLines.Split.
-                Child = Outlined(edge, fontSize, () => new TextBlock
+                Child = GlyphOutline.Automatic(new TextBlock
                 {
                     Text = line.TranslatedText, FontFamily = _textFont, FontSize = fontSize,
                     FontWeight = _textWeight, Foreground = foreground,
                     TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.None,
                     FlowDirection = TextDirection.Of(line.TranslatedText, _targetLanguage),
-                }),
+                }, _sampleTextColor),
             },
         };
         Canvas.SetLeft(text, left);
@@ -2127,8 +2291,7 @@ public partial class RealtimeBlockWindow : Window
 
     private void UpdateNaturalRefreshTimer()
     {
-        // Never runs with the switch off: the patches it would refresh are only recorded when the
-        // repair is what drew them.
+        // A fixed band can retain its ink but must never repaint the picture underneath.
         // Nor while hidden — see SetTranslationHidden.
         if (!_naturalBackground || !_isLoaded || _translationHidden ||
             Volatile.Read(ref _naturalPatches).Length == 0)
@@ -2196,7 +2359,7 @@ public partial class RealtimeBlockWindow : Window
                     // A plate is blurred and faded, so it is only made again here, behind the
                     // fingerprint above: when the picture under it has changed, not every tick.
                     CaptureBubbleBackdrop? backdrop = null;
-                    var repainted = new List<(Border Surface, System.Windows.Media.Brush Brush)>(patches.Length);
+                    var repainted = new List<(NaturalPatchVisual Patch, System.Windows.Media.Brush Brush)>(patches.Length);
                     foreach (var patch in patches)
                     {
                         token.ThrowIfCancellationRequested();
@@ -2205,7 +2368,7 @@ public partial class RealtimeBlockWindow : Window
                                 ? replate(plates) : null
                             : BuildNaturalBrush(repairedFrame, patch.PatchBounds);
                         if (brush is not null)
-                            repainted.Add((patch.Surface, brush));
+                            repainted.Add((patch, brush));
                     }
 
                     if (repainted.Count == 0) continue;
@@ -2214,10 +2377,14 @@ public partial class RealtimeBlockWindow : Window
                     {
                         // A rebuild while this batch was being painted means these surfaces are no longer
                         // the ones on the canvas.
-                        if (token.IsCancellationRequested || Volatile.Read(ref _patchGeneration) != generation) return;
+                        if (token.IsCancellationRequested || Volatile.Read(ref _patchGeneration) != generation ||
+                            !ReferenceEquals(Volatile.Read(ref _naturalPatches), patches)) return;
 
-                        foreach (var (surface, brush) in repainted)
-                            surface.Background = brush;
+                        foreach (var (patch, brush) in repainted)
+                        {
+                            patch.Surface.Background = brush;
+                            patch.Ink?.Refresh(brush);
+                        }
                         Volatile.Write(ref _lastRefreshPrint, print);
                     });
                 }
@@ -2356,10 +2523,11 @@ public partial class RealtimeBlockWindow : Window
     }
 
     private static System.Drawing.Bitmap? RepairNaturalFrame(
-        System.Drawing.Bitmap? frame, IReadOnlyList<TranslatedBlock> blocks, CancellationToken token = default)
+        System.Drawing.Bitmap? frame, IReadOnlyList<TranslatedBlock> blocks, CancellationToken token = default,
+        RealtimeCpuBackground.RepairCoverage? coverage = null)
     {
         if (frame is null) return null;
-        try { return RealtimeCpuBackground.Repair(frame, blocks, token); }
+        try { return RealtimeCpuBackground.Repair(frame, blocks, token, coverage); }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
@@ -2493,68 +2661,19 @@ public partial class RealtimeBlockWindow : Window
          targetLanguage.Equals("JA", StringComparison.OrdinalIgnoreCase) ||
          targetLanguage.Equals("KO", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// The colour a line is written in, and the outline drawn around it when the source had one.
-    /// </summary>
-    /// <remarks>
-    /// Sampling is its own switch: with it off the reader's chosen colour is what gets drawn, and
-    /// with it on that colour is still what an unconvincing sample falls back to. Only a sampled
-    /// colour brings an outline; the reader's own colour is drawn the way they chose it.
-    /// </remarks>
-    private (SolidColorBrush Text, SolidColorBrush? Edge) SampleForeground(
-        System.Drawing.Bitmap? frame, TranslatedBlock line)
+    // Sample the body first. A source outline can help identify it, but the
+    // translated text's own contrast is decided on its final surface in Rebuild.
+    private SolidColorBrush SampleForeground(System.Drawing.Bitmap? frame, TranslatedBlock line)
     {
-        if (!_sampleTextColor || frame is null) return (_textBrush, null);
-        // On a tilted card, from inside the card: the upright box's ring is the page beside it.
-        var sampled = RealtimeNaturalBackground.SampleText(
+        if (!_sampleTextColor || frame is null) return _textBrush;
+        var colour = RealtimeNaturalBackground.SampleTextColor(
             frame, line.Tilt?.SampleArea ?? line.Bounds, _textBrush.Color);
-        return (Freeze(new SolidColorBrush(sampled.Text)),
-            sampled.Outline is { } outline ? Freeze(new SolidColorBrush(outline)) : null);
+        return Freeze(new SolidColorBrush(colour));
     }
 
-    /// <summary>
-    /// The text as <paramref name="make"/> builds it, with an outline under it when there is one.
-    /// </summary>
-    /// <remarks>
-    /// <para>The outline is there because the source had one, and because it is what keeps the text
-    /// legible wherever it lands: a subtitle's white body with its black edge reads on a bright scene
-    /// and a dark one alike, and a realtime line is drawn over a repaired picture this window never
-    /// measured the contrast of. Without it, the white the source was written in would be white on
-    /// whatever bright picture the erase left behind, which is why, before the body could be told
-    /// from its edge, the edge's colour was what got drawn.</para>
-    ///
-    /// <para>Eight copies in the outline's colour, offset round a circle, under the text. A
-    /// <c>TextBlock</c> has no stroke; drawing its geometry with a pen would mean re-implementing
-    /// the wrapping and alignment it already does, and an effect renders the text through a bitmap,
-    /// which softens it. The copies are laid out exactly as the text is, so they cannot drift from
-    /// it, and there are at most a few lines in a window.</para>
-    /// </remarks>
-    private static UIElement Outlined(System.Windows.Media.Brush? edge, double fontSize, Func<TextBlock> make)
-    {
-        var text = make();
-        if (edge is null) return text;
-        var layers = new Grid();
-        foreach (var (dx, dy) in OutlineOffsets(fontSize))
-        {
-            var copy = make();
-            copy.Foreground = edge;
-            copy.RenderTransform = new TranslateTransform(dx, dy);
-            layers.Children.Add(copy);
-        }
-        layers.Children.Add(text);
-        return layers;
-    }
-
-    /// <summary>Where the outline's copies go: round a circle of 7% of the type size, 1-3px.</summary>
-    private static IEnumerable<(double X, double Y)> OutlineOffsets(double fontSize)
-    {
-        double radius = Math.Clamp(fontSize * .07, 1, 3);
-        for (int k = 0; k < 8; k++)
-        {
-            double angle = k * Math.PI / 4;
-            yield return (Math.Round(Math.Cos(angle) * radius, 2), Math.Round(Math.Sin(angle) * radius, 2));
-        }
-    }
+    // A plate may improve neutral lettering. Keep a configured or coloured face
+    // intact for the final contrast check instead of washing it towards grey.
+    private bool UsePlateInk(Color colour) => _sampleTextColor && !OverlayInk.IsColoured(colour);
 
     private static SolidColorBrush Freeze(SolidColorBrush brush)
     {

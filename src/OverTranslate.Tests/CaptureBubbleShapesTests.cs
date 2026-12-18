@@ -51,6 +51,19 @@ public class CaptureBubbleShapesTests
         Assert.Equal(answered.Select(block => block.LayoutIntent), bubbles.Shapes.Select(block => block.LayoutIntent));
     }
 
+    [Fact]
+    public void An_outline_follows_its_own_line_through_translation()
+    {
+        var bubbles = new CaptureBubbleShapes([Paragraph], CaptureLayoutMode.Interface, false, "ZH-HANT");
+        bubbles.Colour([bubbles.Shapes[0], bubbles.Shapes[1] with { TextColor = Ink, TextOutline = Colors.White }]);
+
+        var result = bubbles.Final([Answer(Paragraph, "你其實會喜歡這一個的")])!;
+
+        Assert.Null(result[0].TextOutline);
+        Assert.Equal(Colors.White, result[1].TextOutline);
+        Assert.Equal(Ink, result[1].TextColor);
+    }
+
     /// <summary>A block that failed comes back as its source text, and is drawn like any other.</summary>
     [Fact]
     public void TheAnswerIsDrawnInTheSampledColours()

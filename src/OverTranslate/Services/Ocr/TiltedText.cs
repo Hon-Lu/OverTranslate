@@ -62,6 +62,10 @@ internal sealed record TiltedText(
     /// </summary>
     public bool Column { get; init; }
 
+    // A caption's left edge belongs to a line, not a shared card margin. Its outline can
+    // reach the detector's edge, so do not take the card's extra inset out of that line.
+    private bool Centred { get; init; }
+
     /// <summary>The box's four corners on the card, round its edge from its top left.</summary>
     public Point[] Outline => Corners(Box);
 
@@ -175,12 +179,13 @@ internal sealed record TiltedText(
     /// them. A card in perspective drifts by several degrees from top to bottom, and the group is
     /// drawn the way its own part of the card runs.</para>
     ///
-    /// <para>The box's left edge is the median of the lines' left edges, not the leftmost of them.
+    /// <para>A card's left edge is the median of the lines' left edges, not the leftmost of them.
     /// The detector's quadrilateral can overshoot the text — on the 30° card the first comment's
     /// first line reached past the card's left edge onto the page — and a box taken from the
     /// leftmost edge carried the translation off the card with it. A card's lines start at one
     /// margin, and the median is that margin. The right edge is the furthest line's: a comment's
-    /// lines end raggedly, and the longest is the room the comment has.</para>
+    /// lines end raggedly, and the longest is the room the comment has. A centred caption has no
+    /// common left margin; both ends of its longest line have to fit.</para>
     ///
     /// <para>Each line is as thick as grouping saw it, capped by the card's own line pitch. Upright
     /// letters on a sloped line fatten its quadrilateral by each letter's width times the sine of
@@ -213,13 +218,31 @@ internal sealed record TiltedText(
         // The upper of the two middle values: a two-line comment whose first line overshoots has
         // only the other to say where the margin is.
         var lefts = boxes.Select(box => box.Left).OrderBy(left => left).ToList();
-        double margin = lefts[lefts.Count / 2];
+        bool centred = frame.HasCommonCentre(lines);
+        double margin = centred ? lefts[0] : lefts[lefts.Count / 2];
         double right = boxes.Max(box => box.Right);
         double top = boxes.Min(box => box.Top);
         double bottom = boxes.Max(box => box.Bottom);
         if (right <= margin) return null;
 
-        return frame with { Box = new Rect(margin, top, right - margin, bottom - top) };
+        return frame with { Box = new Rect(margin, top, right - margin, bottom - top), Centred = centred };
+    }
+
+    // In a centred caption shorter lines are inset at both ends. Look for at least a
+    // line's difference in length, and allow the centres to drift by at most a quarter
+    // of the expected inset or a quarter line. Measure along the text even if grouping
+    // chose a shear to bring the unequal left edges closer.
+    private bool HasCommonCentre(IReadOnlyList<TiltedLine> lines)
+    {
+        if (lines.Count < 2 || lines.Count(line => line.Weight > 0) < 2) return false;
+
+        double height = lines.Average(line => line.Level.Height);
+        double inset = (lines.Max(line => line.Level.Width) - lines.Min(line => line.Level.Width)) / 2;
+        if (inset < height / 2) return false;
+
+        var turned = Sheared ? this with { Sheared = false } : this;
+        var centres = lines.Select(line => turned.ToLevel(line.Centre).X).ToArray();
+        return centres.Max() - centres.Min() <= Math.Min(inset, height) * 0.25;
     }
 
     /// <summary>
@@ -295,7 +318,7 @@ internal sealed record TiltedText(
         // anything up to it reached the card's black border, which the repair then filled from the
         // white page behind it.
         if (Box.IsEmpty || quad.Length != 4) return polygon;
-        double edge = Box.Left + (quad[3] - quad[0]).Length * MarginInset;
+        double edge = Centred ? Box.Left : Box.Left + (quad[3] - quad[0]).Length * MarginInset;
 
         // One side of Sutherland–Hodgman, in the level frame, where the margin is a vertical line.
         var level = polygon.Select(ToLevel).ToList();
