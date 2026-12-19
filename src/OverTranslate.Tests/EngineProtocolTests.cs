@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using OverTranslate.Services.Providers;
 using OverTranslate.Translation;
 using OverTranslate.Translation.Bing;
 using OverTranslate.Translation.DeepL;
@@ -458,7 +459,214 @@ public class EngineProtocolTests
         Assert.Contains(handler.Bodies, body => body.Contains("to=zh-Hant") && body.Contains("key=1727400000000"));
     }
 
-    // Bing reports its errors inside a 200.
+    private static Canned BingRefusingFirstPage(bool refuseAgain = false)
+    {
+        var pages = 0;
+        return new Canned(request =>
+        {
+            if (request.Uri.EndsWith("/translator"))
+                return Text(++pages == 1 ? BingPage : BingPage.Replace("TOKEN", "NEW"));
+            return !refuseAgain && request.Body.Contains("token=NEW")
+                ? Json("""[{"translations":[{"text":"藍天"}]}]""")
+                : new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        });
+    }
+
+    [Fact]
+    public async Task Bing_Http401_FailsOnceAndTheNextCallUsesFreshCredentials()
+    {
+        var handler = BingRefusingFirstPage();
+        var engine = new BingTranslator(new HttpClient(handler));
+
+        var failure = await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["blue sky"], "zh-TW"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode);
+        Assert.Equal("Bing: HTTP 401", failure.Message);
+        Assert.Equal(2, handler.Requests.Count); // One page and one POST. The caller decides when to retry.
+
+        var answer = Assert.Single(await engine.TranslateAsync(["blue sky"], "zh-TW"));
+        Assert.Equal("藍天", answer.Text);
+        Assert.False(answer.Untranslated);
+        Assert.Equal(2, handler.Requests.Count(r => r.Uri.EndsWith("/translator")));
+        Assert.Equal(2, handler.Requests.Count(r => r.Uri.Contains("/ttranslatev3")));
+    }
+
+    [Theory]
+    [InlineData(401)] // HTTP
+    [InlineData(205)] // inside a 200
+    public async Task Bing_ConcurrentRefusals_RefreshOnceAndALateRefusalCannotEvictTheNewPage(int status)
+    {
+        var failures = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var late = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pages = 0;
+        var handler = new Canned(request =>
+        {
+            if (request.Uri.EndsWith("/translator")) return Text(BingPage); // Same fields on both pages.
+            if (!request.Body.Contains("text=old")) return Json("""[{"translations":[{"text":"好"}]}]""");
+            return status == 401 ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : Json("""{"statusCode":205}""");
+        }, wait: request =>
+        {
+            if (request.Uri.EndsWith("/translator"))
+                return Interlocked.Increment(ref pages) == 2 ? refresh.Task : Task.CompletedTask;
+            if (request.Body.Contains("text=old-late")) return late.Task;
+            return request.Body.Contains("text=old") ? failures.Task : Task.CompletedTask;
+        });
+        var engine = new BingTranslator(new HttpClient(handler), new ManualClock());
+
+        var slow = engine.TranslateAsync(["old-late"], "zh-TW");
+        var first = engine.TranslateAsync(["old1", "old2"], "zh-TW");
+        Assert.Equal(3, handler.Bodies.Count);
+        failures.SetResult();
+        var failure = await Assert.ThrowsAsync<TranslationEngineException>(() => first);
+        Assert.Equal((HttpStatusCode)status, failure.StatusCode);
+
+        var retry = engine.TranslateAsync(["next1", "next2"], "zh-TW");
+        Assert.Equal(2, pages);
+        refresh.SetResult();
+        Assert.All(await retry, answer => Assert.Equal("好", answer.Text));
+        late.SetResult();
+        var delayed = await Assert.ThrowsAsync<TranslationEngineException>(() => slow);
+        Assert.Equal((HttpStatusCode)status, delayed.StatusCode);
+
+        await engine.TranslateAsync(["last"], "zh-TW");
+        Assert.Equal(2, pages);
+        Assert.Equal(6, handler.Bodies.Count);
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public TimeSpan Elapsed { get; set; }
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + Elapsed;
+        public override long GetTimestamp() => Elapsed.Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    [Fact]
+    public async Task Bing_RepeatedHttp401_LimitsPageFetchesAndRecovers()
+    {
+        var clock = new ManualClock();
+        var refuse = true;
+        var handler = new Canned(request => request.Uri.EndsWith("/translator") ? Text(BingPage)
+            : refuse ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : Json("""[{"translations":[{"text":"好"}]}]"""));
+        var engine = new BingTranslator(new HttpClient(handler), clock);
+
+        for (var i = 1; i <= 5; i++)
+        {
+            if (i > 2) clock.Elapsed += TimeSpan.FromSeconds(1);
+            var failure = await Assert.ThrowsAsync<TranslationEngineException>(() =>
+                engine.TranslateAsync([new string('a', i)], "zh-TW"));
+            Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode);
+            if (i == 2) Assert.Equal("Bing: HTTP 401 (retry in 5s)", failure.Message);
+            if (i > 2) Assert.Equal($"Bing: recent HTTP 401 (retry in {5 - clock.Elapsed.TotalSeconds}s)", failure.Message);
+        }
+
+        var batch = await Assert.ThrowsAsync<TranslationEngineException>(() =>
+            engine.TranslateAsync(["one", "two", "three"], "zh-TW"));
+        Assert.Equal(HttpStatusCode.Unauthorized, batch.StatusCode);
+        Assert.Equal(2, handler.Requests.Count(r => r.Uri.EndsWith("/translator")));
+        Assert.Equal(2, handler.Bodies.Count);
+
+        // Suppressed calls did not push the deadline back. A successful page also resets
+        // the policy, so the next independent refusal gets one immediate refresh again.
+        clock.Elapsed = TimeSpan.FromSeconds(5);
+        refuse = false;
+        Assert.Equal("好", Assert.Single(await engine.TranslateAsync(["OK"], "zh-TW")).Text);
+        refuse = true;
+        await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["OK"], "zh-TW"));
+        refuse = false;
+        Assert.Equal("好", Assert.Single(await engine.TranslateAsync(["OK"], "zh-TW")).Text);
+        Assert.Equal(4, handler.Requests.Count(r => r.Uri.EndsWith("/translator")));
+        Assert.Equal(5, handler.Bodies.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Bing_Http401_UsesTheProvidersSecondAttemptBeforeFallback(bool refuseAgain)
+    {
+        var bing = BingRefusingFirstPage(refuseAgain);
+        var backup = new Canned(_ => Json("""["藍色天空"]"""));
+        var provider = new ResilientProvider(
+            [new BingTranslator(new HttpClient(bing)), new GoogleWebTranslator(new HttpClient(backup))]);
+
+        var (blocks, _) = await provider.TranslateAsync([new("blue sky", default)], "EN", "ZH-HANT", "");
+
+        Assert.Equal(refuseAgain ? "藍色天空" : "藍天", Assert.Single(blocks).TranslatedText);
+        Assert.Equal(refuseAgain, provider.LastUsage!.FallbackUsed);
+        Assert.Equal(refuseAgain ? 1 : 0, backup.Requests.Count);
+        Assert.Equal(2, bing.Requests.Count(r => r.Uri.EndsWith("/translator")));
+        Assert.Equal(2, bing.Bodies.Count);
+    }
+
+    [Fact]
+    public async Task Bing_CancellingTheRefresh_LeavesTheNextCallerFreeToFetch()
+    {
+        var pages = 0;
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var bing = BingRefusingFirstPage();
+        var handler = new Canned(bing.Answer,
+            wait: request => request.Uri.EndsWith("/translator") && ++pages == 2 ? pending.Task : Task.CompletedTask);
+        var engine = new BingTranslator(new HttpClient(handler));
+        await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["blue sky"], "zh-TW"));
+
+        using var cts = new CancellationTokenSource();
+        var retry = engine.TranslateAsync(["blue sky"], "zh-TW", cancellationToken: cts.Token);
+        Assert.Equal(2, pages);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => retry);
+
+        Assert.Equal("藍天", Assert.Single(await engine.TranslateAsync(["blue sky"], "zh-TW")).Text);
+        Assert.Equal(3, pages);
+        Assert.Equal(2, handler.Bodies.Count);
+    }
+
+    [Fact]
+    public async Task Bing_Http401OnThePage_DoesNotCountAsARejectedTranslation()
+    {
+        var pages = 0;
+        var handler = new Canned(request => request.Uri.EndsWith("/translator") && ++pages > 2
+            ? Text(BingPage) : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        var engine = new BingTranslator(new HttpClient(handler));
+
+        for (var i = 0; i < 3; i++)
+        {
+            var failure = await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["OK"], "zh-TW"));
+            Assert.Equal(HttpStatusCode.Unauthorized, failure.StatusCode);
+        }
+
+        Assert.Equal(3, pages);
+        Assert.Single(handler.Bodies);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.Unauthorized, "GET")]
+    [InlineData(HttpStatusCode.Unauthorized, "POST")]
+    public async Task Bing_OtherHttpErrors_KeepThePage(HttpStatusCode status, string? redirectedMethod = null)
+    {
+        var handler = new Canned(request =>
+        {
+            if (request.Uri.EndsWith("/translator")) return Text(BingPage);
+            var response = new HttpResponseMessage(status);
+            if (redirectedMethod is not null)
+                response.RequestMessage = new HttpRequestMessage(new HttpMethod(redirectedMethod),
+                    redirectedMethod == "GET" ? request.Uri : "https://www.bing.com/other");
+            return response;
+        });
+        var engine = new BingTranslator(new HttpClient(handler));
+
+        var failure = await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["x"], "zh-TW"));
+        Assert.Equal(status, failure.StatusCode);
+        await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["y"], "zh-TW"));
+        Assert.Single(handler.Requests, r => r.Uri.EndsWith("/translator"));
+        Assert.Equal(2, handler.Bodies.Count);
+    }
+
+    // Bing can also report its errors inside a 200.
     [Fact]
     public async Task Bing_AnErrorInsideA200_IsAFailure()
     {
@@ -470,6 +678,8 @@ public class EngineProtocolTests
         var failure = await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["x"], "zh-TW"));
 
         Assert.Equal(HttpStatusCode.BadRequest, failure.StatusCode);
+        await Assert.ThrowsAsync<TranslationEngineException>(() => engine.TranslateAsync(["y"], "zh-TW"));
+        Assert.Single(handler.Requests, r => r.Uri.EndsWith("/translator"));
     }
 
     [Fact]
@@ -1182,7 +1392,8 @@ public class EngineProtocolTests
         string Uri, string Body, Dictionary<string, string> Headers, Version Version, HttpVersionPolicy Policy);
 
     /// <summary>Answers every request from a function, remembering what was asked.</summary>
-    private sealed class Canned(Func<SentRequest, HttpResponseMessage>? answer = null) : HttpMessageHandler
+    private sealed class Canned(
+        Func<SentRequest, HttpResponseMessage>? answer = null, Func<SentRequest, Task>? wait = null) : HttpMessageHandler
     {
         private readonly List<SentRequest> _requests = [];
 
@@ -1199,6 +1410,7 @@ public class EngineProtocolTests
             var headers = request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value));
             var sent = new SentRequest(request.RequestUri!.ToString(), body, headers, request.Version, request.VersionPolicy);
             lock (_requests) _requests.Add(sent);
+            if (wait is not null) await wait(sent).WaitAsync(cancellationToken);
             return (answer ?? (_ => Json("[]")))(sent);
         }
     }

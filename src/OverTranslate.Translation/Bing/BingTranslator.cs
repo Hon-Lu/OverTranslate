@@ -18,16 +18,28 @@ namespace OverTranslate.Translation.Bing;
 /// <para>The same model means the same text can come back worded differently on another request —
 /// two of six test sentences did over five tries. Nothing here can change that.</para>
 ///
-/// <para>Credentials come from the translator page itself (<see cref="BingSession"/>). Errors do not
-/// use the HTTP status: a refused request is a 200 whose body is <c>{"statusCode":400}</c>, so the
-/// body is what decides.</para>
+/// <para>Credentials come from the translator page itself (<see cref="BingSession"/>). Besides HTTP
+/// failures, Bing can report a refusal inside a 200, e.g. <c>{"statusCode":400}</c>.</para>
 /// </remarks>
-public sealed class BingTranslator(HttpClient http) : BatchTranslator(http)
+public sealed class BingTranslator : BatchTranslator
 {
     private const string Host = BingSession.Host;
 
-    private readonly BingSession _session = new(http, "Bing");
+    private static readonly TimeSpan RefreshCooldown = TimeSpan.FromSeconds(5);
+    private readonly BingSession _session;
+    private readonly TimeProvider _clock;
+    private readonly object _refusalLock = new();
+    private bool _awaitingRecovery;
+    private long? _cooldownStarted;
     private int _sequence;
+
+    public BingTranslator(HttpClient http) : this(http, TimeProvider.System) { }
+
+    internal BingTranslator(HttpClient http, TimeProvider clock) : base(http)
+    {
+        _clock = clock;
+        _session = new(http, "Bing", clock, CheckRefresh);
+    }
 
     public override string Name => "Bing";
 
@@ -43,8 +55,8 @@ public sealed class BingTranslator(HttpClient http) : BatchTranslator(http)
         var credentials = await _session.GetAsync(cancellationToken);
         var sequence = Interlocked.Increment(ref _sequence);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"{Host}/ttranslatev3?isVertical=1&IG={credentials.Ig}&IID={credentials.Iid}.{sequence}")
+        var endpoint = new Uri($"{Host}/ttranslatev3?isVertical=1&IG={credentials.Ig}&IID={credentials.Iid}.{sequence}");
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -56,7 +68,21 @@ public sealed class BingTranslator(HttpClient http) : BatchTranslator(http)
             }),
         };
 
-        using var document = JsonDocument.Parse(await ReadAsync(request, cancellationToken));
+        using var response = await Http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            // Only handle a 401 on the original POST. A redirect can change the method or destination.
+            var sent = response.RequestMessage ?? request;
+            var message = $"HTTP {(int)response.StatusCode}";
+            if (response.StatusCode == HttpStatusCode.Unauthorized &&
+                sent.Method == HttpMethod.Post && sent.RequestUri == endpoint &&
+                RecordUnauthorized(credentials))
+                message += $" (retry in {RefreshCooldown.TotalSeconds}s)";
+
+            throw new TranslationEngineException(Name, message, response.StatusCode);
+        }
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         var root = document.RootElement;
 
         if (root.ValueKind == JsonValueKind.Object)
@@ -65,10 +91,8 @@ public sealed class BingTranslator(HttpClient http) : BatchTranslator(http)
                 ? (HttpStatusCode)value
                 : (HttpStatusCode?)null;
 
-            // Anything but a refusal of the text itself may be the credentials going stale before
-            // their hour is up, and asking the page again is cheap next to failing every request
-            // until it runs out.
-            if (status != HttpStatusCode.BadRequest) _session.Invalidate();
+            // A 400 refuses the text itself. For other JSON refusals, fetch a page on the next call.
+            if (status != HttpStatusCode.BadRequest) _session.TryInvalidate(credentials);
 
             throw new TranslationEngineException(Name, $"refused ({(int?)status})", status);
         }
@@ -79,6 +103,38 @@ public sealed class BingTranslator(HttpClient http) : BatchTranslator(http)
             ? LanguageCodes.FromMicrosoft(code2.GetString()!)
             : "";
 
-        return [new TextTranslation(RequireString(answer.GetProperty("translations")[0].GetProperty("text")), detected)];
+        var text = RequireString(answer.GetProperty("translations")[0].GetProperty("text"));
+        lock (_refusalLock)
+        {
+            if (_session.IsCurrent(credentials)) _awaitingRecovery = false;
+        }
+
+        return [new TextTranslation(text, detected)];
+    }
+
+    // Leave the retry to the caller. If a fresh page is refused too, avoid a new page
+    // fetch for every block on the screen or every pause in typing.
+    private bool RecordUnauthorized(BingCredentials credentials)
+    {
+        lock (_refusalLock)
+        {
+            if (!_session.TryInvalidate(credentials)) return false;
+            _cooldownStarted = _awaitingRecovery ? _clock.GetTimestamp() : null;
+            _awaitingRecovery = true;
+            return _cooldownStarted.HasValue;
+        }
+    }
+
+    private void CheckRefresh()
+    {
+        lock (_refusalLock)
+        {
+            if (_cooldownStarted is not { } start) return;
+            var remaining = RefreshCooldown - _clock.GetElapsedTime(start);
+            if (remaining > TimeSpan.Zero)
+                throw new TranslationEngineException(Name, $"recent HTTP 401 (retry in {Math.Ceiling(remaining.TotalSeconds)}s)",
+                    HttpStatusCode.Unauthorized);
+            _cooldownStarted = null;
+        }
     }
 }
