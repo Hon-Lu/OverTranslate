@@ -169,6 +169,7 @@ public sealed class OcrLanguagePackTests : IDisposable
     [Theory]
     [InlineData("cyrillic")]
     [InlineData("korean")]
+    [InlineData("arabic")]
     [InlineData("thai")]
     public void ShippedManifest_NamesTheFilesTheEngineAsksFor(string key)
     {
@@ -189,6 +190,8 @@ public sealed class OcrLanguagePackTests : IDisposable
     [Theory]
     [InlineData("korean", "recognizer", "rec.onnx")]
     [InlineData("korean", "dictionary", "dict.txt")]
+    [InlineData("arabic", "recognizer", "rec.onnx")]
+    [InlineData("arabic", "dictionary", "dict.txt")]
     [InlineData("thai", "recognizer", "rec.onnx")]
     [InlineData("thai", "dictionary", "dict.txt")]
     public void ShippedManifest_MatchesTheCopyTheTestsReadWith(string key, string role, string copy)
@@ -209,7 +212,7 @@ public sealed class OcrLanguagePackTests : IDisposable
     {
         var codes = LanguageData.OcrSourceLanguages.Select(language => language.Code).ToList();
 
-        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK", "TH"], codes);
+        Assert.Equal(["AUTO", "EN", "JA", "KO", "ZH-HANT", "ZH", "DE", "ES", "FR", "IT", "PT", "RU", "UK", "TH", "AR"], codes);
     }
 
     [Theory]
@@ -244,18 +247,21 @@ public sealed class OcrLanguagePackTests : IDisposable
         return (box, picker, acted);
     }
 
-    [Fact]
-    public void Picker_NeverHoldsALanguageStillToBeDownloaded() => OnSta(() =>
+    [Theory]
+    [InlineData("RU")]
+    [InlineData("AR")]
+    public void Picker_NeverHoldsALanguageStillToBeDownloaded(string code) => OnSta(() =>
     {
-        if (Russian.Pack is { IsReady: true }) return; // downloaded on this machine
+        var language = LanguageData.OcrSourceLanguages.Single(item => item.Code == code);
+        if (language.Pack is { IsReady: true }) return; // downloaded on this machine
         var (box, picker, acted) = Picker();
         box.SelectedItem = Japanese;
         acted.Clear();
 
-        box.SelectedItem = Russian;
+        box.SelectedItem = language;
 
         Assert.Equal("JA", box.SelectedValue);
-        Assert.DoesNotContain("RU", acted);
+        Assert.DoesNotContain(code, acted);
         picker.Dispose();
     });
 

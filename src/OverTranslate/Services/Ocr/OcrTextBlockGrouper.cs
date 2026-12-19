@@ -375,15 +375,21 @@ internal static class OcrTextBlockGrouper
                 continue;
             }
 
-            lines.Add(line);
-            trace?.RegisterLine(line, members);
+            FinishLine();
             line = row[i];
             members = [row[i]];
         }
 
-        lines.Add(line);
-        trace?.RegisterLine(line, members);
+        FinishLine();
         return lines;
+
+        void FinishLine()
+        {
+            if (ArabicReadingOrder.JoinRow(members) is { } text)
+                line = line with { Text = text };
+            lines.Add(line);
+            trace?.RegisterLine(line, members);
+        }
     }
 
     // A dash or another thin separator may not become an OCR block at all. Do not depend on
@@ -1887,13 +1893,13 @@ internal static class OcrTextBlockGrouper
     private static int Count(string text, char value) => text.Count(c => c == value);
 
     private static bool EndsWithContinuationPunctuation(string text) =>
-        text[^1] is '、' or '，' or ',' or '：' or ':' or '；' or ';' or '「' or '『' or '（' or '(' or '【' or '《' or '〈';
+        text[^1] is '،' or '؛' or '、' or '，' or ',' or '：' or ':' or '；' or ';' or '「' or '『' or '（' or '(' or '【' or '《' or '〈';
 
     private static bool StartsWithContinuationPunctuation(string text) =>
-        text[0] is '」' or '』' or '）' or ')' or '】' or '》' or '〉' or '、' or '，' or ',' or '。' or '！' or '？' or '!' or '?';
+        text[0] is '؟' or '،' or '؛' or '」' or '』' or '）' or ')' or '】' or '》' or '〉' or '、' or '，' or ',' or '。' or '！' or '？' or '!' or '?';
 
     private static bool EndsWithSentenceTerminator(string text) =>
-        text[^1] is '。' or '！' or '？' or '!' or '?' or '.';
+        text[^1] is '؟' or '。' or '！' or '？' or '!' or '?' or '.';
 
     /// <summary>
     /// Whether a line opens with the mark that makes it an item in a list.

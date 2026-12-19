@@ -36,10 +36,11 @@
     <!-- Wins over the copy the OverTranslate reference brings along, which writes to the user's real
          log — see the comments in the file itself. -->
     <None Include="NLog.config" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The Korean and Thai models are downloaded as language packs by the app.
+    <!-- The Korean, Thai and Arabic models are downloaded as language packs by the app.
          OnnxOcrEngine reads a copy beside the binary when the pack is not downloaded. -->
     <None Include="..\OverTranslate\ocrmodels\onnx\korean\**" Link="ocrmodels\onnx\korean\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OverTranslate\ocrmodels\onnx\thai\**" Link="ocrmodels\onnx\thai\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\OverTranslate\ocrmodels\onnx\arabic\**" Link="ocrmodels\onnx\arabic\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

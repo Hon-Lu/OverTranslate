@@ -5,11 +5,22 @@ using Xunit;
 namespace OverTranslate.Tests;
 
 /// <summary>
-/// Which way a translation is set (#372): right to left when it is meant to be Persian and has a
+/// Which way a translation is set: right to left when it is meant to be Persian or Arabic and has a
 /// letter written that way, left to right otherwise — see <see cref="TextDirection"/>.
 /// </summary>
 public class TextDirectionTests
 {
+    [Theory]
+    [InlineData("AR", "F5 لحفظ اللعبة.", FlowDirection.RightToLeft)]
+    [InlineData("ar-SA", "الصحة 85%", FlowDirection.RightToLeft)]
+    [InlineData("ar", "افتح الخريطة (Esc)", FlowDirection.RightToLeft)]
+    [InlineData("AR", "١٢٣،؟", FlowDirection.LeftToRight)]
+    [InlineData("AR", "Steam!", FlowDirection.LeftToRight)]
+    [InlineData("art", "اضغط Enter", FlowDirection.LeftToRight)]
+    [InlineData("EN", "اضغط Enter", FlowDirection.LeftToRight)]
+    public void ArabicRequiresBothTheLanguageAndALetter(string code, string text, FlowDirection expected) =>
+        Assert.Equal(expected, TextDirection.Of(text, code));
+
     [Theory]
     [InlineData("در قفل است.")]
     [InlineData("سلام، جهان!")]

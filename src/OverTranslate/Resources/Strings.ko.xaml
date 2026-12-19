@@ -955,6 +955,7 @@
     <sys:String x:Key="S.Lang.Korean">한국어</sys:String>
     <sys:String x:Key="S.Lang.TraditionalChinese">중국어 번체</sys:String>
     <sys:String x:Key="S.Lang.SimplifiedChinese">중국어 간체</sys:String>
+    <sys:String x:Key="S.Lang.Arabic">아랍어</sys:String>
     <sys:String x:Key="S.Lang.Bulgarian">불가리아어</sys:String>
     <sys:String x:Key="S.Lang.Czech">체코어</sys:String>
     <sys:String x:Key="S.Lang.Danish">덴마크어</sys:String>

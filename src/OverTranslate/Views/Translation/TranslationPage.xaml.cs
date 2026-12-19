@@ -61,9 +61,8 @@ public partial class TranslationPage : UserControl
         InitializeComponent();
         SourceTextBox.MaxLength = SourceTextLimit.MaxLength;
 
-        // A Persian translation reads right to left and starts at the box's right edge, whichever
-        // way it got into the box — see Layout.TextDirection. So does a Persian original, with
-        // Persian chosen as the source. Any other pair of languages leaves both boxes as they were.
+        // Each box follows its own selected language and text. Arabic and Persian start at
+        // the right edge when the box contains a right-to-left letter. See Layout.TextDirection.
         TranslatedTextBox.TextChanged += (_, _) => UpdateTextDirections();
         SourceTextBox.TextChanged += (_, _) => UpdateTextDirections();
 
@@ -261,8 +260,8 @@ public partial class TranslationPage : UserControl
     /// <see cref="Layout.TextDirection"/>.
     /// </summary>
     /// <remarks>
-    /// The pickers rather than what an engine detected: 自動 is never Persian here, so pasting text
-    /// with a stray Arabic letter into 自動 leaves the box as it was.
+    /// Automatic source selection has no preferred direction. Pasting a stray Arabic letter
+    /// into 自動 leaves the box as it was, even when the engine detects an RTL language.
     /// </remarks>
     private void UpdateTextDirections()
     {

@@ -953,6 +953,7 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Lang.Korean">Korean</sys:String>
     <sys:String x:Key="S.Lang.TraditionalChinese">Traditional Chinese</sys:String>
     <sys:String x:Key="S.Lang.SimplifiedChinese">Simplified Chinese</sys:String>
+    <sys:String x:Key="S.Lang.Arabic">Arabic</sys:String>
     <sys:String x:Key="S.Lang.Bulgarian">Bulgarian</sys:String>
     <sys:String x:Key="S.Lang.Czech">Czech</sys:String>
     <sys:String x:Key="S.Lang.Danish">Danish</sys:String>

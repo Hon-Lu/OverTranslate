@@ -1,0 +1,31 @@
+{
+  "version": "1",
+  "sources": [
+    {
+      "name": "huggingface",
+      "url": "https://huggingface.co/hon-lu/ppocr-language-packs/resolve/main/arabic/{name}"
+    },
+    {
+      "name": "github",
+      "url": "https://github.com/Hon-Lu/OverTranslate-assets/releases/download/ppocr-language-packs/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverTranslate-assets/resolve/master/ppocr-language-packs/{name}"
+    }
+  ],
+  "files": [
+    {
+      "role": "recognizer",
+      "name": "arabic-v1-rec.onnx",
+      "size": 8023828,
+      "sha256": "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295"
+    },
+    {
+      "role": "dictionary",
+      "name": "arabic-v1-dict.txt",
+      "size": 2369,
+      "sha256": "7f92f7dbb9b75a4787a83bfb4f6d14a8ab515525130c9d40a9036f61cf6999e9"
+    }
+  ]
+}

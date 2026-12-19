@@ -120,14 +120,14 @@ public class RealtimeTranslationPanelTests(ITestOutputHelper output)
             var picked = new List<(RealtimeLanguageKind Kind, string Code)>();
             panel.LanguagePicked += (_, pick) => picked.Add(pick);
 
-            foreach (var code in new[] { "KO", "RU", "UK", "TH" })
+            foreach (var code in new[] { "KO", "RU", "UK", "TH", "AR" })
             {
                 var row = Rows(panel, "TargetRows").Single(r => ((RealtimeLanguageEntry)r.Tag).Code == code);
                 Assert.NotNull(((RealtimeLanguageEntry)row.Tag).Language.Pack);
                 row.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             }
 
-            Assert.Equal([(RealtimeLanguageKind.Target, "KO"), (RealtimeLanguageKind.Target, "RU"), (RealtimeLanguageKind.Target, "UK"), (RealtimeLanguageKind.Target, "TH")], picked);
+            Assert.Equal([(RealtimeLanguageKind.Target, "KO"), (RealtimeLanguageKind.Target, "RU"), (RealtimeLanguageKind.Target, "UK"), (RealtimeLanguageKind.Target, "TH"), (RealtimeLanguageKind.Target, "AR")], picked);
             panel.Close();
         });
     }

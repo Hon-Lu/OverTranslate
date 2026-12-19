@@ -114,7 +114,9 @@ internal static class DialogueTextGrouper
                 var line = OcrTextBlockGrouper.BuildGroup(segment);
                 if (segment.Count > 1)
                 {
-                    line = line with { Text = segment.Select(b => b.Text.Trim()).Aggregate(OcrTextBlockGrouper.JoinInlineText) };
+                    var text = ArabicReadingOrder.JoinRow(segment)
+                        ?? segment.Select(b => b.Text.Trim()).Aggregate(OcrTextBlockGrouper.JoinInlineText);
+                    line = line with { Text = text };
                     joinedLines.Add(line);
                 }
                 trace?.RegisterLine(line, segment);
@@ -611,7 +613,7 @@ internal static class DialogueTextGrouper
             Math.Abs((a.Left + a.Right - b.Left - b.Right) / 2) >= height * 1.5;
     }
 
-    private const string SpeakerLabelEnds = ".!?。！？…‥\"”」』)）~～♪♥,、，;；";
+    private const string SpeakerLabelEnds = ".!?؟،؛。！？…‥\"”」』)）~～♪♥,、，;；";
     private const string SpeakerLabelOpens = "「『“\"＂（(";
 
     // The two verdicts, in the record the harness already knows how to print. "row" puts the

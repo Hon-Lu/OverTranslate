@@ -35,6 +35,19 @@ public class BilingualTranslationTests
     private static string TextOf(BilingualAnswer answer) => answer.Blocks.Single().TranslatedText;
 
     [Fact]
+    public async Task EngineDetectionSettlesAnArabicPersianPair()
+    {
+        var engine = new ScriptedEngine("ar", ("AR", "الباب مغلق"), ("FA", "در بسته است"));
+
+        var answer = await Run("الباب مغلق", "AR", "FA", engine);
+
+        Assert.Equal("AR", answer.Source);
+        Assert.Equal("FA", answer.Target);
+        Assert.Equal("در بسته است", TextOf(answer));
+        Assert.Equal(["AR", "FA"], engine.Asked);
+    }
+
+    [Fact]
     public async Task AnEngineThatAgreesIsAskedOnce()
     {
         var engine = new ScriptedEngine("zh-TW", (English, "Hello"));

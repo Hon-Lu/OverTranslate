@@ -955,6 +955,7 @@
     <sys:String x:Key="S.Lang.Korean">韓国語</sys:String>
     <sys:String x:Key="S.Lang.TraditionalChinese">繁体字中国語</sys:String>
     <sys:String x:Key="S.Lang.SimplifiedChinese">簡体字中国語</sys:String>
+    <sys:String x:Key="S.Lang.Arabic">アラビア語</sys:String>
     <sys:String x:Key="S.Lang.Bulgarian">ブルガリア語</sys:String>
     <sys:String x:Key="S.Lang.Czech">チェコ語</sys:String>
     <sys:String x:Key="S.Lang.Danish">デンマーク語</sys:String>
