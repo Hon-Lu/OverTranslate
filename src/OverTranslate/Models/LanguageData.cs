@@ -135,6 +135,7 @@ public static class LanguageData
         new("KO",      "S.Lang.Korean",             "Korean"),
         new("ZH-HANT", "S.Lang.TraditionalChinese", "Traditional Chinese"),
         new("ZH",      "S.Lang.SimplifiedChinese",  "Simplified Chinese"),
+        new("AR",      "S.Lang.Arabic",             "Arabic"),
         new("BG",      "S.Lang.Bulgarian",          "Bulgarian"),
         new("CS",      "S.Lang.Czech",              "Czech"),
         new("DA",      "S.Lang.Danish",             "Danish"),
@@ -187,6 +188,7 @@ public static class LanguageData
         new("RU",     "S.Lang.Russian",            "Russian"),
         new("UK",      "S.Lang.Ukrainian",          "Ukrainian"),
         new("TH",      "S.Lang.Thai",               "Thai"),
+        new("AR",      "S.Lang.Arabic",             "Arabic"),
     ];
 
     public static readonly List<ProviderItem> Providers =
@@ -227,6 +229,7 @@ public static class LanguageData
         new("KO",      "S.Lang.Korean",             "Korean"),
         new("ZH-HANT", "S.Lang.TraditionalChinese", "Traditional Chinese"),
         new("ZH-HANS", "S.Lang.SimplifiedChinese",  "Simplified Chinese"),
+        new("AR",      "S.Lang.Arabic",             "Arabic"),
         new("BG",      "S.Lang.Bulgarian",          "Bulgarian"),
         new("CS",      "S.Lang.Czech",              "Czech"),
         new("DA",      "S.Lang.Danish",             "Danish"),

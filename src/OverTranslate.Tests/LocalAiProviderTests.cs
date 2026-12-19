@@ -73,6 +73,21 @@ public class LocalAiProviderTests
         Assert.True(server.Bodies[0].GetProperty("n_predict").GetInt32() > 0);
     }
 
+    [Theory]
+    [InlineData("EN", "AR", "Press Enter to continue", "اضغط Enter للمتابعة")]
+    [InlineData("AR", "EN-US", "اضغط Enter للمتابعة", "Press Enter to continue")]
+    public async Task ArabicInEitherDirectionKeepsTheLogicalText(string source, string target, string input, string output)
+    {
+        var server = new Server((_, _) => Reply(output));
+
+        var (blocks, _) = await Provider(server).TranslateAsync([Block(input)], source, target, "");
+
+        var prompt = Assert.Single(server.Bodies).GetProperty("prompt").GetString()!;
+        Assert.EndsWith(input + "<|extra_0|>", prompt);
+        Assert.Contains(OpenAiCompatibleProvider.BuildPrompt(source, target, "").TargetLabel, prompt);
+        Assert.Equal(output, Assert.Single(blocks).TranslatedText);
+    }
+
     [Fact]
     public async Task AModelOfTheUsersOwn_IsSpokenToThroughItsOwnTemplate_WithTheSameInstruction()
     {

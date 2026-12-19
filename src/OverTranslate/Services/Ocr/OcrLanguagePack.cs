@@ -195,6 +195,7 @@ internal static class OcrLanguagePacks
         // One model for both: its dictionary holds the whole Cyrillic range, і ї є ґ included.
         Create("cyrillic", "S.OcrPack.CyrillicLanguages", ["RU", "UK"]),
         Create("thai", "S.Lang.Thai", ["TH"]),
+        Create("arabic", "S.Lang.Arabic", ["AR"]),
     ];
 
     internal static OcrLanguagePack? ForCode(string? code) =>

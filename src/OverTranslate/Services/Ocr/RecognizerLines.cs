@@ -13,6 +13,8 @@ namespace OverTranslate.Services.Ocr;
 /// </summary>
 internal static class RecognizerLines
 {
+    internal const int InputHeight = 48;
+
     private const BindingFlags Instance = BindingFlags.NonPublic | BindingFlags.Instance;
     private const BindingFlags Static = BindingFlags.NonPublic | BindingFlags.Static;
     private static readonly FieldInfo? Session = typeof(TextRecognizer).GetField("_crnnNet", Instance);
@@ -32,9 +34,8 @@ internal static class RecognizerLines
         for (int i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
-            const int height = 48;
-            int width = (int)(part.Width * ((float)height / part.Height));
-            using var resized = part.Resize(new SKSizeI(width, height), OnnxOcrEngine.NetworkSampling);
+            int width = (int)(part.Width * ((float)InputHeight / part.Height));
+            using var resized = part.Resize(new SKSizeI(width, InputHeight), OnnxOcrEngine.NetworkSampling);
             using var input = DetectorInputTensor.From(resized, Mean, Norm);
             var value = NamedOnnxValue.CreateFromTensor(name, input.Tensor);
             try

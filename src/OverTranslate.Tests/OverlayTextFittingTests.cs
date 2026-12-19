@@ -163,6 +163,18 @@ public class OverlayTextFittingTests
         "درباره‌اش صحبت کنیم؛ اگر مشکلی نیست، همین حالا شروع می‌کنیم و نسخهٔ 2.1 را با کلید F5 ذخیره می‌کنیم.";
 
     [Fact]
+    public void Arabic_wraps_in_reading_order_and_keeps_English_only_lines_left_to_right()
+    {
+        const string text = "يجب أن نصل إلى القلعة قبل غروب الشمس، فالطريق خطير بعد حلول الظلام. اضغط Enter لفتح الخريطة أو Esc للرجوع. ";
+        var box = new Rect(20, 15, 400, 34);
+        var drawn = Draw(Line("Press Enter", text + text, box), new System.Drawing.Rectangle(0, 0, 540, 240), target: "AR");
+        Assert.True(drawn.Wrapped);
+        Assert.Equal(FlowDirection.RightToLeft, drawn.Direction);
+        Assert.Equal(TextAlignment.Left, drawn.Alignment);
+        Assert.Equal(FlowDirection.LeftToRight, Draw(Line("Steam!", "Steam!", box), target: "AR").Direction);
+    }
+
+    [Fact]
     public void A_persian_line_is_set_right_to_left()
     {
         var drawn = Draw(Line("そうだね", "حق با توست.", new Rect(20, 15, 300, 34)), target: "FA");

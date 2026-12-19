@@ -373,6 +373,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             "KO" => "korean",
             "RU" or "UK" => "cyrillic",
             "TH" => "thai",
+            "AR" => "arabic",
             // Everything else uses the general ("cjk") model — PP-OCRv6_small_rec, one model
             // covering 50 languages: Simplified and Traditional Chinese, English, Japanese, and 46
             // Latin-script ones. English UI captures very often contain embedded Chinese (chrome,
@@ -797,14 +798,16 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         /// detects and never recognises.</remarks>
         internal IReadOnlyList<SKPointI[]> Quads() =>
         [
-            .. _detectorSpaceBoxes.Select(box =>
-            {
-                var points = (SKPointI[])box.BoxPoints.Clone();
-                MapToOriginalMethod.Invoke(_detectorInput, new object[] { points });
-                _frame.MapToSource(points);
-                return points;
-            }),
+            .. _detectorSpaceBoxes.Select(SourcePoints),
         ];
+
+        private SKPointI[] SourcePoints(RapidOcrNet.TextBox box)
+        {
+            var points = (SKPointI[])box.BoxPoints.Clone();
+            MapToOriginalMethod.Invoke(_detectorInput, new object[] { points });
+            _frame.MapToSource(points);
+            return points;
+        }
 
         private (SKPointI[] Points, TextLine Read)? TryOutlinedInitial(
             int index, RapidOcrNet.TextBox box, SKPointI[] points, TextLine original, TextRecognizer recognizer)
@@ -978,6 +981,17 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                         }
                     }
 
+                    SKPointI[]? points = null;
+                    if (_language == "AR" && !_verticalText && dashChars is null)
+                    {
+                        points = SourcePoints(box);
+                        if (ArabicTokenReread.Read(recognizer, partImages[at], line, _skBitmap, points) is { } mixed)
+                        {
+                            line = mixed;
+                            scores = mixed.CharScores;
+                        }
+                    }
+
                     // The library's own floor, applied here for the same reason it applies it: what
                     // reaches ConvertBlocks on the shipped path has already been through it.
                     if (scores is not { Length: > 0 } || (!KeepEveryReading && scores.Average() < _options.TextScore))
@@ -1005,9 +1019,11 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                         }
                     }
 
-                    var points = (SKPointI[])box.BoxPoints.Clone();
-                    MapToOriginalMethod.Invoke(_detectorInput, new object[] { points });
-                    _frame.MapToSource(points);
+                    points ??= SourcePoints(box);
+
+                    if (_language == "AR" && !_verticalText && dashChars is null &&
+                        ArabicSmallPrint.Read(recognizer, _skBitmap, points, line) is { } corrected)
+                        line = corrected;
 
                     if (_checkOutlinedInitial && dashChars is null &&
                         TryOutlinedInitial(boxIndices[i], box, points, line, recognizer) is { } initial)
@@ -1032,7 +1048,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
 
                 recognised = textBlocks.ToArray();
                 if (_verticalText)
-                    return VerticalOcrGeometry.PrepareBlocks(ConvertBlocks(recognised));
+                    return VerticalOcrGeometry.PrepareBlocks(ConvertBlocks(recognised, _language));
 
                 var filtered = ApplyBlockFilters(
                     recognised,
@@ -1498,7 +1514,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var detPath = Path.Combine(sharedPath, "det.onnx");
         var clsPath = Path.Combine(sharedPath, "cls.onnx");
         // A pack reads from its download. Until there is one it can still read from a copy beside the
-        // app, which only the tests and the OCR harness have: they carry the Korean and Thai models so
+        // app, which only the tests and the OCR harness have: they carry the Korean, Thai and Arabic models so
         // they need no network, and the app's own build leaves it out (see OverTranslate.csproj).
         var pack = OcrLanguagePacks.ForModelKey(modelName);
         var fromPack = pack is not null
@@ -1741,7 +1757,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
     /// </remarks>
     internal static List<OcrTextBlock> ApplyBlockFilters(
         TextBlock[] textBlocks, string normalizedLanguage, bool useCjkRenderMetrics, bool usesAutomaticLayout)
-        => ApplyBlockFilters(ConvertBlocks(textBlocks), normalizedLanguage, useCjkRenderMetrics, usesAutomaticLayout);
+        => ApplyBlockFilters(ConvertBlocks(textBlocks, normalizedLanguage), normalizedLanguage, useCjkRenderMetrics, usesAutomaticLayout);
 
     /// <summary>
     /// The same chain from blocks already converted — for the lines a vertical capture reads across,
@@ -1782,7 +1798,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         return new(x, y, points.Max(q => q.X) - x, points.Max(q => q.Y) - y);
     }
 
-    private static List<OcrTextBlock> ConvertBlocks(TextBlock[] textBlocks)
+    private static List<OcrTextBlock> ConvertBlocks(TextBlock[] textBlocks, string language)
     {
         var blocks = new List<OcrTextBlock>(textBlocks.Length);
         foreach (var block in textBlocks)
@@ -1802,7 +1818,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
                 Log.Debug("ONNX OCR kept score={Score:0.00} text=\"{Text}\"", confidence, text);
 
             blocks.Add(new OcrTextBlock(
-                text,
+                language == "AR" ? ArabicReadingOrder.Decode(text) : text,
                 BoundsOf(block.BoxPoints),
                 Confidence: confidence)
             {

@@ -16,6 +16,7 @@ public class OcrServiceTests
     [InlineData("ZH-HANT")]
     [InlineData("JA")]
     [InlineData("KO")]
+    [InlineData("AR")]
     [InlineData("TH")]
     [InlineData("AUTO")]
     [InlineData("auto")]
@@ -231,6 +232,7 @@ public class OcrServiceTests
     [InlineData("EN")]
     [InlineData("ZH-HANT")]
     [InlineData("KO")]
+    [InlineData("AR")]
     [InlineData("TH")]
     public async Task OnnxEngine_OfficialModelBundles_RunInference(string language)
     {
@@ -413,7 +415,7 @@ public class OcrServiceTests
         using var engine = new OnnxOcrEngine();
         using var bitmap = new Bitmap(160, 60);
 
-        foreach (var language in new[] { "EN", "KO", "TH", "EN", "ZH-HANT", "EN" })
+        foreach (var language in new[] { "EN", "KO", "TH", "AR", "EN", "ZH-HANT", "EN" })
             Assert.NotNull(await engine.RecognizeAsync(bitmap, language));
     }
 }

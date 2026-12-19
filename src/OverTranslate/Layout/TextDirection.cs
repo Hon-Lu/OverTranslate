@@ -24,7 +24,7 @@ namespace OverTranslate.Layout;
 /// those sentences backwards.</para>
 ///
 /// <para>And only ever for a language written right to left — the text is looked at only when the
-/// language it is in, the target for a translation, is Persian. Every other language is left to
+/// language it is in, the target for a translation, is Persian or Arabic. Every other language is left to
 /// right without its text being read at all, exactly as before #372: a stray Arabic or Hebrew letter
 /// in a Chinese or English translation cannot turn it round.</para>
 ///
@@ -70,11 +70,15 @@ internal static class TextDirection
 
     /// <summary>
     /// Whether <paramref name="code"/> is one of the languages this application offers that is
-    /// written right to left — Persian, so far.
+    /// written right to left.
     /// </summary>
-    private static bool IsRightToLeftLanguage(string? code) =>
-        code is not null &&
-        code.Split('-')[0].Equals("fa", StringComparison.OrdinalIgnoreCase);
+    private static bool IsRightToLeftLanguage(string? code)
+    {
+        if (code is null || code.Length < 2 || (code.Length > 2 && code[2] != '-')) return false;
+        var language = code.AsSpan(0, 2);
+        return language.Equals("FA", StringComparison.OrdinalIgnoreCase) ||
+               language.Equals("AR", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsRightToLeftScript(int v) =>
         v is >= 0x0590 and <= 0x08FF or    // Hebrew, Arabic, Syriac, Thaana, N'Ko, Samaritan, Mandaic, Arabic Extended

@@ -235,6 +235,7 @@ OCR은 처음부터 끝까지 내 PC에서 실행되며, 이미지를 업로드�
 | 한국어 | `korean_PP-OCRv5_rec_mobile` | 다운로드(약 14MB) |
 | 러시아어, 우크라이나어 | `cyrillic_PP-OCRv5_rec_mobile` | 다운로드(약 8MB) |
 | 태국어 | `th_PP-OCRv5_rec_mobile` | 다운로드(약 8MB) |
+| 아랍어 | `arabic_PP-OCRv5_rec_mobile` | 다운로드(약 8MB) |
 | 일본어 세로쓰기(만화) | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector), [CRAFT](https://github.com/clovaai/CRAFT-pytorch)(MIT), [manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)(CC BY-NC-SA 4.0) | 다운로드(약 342MB) |
 
 모든 언어가 문자 검출(PP-OCRv6_det_tiny)과 방향 분류(cls) 모델을 공유하며, RapidOcrNet이 ONNX로 실행합니다. 만화 세로쓰기 인식은 기본적으로 그래픽 카드를 사용하며(설정 페이지에서 CPU로 전환 가능), 나머지 인식 모델은 모두 CPU에서 실행됩니다.

@@ -828,6 +828,24 @@ public class OpenAiCompatibleProviderTests
         Assert.DoesNotContain(extra, char.IsSurrogate);
     }
 
+    [Theory]
+    [InlineData("EN", "AR", "Press Enter to continue", "اضغط Enter للمتابعة")]
+    [InlineData("AR", "EN-US", "اضغط Enter للمتابعة", "Press Enter to continue")]
+    public async Task ArabicInEitherDirectionKeepsTheLogicalText(string source, string target, string input, string output)
+    {
+        var server = new OpenAiFakeServer { Answer = _ => output };
+        using var http = new HttpClient(server);
+        var provider = new OpenAiCompatibleProvider(
+            http, () => new OpenAiCompatibleOptions("http://localhost:11434/v1", "local-model"));
+
+        var (blocks, _) = await provider.TranslateAsync([new OcrTextBlock(input, new Rect())], source, target, "");
+
+        var request = Assert.Single(server.Requests);
+        Assert.Equal(input, request.Text);
+        Assert.Contains(OpenAiCompatibleProvider.BuildPrompt(source, target, "").TargetLabel, request.Message);
+        Assert.Equal(output, Assert.Single(blocks).TranslatedText);
+    }
+
     // ── What reaches the user when the model answers badly ───────────────────
     //
     // Both callers put ex.Message straight into the text they show — the capture toast and the

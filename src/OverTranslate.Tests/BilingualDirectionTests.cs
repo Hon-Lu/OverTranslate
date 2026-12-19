@@ -153,10 +153,22 @@ public class BilingualDirectionTests
         Assert.Null(BilingualDirection.ResolveSource("۱۲۳؟", Persian, English));
     }
 
-    [Fact]
-    public void PersianIsNamedAsTheThirdLanguageOfAPairWithoutIt()
+    [Theory]
+    [InlineData("افتح الخريطة", "AR")]
+    [InlineData("اضغط Enter للمتابعة", "AR")]
+    [InlineData("Play", English)]
+    [InlineData("١٢٣؟", null)]
+    public void ArabicAndEnglishAreRecognisedInEitherOrder(string text, string? source)
     {
-        Assert.Equal(Persian, BilingualDirection.ResolveSource("سلام", Hant, Japanese));
+        Assert.Equal(source, BilingualDirection.ResolveSource(text, English, "AR"));
+        Assert.Equal(source, BilingualDirection.ResolveSource(text, "AR", English));
+    }
+
+    [Fact]
+    public void ArabicAndPersianCannotBeNamedByScriptAlone()
+    {
+        Assert.Null(BilingualDirection.ResolveSource("سلام", Hant, Japanese));
+        Assert.Null(BilingualDirection.ResolveSource("سلام", "AR", Persian));
     }
 
     // ═══════════ Text in neither language ═══════════

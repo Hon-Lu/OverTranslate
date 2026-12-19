@@ -235,6 +235,7 @@ OCR 全程在本机运行，不会上传图片。中文、英文、日文、德�
 | 韩文 | `korean_PP-OCRv5_rec_mobile` | 下载（约 14 MB） |
 | 俄文、乌克兰文 | `cyrillic_PP-OCRv5_rec_mobile` | 下载（约 8 MB） |
 | 泰语 | `th_PP-OCRv5_rec_mobile` | 下载（约 8 MB） |
+| 阿拉伯语 | `arabic_PP-OCRv5_rec_mobile` | 下载（约 8 MB） |
 | 日文竖排（漫画） | [comic-text-and-bubble-detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector)、[CRAFT](https://github.com/clovaai/CRAFT-pytorch)（MIT）、[manga-ocr-base-CPT-flex](https://huggingface.co/muscgab/manga-ocr-base-CPT-flex)（CC BY-NC-SA 4.0） | 下载（约 342 MB） |
 
 所有语言共用文字检测（PP-OCRv6_det_tiny）与方向分类（cls）模型，并通过 RapidOcrNet 使用 ONNX 运行。漫画竖排识别默认使用显卡（可在设置页切换为 CPU）；其他识别模型则均使用 CPU。

@@ -22,6 +22,7 @@ internal static class MicrosoftVoices
     /// </remarks>
     private static readonly Dictionary<string, (string Name, string Locale)> Voices = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["ar"]    = ("ar-SA-ZariyahNeural", "ar-SA"),
         ["bg"]    = ("bg-BG-BorislavNeural", "bg-BG"),
         ["cs"]    = ("cs-CZ-AntoninNeural", "cs-CZ"),
         ["da"]    = ("da-DK-ChristelNeural", "da-DK"),

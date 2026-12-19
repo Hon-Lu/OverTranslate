@@ -75,12 +75,15 @@
     <None Update="ocrmodels\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Korean and Thai are downloaded when first chosen. The copies in the repository
+    <!-- Korean, Thai and Arabic are downloaded when first chosen. The copies in the repository
          are linked only by the tests and the OCR harness. -->
     <None Update="ocrmodels\onnx\korean\**">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
     <None Update="ocrmodels\onnx\thai\**">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </None>
+    <None Update="ocrmodels\onnx\arabic\**">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
     <None Update="NLog.config">

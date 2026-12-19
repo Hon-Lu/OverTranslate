@@ -91,10 +91,8 @@ internal static class BilingualDirection
     /// The one language a script belongs to, where there is only one.
     /// </summary>
     /// <remarks>
-    /// Kana, Hangul, Greek and the Arabic script each name a language by themselves among the
-    /// languages this application offers; the Arabic script names Persian. Han does not — it could
-    /// be either Chinese or Japanese — and Latin and Cyrillic are shared by twenty-odd languages
-    /// between them, so those stay unnamed.
+    /// Only kana, Hangul and Greek name a language here. Arabic and Persian share a script,
+    /// so outside a pair that includes one of them, leave the choice to the engine.
     /// </remarks>
     private static string? SoleLanguageOf(in ScriptTally tally)
     {
@@ -103,7 +101,7 @@ internal static class BilingualDirection
 
         if (tally.Kana == best) return "JA";
         if (tally.Hangul == best) return "KO";
-        return tally.Greek == best ? "EL" : "FA";
+        return tally.Greek == best ? "EL" : null;
     }
 
     private static int Score(string languageCode, in ScriptTally tally) => FamilyOf(languageCode) switch
@@ -145,7 +143,7 @@ internal static class BilingualDirection
             "KO" => LanguageFamily.Korean,
             "BG" or "RU" or "UK" => LanguageFamily.Cyrillic,
             "EL" => LanguageFamily.Greek,
-            "FA" => LanguageFamily.Arabic,
+            "AR" or "FA" => LanguageFamily.Arabic,
             _ => LanguageFamily.Latin,
         };
     }

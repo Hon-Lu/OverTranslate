@@ -464,7 +464,7 @@ internal static class RealtimeAutoLayout
         return letters >= 3;
     }
 
-    private const string Terminal = "!?。！？…‥、，~～";
+    private const string Terminal = "!?؟،؛。！？…‥、，~～";
     private const string Closing = "\"'”’」』)）";
 
     private static bool IsCjk(char c) =>
