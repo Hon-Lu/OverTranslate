@@ -87,6 +87,18 @@ internal static class SourceTextColorSampler
     public static (MediaColor Background, MediaColor Text) ForCaptureOverlay(
         Bitmap frame, WpfRect bounds, IReadOnlyList<WpfRect>? sourceLines = null, bool vertical = false)
     {
+        var sample = CaptureColors(frame, bounds, sourceLines, vertical, withOutline: false);
+        return (sample.Background, sample.Text);
+    }
+
+    /// <summary>Capture colours for renderers that can draw the source outline around the text.</summary>
+    public static (MediaColor Background, MediaColor Text, MediaColor? Outline) ForCaptureOverlayWithOutline(
+        Bitmap frame, WpfRect bounds, IReadOnlyList<WpfRect>? sourceLines = null, bool vertical = false) =>
+        CaptureColors(frame, bounds, sourceLines, vertical, withOutline: true);
+
+    private static (MediaColor Background, MediaColor Text, MediaColor? Outline) CaptureColors(
+        Bitmap frame, WpfRect bounds, IReadOnlyList<WpfRect>? sourceLines, bool vertical, bool withOutline)
+    {
         var black = MediaColor.FromRgb(0, 0, 0);
         var white = MediaColor.FromRgb(255, 255, 255);
 
@@ -98,13 +110,19 @@ internal static class SourceTextColorSampler
             : null;
 
         if (Sample(frame, bounds, paper, ring) is not { } sample)
-            return (white, black);
+            return (white, black, null);
 
         var background = sample.Background;
         if (sample.Text is not { } text)
-            return (background, OverlayTextColor.PerceivedLuminance(background) > 0.5 ? black : white);
+            return (background, OverlayTextColor.PerceivedLuminance(background) > 0.5 ? black : white, null);
 
-        // The card has no outline to draw, so an outlined source is written in whichever of its two
+        if (withOutline && sample.Outline is { } edge)
+        {
+            var ink = OverlayTextColor.Tune(text, edge);
+            return (background, OverlayTextColor.EnsureContrast(ink, edge, OverlayTextColor.MinimumContrast), edge);
+        }
+
+        // Without an outline, an outlined source is written in whichever of its two
         // colours reads on the card. The body where it does — white labels on a blue button stay
         // white — and the outline where it does not: white subtitles with a black edge over a bright
         // scene were drawn in the edge's black before the body could be told apart, and on a card of
@@ -115,6 +133,6 @@ internal static class SourceTextColorSampler
             && OverlayTextColor.ContrastRatio(outline, background) > OverlayTextColor.ContrastRatio(tuned, background))
             tuned = OverlayTextColor.Tune(outline, background);
 
-        return (background, OverlayTextColor.EnsureContrast(tuned, background, OverlayTextColor.MinimumContrast));
+        return (background, OverlayTextColor.EnsureContrast(tuned, background, OverlayTextColor.MinimumContrast), null);
     }
 }

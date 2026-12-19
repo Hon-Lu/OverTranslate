@@ -26,6 +26,7 @@
 // neighbour instead of once per channel, a pixel whose whole neighbourhood is two pixels clear of
 // the frame takes a path without the frame tests, and the heap is a binary heap over structs.
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace OverTranslate.Imaging;
 
@@ -196,6 +197,10 @@ internal static unsafe class Inpaint
     /// </summary>
     private static void Interior(byte* f, byte* out0, long ostep, int ecols, int i, int j, float* Ia, float* s, Neighbourhood table)
     {
+        // Work across B, G and R, never across neighbours. The summation order and the
+        // double precision final division have to match the scalar border path.
+        var weighted = Vector128<float>.Zero;
+        var weights = Vector128.Create(1.0e-20f);
         int count = table.Count;
         fixed (int* dkp = table.Dk, dlp = table.Dl)
         fixed (float* rxp = table.Rx, ryp = table.Ry, rlp = table.Length, dsp = table.Weight)
@@ -206,32 +211,36 @@ internal static unsafe class Inpaint
                 if (*fp == Inside) continue;
                 bool down = fp[ecols] != Inside, up = fp[-ecols] != Inside, right = fp[1] != Inside, left = fp[-1] != Inside;
                 byte* p = out0 + (k - 1) * ostep + (l - 1) * 3;
-                float rx = rxp[n], ry = ryp[n], rlen = rlp[n], dst = dsp[n];
-                for (int color = 0; color < 3; color++)
-                {
-                    int c0 = p[color];
-                    int below = p[ostep + color], above = p[-ostep + color], next = p[3 + color], prev = p[-3 + color];
-                    float gx, gy;
-                    if (down) gx = up ? Abs(below - c0) + Abs(c0 - above) : Abs(below - c0) * 2.0f;
-                    else gx = up ? Abs(c0 - above) * 2.0f : 0;
-                    if (right) gy = left ? Abs(next - c0) + Abs(c0 - prev) : Abs(next - c0) * 2.0f;
-                    else gy = left ? Abs(c0 - prev) * 2.0f : 0;
-                    gx = -gx;
-                    float dir = rx * gx + ry * gy;
-                    if (Math.Abs(dir) <= 0.01) dir = 0.000001f;
-                    else dir = MathF.Abs((rx * gx + ry * gy) / MathF.Sqrt(rlen * (gx * gx + gy * gy)));
-                    float w = dst * dir;
-                    Ia[color] += w * (float)c0;
-                    s[color] += w;
-                }
+                var center = Pixel(p);
+                var gx = -Gradient(center, p + ostep, p - ostep, down, up);
+                var gy = Gradient(center, p + 3, p - 3, right, left);
+                var projection = Vector128.Abs(rxp[n] * gx + ryp[n] * gy);
+                // The gradients and offsets are integral. Zero is the only projection
+                // below the threshold. Avoid division by zero in flat channels.
+                var length = Vector128.Max(Vector128.Create(1f), rlp[n] * (gx * gx + gy * gy));
+                var direction = Vector128.ConditionalSelect(Vector128.Equals(projection, Vector128<float>.Zero),
+                    Vector128.Create(0.000001f), projection / Vector128.Sqrt(length));
+                var weight = dsp[n] * direction;
+                weighted += weight * center;
+                weights += weight;
             }
+        for (int color = 0; color < 3; color++)
+        {
+            Ia[color] = weighted[color];
+            s[color] = weights[color];
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Abs(int v)
+    private static Vector128<float> Pixel(byte* p) => Vector128.Create((float)p[0], p[1], p[2], 0f);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<float> Gradient(Vector128<float> center, byte* next, byte* previous,
+        bool hasNext, bool hasPrevious)
     {
-        int m = v >> 31;
-        return (v ^ m) - m;
+        if (!hasNext) return hasPrevious ? Vector128.Abs(center - Pixel(previous)) * 2f : Vector128<float>.Zero;
+        var first = Vector128.Abs(Pixel(next) - center);
+        return hasPrevious ? first + Vector128.Abs(center - Pixel(previous)) : first * 2f;
     }
 
     /// <summary>The disc of offsets, in upstream's k-then-l order, with what does not depend on the pixel.</summary>

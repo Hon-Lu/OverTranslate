@@ -111,8 +111,8 @@ internal sealed class RealtimeScrollFollow
     // Whether the last frame that differed from the one before it carried text with it, or was
     // most of a picture going past with nothing in it standing still.
     private bool _scrolling;
-    private ScrollPrint? _before;
-    private ScrollPrint? _latest;
+    private readonly FixedStrokes _strokes = new();
+    private readonly ScrollPrint.History _prints = new();
     private IReadOnlyList<ScrollShift> _lastShifts = [];
     private long _observedAt;
     private long _changedAt;
@@ -194,6 +194,9 @@ internal sealed class RealtimeScrollFollow
         /// <summary>Whether it moved in the last frame that differed from the one before.</summary>
         public bool Pushed { get; set; }
 
+        // The displacement estimated during OCR has not yet been seen on the text itself.
+        public bool Estimated { get; set; }
+
         /// <summary>Out of the block, or lost: not drawn again until it is read again.</summary>
         public bool Gone { get; set; }
 
@@ -210,20 +213,29 @@ internal sealed class RealtimeScrollFollow
     }
 
     /// <summary>
+    /// The last observation confirmed the same picture for <see cref="RestAfter"/>. A redraw can
+    /// use that confirmation without waiting for the next poll to establish it again.
+    /// </summary>
+    public bool PictureAtRest { get; private set; }
+
+    /// <summary>
     /// Looks at this poll's frame: moves, hides or brings back whatever is being followed, and
     /// says whether the picture is being scrolled too fast to be worth reading.
     /// </summary>
     /// <param name="now">A <see cref="Stopwatch"/> timestamp for when the frame was taken.</param>
-    public ScrollPace Observe(Bitmap frame, long now)
+    /// <param name="lookForCaptions">Look for new stationary text during a pan in a subtitle region.</param>
+    public ScrollPace Observe(Bitmap frame, long now, bool lookForCaptions = false)
     {
         using var pixels = FramePixels.Lock(frame);
         lock (_sync)
         {
-            var before = _latest;
-            var print = ScrollPrint.Capture(pixels, before);
+            PictureAtRest = false;
+            var before = _prints.Latest;
+            var print = _prints.Capture(pixels);
             if (before is null || before.Width != print.Width || before.Height != print.Height)
             {
-                (_before, _latest, _lastShifts) = (null, print, []);
+                _strokes.Reset();
+                _lastShifts = [];
                 _observedAt = _changedAt = now;
                 return ScrollPace.Readable;
             }
@@ -235,18 +247,19 @@ internal sealed class RealtimeScrollFollow
                 if (Stopwatch.GetElapsedTime(_changedAt, now) < RestAfter)
                     return _scrolling || AnyMoving() ? ScrollPace.Scrolling : ScrollPace.Readable;
 
+                _strokes.Reset();
                 _lastShifts = [];
                 _observedAt = now;
                 _scrolling = false;
+                PictureAtRest = true;
                 var settled = Settle(pixels);
                 if (Arrive() || settled) Draw();
                 return ScrollPace.Readable;
             }
 
             var elapsed = Stopwatch.GetElapsedTime(_observedAt, now);
-            (_before, _latest) = (before, print);
             _observedAt = _changedAt = now;
-            _lastShifts = ScrollPrint.FindShifts(before, print);
+            _lastShifts = _prints.FindShifts(before, print);
             if (_lastShifts.Count > 0)
             {
                 _travelX += _lastShifts[0].Dx;
@@ -268,13 +281,17 @@ internal sealed class RealtimeScrollFollow
                 var shown = ReferenceEquals(pass, _shown);
                 var (wasMoving, wasAtX, wasAtY) = (text.Moving, text.Dx, text.Dy);
 
+                var estimated = text.Estimated;
                 Follow(text, pixels, before, print, polls);
 
-                var moved = text.Gone || text.Dx != wasAtX || text.Dy != wasAtY;
+                // Disproving a prediction is not a scroll. A caption was read where it still
+                // stands. Reading it again would make the same prediction on every moving frame.
+                var shifted = text.Dx != wasAtX || text.Dy != wasAtY;
+                var restored = estimated && !text.Moving && text.Dx == 0 && text.Dy == 0;
+                var moved = text.Gone || (shifted && !restored);
                 carried |= moved;
                 _readAfresh |= moved;
                 if (!shown) continue;
-                var shifted = text.Dx != wasAtX || text.Dy != wasAtY;
                 if (text.Gone) lost++;
                 else if (Hidden(text) && !wasMoving) hidden++;
                 else if (!Hidden(text) && shifted) followed++;
@@ -298,6 +315,15 @@ internal sealed class RealtimeScrollFollow
             // picture that moves behind text which does not is read as it always was.
             _scrolling = carried ||
                 (_lastShifts.Count > 0 && _lastShifts[0].Share >= 0.5 && !AnyStanding());
+
+            // A camera pan can keep almost all the scenery moving in step. When
+            // the caption changes there is no longer a known text standing still
+            // to distinguish it from a page. Look for new strokes at rest before
+            // holding off the next reading, never while following moving text.
+            if (lookForCaptions && _scrolling && !carried && !AnyMoving())
+                _scrolling = !_strokes.Observe(pixels, _lastShifts[0]);
+            else
+                _strokes.Reset();
             return _scrolling || AnyMoving() ? ScrollPace.Scrolling : ScrollPace.Readable;
         }
     }
@@ -354,6 +380,7 @@ internal sealed class RealtimeScrollFollow
                   (text.Anchor.CanJudge ? before.CarriedBy(shift, text.Now) : ScrollPrint.Moved(before, print, text.Now, shift));
             if (!moved) continue;
 
+            text.Estimated = false;
             text.Dx += shift.Dx;
             text.Dy += shift.Dy;
             if (!Inside(text.Now, print))
@@ -398,6 +425,8 @@ internal sealed class RealtimeScrollFollow
     // where it may have stayed all along, and dropped if it is in neither place.
     private void Stop(Followed text, FramePixels pixels, double? here)
     {
+        var estimated = text.Estimated;
+        text.Estimated = false;
         text.Moving = false;
 
         // Read off a picture that was moving, at the edge it was crossing: only part of the text
@@ -419,7 +448,7 @@ internal sealed class RealtimeScrollFollow
             (text.Dx, text.Dy, text.Otherwise) = (other.X, other.Y, null);
         else
             text.Gone = true;
-        _readAfresh = true;
+        if (!estimated || text.Gone) _readAfresh = true;
     }
 
     // The picture has stopped changing: what was moving has arrived, if it is where it should be.
@@ -466,6 +495,7 @@ internal sealed class RealtimeScrollFollow
                 foreach (var text in texts)
                 {
                     (text.Dx, text.Dy, text.Moving, text.Otherwise) = (dx, dy, true, new Point(0, 0));
+                    text.Estimated = true;
                     text.CutOff = start.Moving && !Rectangle.Inflate(text.Bounds, EdgeMargin, EdgeMargin)
                         .Equals(Rectangle.Intersect(
                             Rectangle.Inflate(text.Bounds, EdgeMargin, EdgeMargin), new Rectangle(0, 0, frame.Width, frame.Height)));

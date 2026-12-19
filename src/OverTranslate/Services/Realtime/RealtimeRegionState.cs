@@ -431,18 +431,20 @@ internal sealed class RealtimeRegionState
     /// the answer is usually no — which is a question a much smaller detection can be asked first.
     /// </remarks>
     /// <inheritdoc cref="Observe" path="/param"/>
+    /// <param name="redraw">Scrolling removed the overlay. Restore it once the text settles.</param>
     public RealtimeReadReason Examine(
         Func<IReadOnlyList<Rectangle>?, FrameFingerprint> capture,
         bool dialogue = false,
         Func<IReadOnlyList<Rectangle>, FrameFingerprint>? captureEnds = null,
-        int? textSettlePolls = null)
+        int? textSettlePolls = null,
+        bool redraw = false)
     {
         _pollsSinceLook++;
         _pollsSinceReading++;
         _stillPoll = false;
         TextStillSinceRead = false;
         if (WaitingAfterFailure(capture)) return RealtimeReadReason.Nothing;
-        var reason = Decide(capture, dialogue, captureEnds, textSettlePolls);
+        var reason = Decide(capture, dialogue, captureEnds, textSettlePolls, redraw);
         // Whatever the pass then makes of it, the region has been handed to the reader — which is
         // all the idle scan counts, so that the poll it forces cannot be forced again by the next.
         if (reason != RealtimeReadReason.Nothing) _pollsSinceLook = 0;
@@ -486,7 +488,8 @@ internal sealed class RealtimeRegionState
         Func<IReadOnlyList<Rectangle>?, FrameFingerprint> capture,
         bool dialogue,
         Func<IReadOnlyList<Rectangle>, FrameFingerprint>? captureEnds,
-        int? textSettlePolls)
+        int? textSettlePolls,
+        bool redraw)
     {
         var current = capture(IsWatchingText ? _watchBands : null);
 
@@ -569,6 +572,11 @@ internal sealed class RealtimeRegionState
             Dialogue.ObservePixelChange();
             return RealtimeReadReason.TextChanged;
         }
+
+        // Scrolling away and back leaves the original pixels but no overlay. Read them now,
+        // before a rescan can discard the very lines we need. A changing line still waits above
+        // and the loop carries the redraw forward until a read.
+        if (redraw) return RealtimeReadReason.TextChanged;
 
         // Nothing known is being watched, and nothing changed — the idle path, and the one that has
         // to stay free: an untouched region costs a grab and a fingerprint, and nothing else. The
@@ -775,20 +783,20 @@ internal sealed class RealtimeRegionState
     /// for as long as the picture holds still. That is the leak that makes a more sensitive
     /// comparison expensive, so the two go together.
     ///
+    /// A rescan looks for other boxes. It cannot confirm an ending growing on a line we already
+    /// know, so keep comparing the ending with the last actual reading.
+    ///
     /// Deliberately not recorded as recognised: this frame was looked at by a detection at a third
     /// of the size, which is not the same claim, and the idle scan in <see cref="IdleScan"/> exists
     /// to come back and read it properly.
     /// </remarks>
-    public void MarkScanned(
-        Func<IReadOnlyList<Rectangle>?, FrameFingerprint> capture,
-        Func<IReadOnlyList<Rectangle>, FrameFingerprint>? captureEnds = null)
+    public void MarkScanned(Func<IReadOnlyList<Rectangle>?, FrameFingerprint> capture)
     {
         _renderedFull = capture(null);
         _rendered = IsWatchingText ? capture(_watchBands) : _renderedFull;
         _pending = _rendered;
         _unsettledPolls = 0;
         _pollsSinceFullScan = 0;
-        RecordEnds(captureEnds);
         ClearFailure();
     }
 

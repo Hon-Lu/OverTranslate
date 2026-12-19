@@ -39,7 +39,7 @@ internal readonly record struct CaptureBubblePlate(ImageBrush Brush, MediaColor 
 /// fade the same bubble cannot be found. It is therefore not optional, and it is why a plate is
 /// larger than the bubble it backs — see <see cref="Feather"/>.</para>
 /// </remarks>
-internal sealed class CaptureBubbleBackdrop
+internal sealed partial class CaptureBubbleBackdrop
 {
     /// <summary>Blur radius as a fraction of the source glyph height.</summary>
     /// <remarks>
@@ -132,6 +132,247 @@ internal sealed class CaptureBubbleBackdrop
     private const double SharpFlatShare = 0.45;
     private const double SoftFlatShare = 0.85;
 
+    // Keep the already-repaired pixels under a plate's feather when the mask
+    // reaches outside the opaque bubble. Do not grow the blurred area itself.
+    public ImageBrush CropBrush(Rectangle area) => ColumnBrush(area, Rectangle.Empty);
+
+    // Keep the repair intact outside the occupied cells. Where an isolated
+    // illustration or contour crosses a cell, lift only the dark pixels
+    // towards white, just far enough for ink chosen against LightPaper.
+    private ImageBrush ColumnBrush(Rectangle area, Rectangle cells)
+    {
+        int stride = area.Width * 3;
+        byte[] pixels = new byte[stride * area.Height];
+        for (int y = 0; y < area.Height; y++)
+            Buffer.BlockCopy(_bgr, ((area.Top + y) * _width + area.Left) * 3, pixels, y * stride, stride);
+        if (!cells.IsEmpty)
+        {
+            var edge = Rectangle.Intersect(area, Rectangle.Inflate(cells, 2, 2));
+            for (int y = edge.Top; y < edge.Bottom; y++)
+            {
+                int i = (y - area.Top) * stride + (edge.Left - area.Left) * 3;
+                int gap = Math.Max(cells.Top - y, y - cells.Bottom + 1);
+                for (int x = edge.Left; x < edge.Right; x++, i += 3)
+                {
+                    if (pixels[i] >= LightPaper.B && pixels[i + 1] >= LightPaper.G && pixels[i + 2] >= LightPaper.R) continue;
+                    int low = Math.Min(pixels[i], Math.Min(pixels[i + 1], pixels[i + 2]));
+                    int distance = Math.Max(gap, Math.Max(cells.Left - x, x - cells.Right + 1));
+                    int denominator = (255 - low) * 3;
+                    int amount = (190 - low) * (3 - Math.Max(0, distance));
+                    for (int c = i; c < i + 3; c++)
+                        pixels[c] += (byte)(((255 - pixels[c]) * amount + denominator / 2) / denominator);
+                }
+            }
+        }
+        var image = BitmapSource.Create(area.Width, area.Height, 96, 96, PixelFormats.Bgr24, null, pixels, stride);
+        var brush = new ImageBrush(image) { Stretch = Stretch.Fill };
+        brush.Freeze();
+        return brush;
+    }
+
+    private RealtimeCpuBackground.RepairCoverage? _coverage;
+
+    internal TiltedPaper? Tilted(Ocr.TiltedText tilt) => _coverage?.Tilted(tilt);
+
+    // The clipped surface retains its original layout when the scene changes.
+    // Check the turned interior only. A resized frame cannot provide the old crop.
+    internal System.Windows.Media.Brush RepaintTilted(TiltedPaper paper, MediaColor text)
+    {
+        if (Clip(paper.Pixels) == paper.Pixels)
+        {
+            var quad = paper.Outline;
+            var right = (quad[1] - quad[0]) / 8;
+            var down = (quad[3] - quad[0]) / 8;
+            int dim = 0;
+            for (int y = 0; y < 8; y++)
+            {
+                var p = quad[0] + right * 0.5 + down * (y + 0.5);
+                for (int x = 0; x < 8; x++, p += right)
+                {
+                    int i = ((int)p.Y * _width + (int)p.X) * 3;
+                    if (Math.Min(_bgr[i], Math.Min(_bgr[i + 1], _bgr[i + 2])) < 145) dim++;
+                }
+            }
+            if (dim < 4) return CropBrush(paper.Pixels);
+        }
+        return RepaintColumn(paper.Pixels, Rectangle.Empty, text);
+    }
+
+    internal bool RowPaper(WpfRect read) => _coverage?.RowPaper(read) == true;
+    public bool HasPaper(WpfRect read) => _coverage?.Paper(read) == true;
+
+    public IReadOnlyList<Rectangle> TerminalDots(WpfRect read) => _coverage?.Ends(read) ?? [];
+
+    public Rectangle? RepairGuard(WpfRect read, WpfRect bubble)
+    {
+        if (_coverage?.Outer(read) is not { } guard ||
+            bubble.Contains(new WpfRect(guard.X, guard.Y, guard.Width, guard.Height))) return null;
+        return guard;
+    }
+
+    private static readonly MediaColor LightPaper = MediaColor.FromRgb(190, 190, 170);
+    private bool Clear(Rectangle cells)
+    {
+        if (cells.Width <= 0 || cells.Height <= 0 || Clip(cells) != cells) return false;
+        for (int y = cells.Y; y < cells.Bottom; y++)
+        {
+            int i = (y * _width + cells.X) * 3;
+            for (int x = cells.X; x < cells.Right; x++, i += 3)
+                if (_bgr[i] < LightPaper.B || _bgr[i + 1] < LightPaper.G || _bgr[i + 2] < LightPaper.R)
+                    return false;
+        }
+        return true;
+    }
+
+    // Only upright groups that the paper repair recognised. Check
+    // every pixel beneath the occupied glyphs, including the anti-aliased edge.
+    public (Rectangle Area, ImageBrush Brush, MediaColor Text, Rectangle Cells, int X, int Y)? PaperColumn(
+        WpfRect read, WpfRect written, MediaColor text, double glyphPixels)
+    {
+        if (!HasPaper(read) || written.IsEmpty || written.Width < 6 ||
+            written.Height < 6 || !double.IsFinite(glyphPixels)) return null;
+        var area = Clip(Rectangle.Inflate(Round(read), 4, 4));
+        var cells = Round(written);
+        if (cells.Width < 6 || cells.Height < 6 || glyphPixels <= 0) return null;
+        int dx = 0, dy = 0;
+        bool clear = area.Contains(cells) && Clear(cells);
+        var ink = OverlayTextColor.EnsureContrast(text, LightPaper, ComfortableContrast);
+        if (!clear && _coverage?.Paired(read) == true)
+        {
+            // A neighbouring column rules out moving this one. Use the
+            // fixed-cell refresh check instead. Only a hanging mark may
+            // extend its patch, into unoccupied paper below the column.
+            if (!area.Contains(cells))
+            {
+                var extra = Rectangle.FromLTRB(area.Left, area.Bottom, area.Right, cells.Bottom);
+                if (cells.Left < area.Left || cells.Right > area.Right || cells.Top < area.Top ||
+                    cells.Bottom > read.Bottom + glyphPixels + 1 ||
+                    !Clear(Rectangle.Intersect(extra, cells)) || _coverage.Reserved(extra))
+                    return null;
+                area = Rectangle.Union(area, cells);
+            }
+            if (RepaintColumn(area, cells, ink) is not ImageBrush brush) return null;
+            return (area, brush, ink, cells, 0, 0);
+        }
+        if (!clear)
+        {
+            // The paper detector has already checked a 12px perimeter for
+            // neighbours. Reserve the outer two pixels for the soft edge.
+            var room = Clip(Rectangle.Inflate(Round(read), 10, 10));
+            int limit = Math.Clamp((int)Math.Ceiling(glyphPixels * .5), 0, 20);
+            if (limit == 0 || cells.Width > 180 || cells.Height > 480 ||
+                !FindPaper(cells, area, room, limit, out dx, out dy, out bool originalFit)) return null;
+            cells.Offset(dx, dy);
+            // Upright source strokes and detached marks can project past
+            // any edge of the OCR box. Include the repaired margin, staying
+            // within the 12px neighbour check even after rounding.
+            if (!originalFit) area = Clip(Rectangle.Inflate(Round(read), 11, 11));
+            clear = Clear(cells);
+            area = Clip(Rectangle.Union(area, clear ? cells : Rectangle.Inflate(cells, 2, 2)));
+        }
+        return (area, clear ? CropBrush(area) : ColumnBrush(area, cells), ink, cells, dx, dy);
+    }
+
+    // Count unusable pixels once. Testing every position one pixel at a time
+    // would repeat that work on the same piece of picture hundreds of times.
+    private bool FindPaper(Rectangle cells, Rectangle area, Rectangle room, int limit,
+        out int dx, out int dy, out bool originalFit)
+    {
+        dx = dy = 0;
+        originalFit = false;
+        var scan = Rectangle.Intersect(room, Rectangle.Inflate(cells, limit, limit));
+        if (scan.Width < cells.Width || scan.Height < cells.Height) return false;
+        int stride = scan.Width + 1;
+        var pool = System.Buffers.ArrayPool<int>.Shared;
+        var sums = pool.Rent(stride * (scan.Height + 1));
+        try
+        {
+            sums.AsSpan(0, stride).Clear();
+            for (int y = 0; y < scan.Height; y++)
+            {
+                int sum = 0, row = (y + 1) * stride;
+                sums[row] = 0;
+                int i = ((y + scan.Y) * _width + scan.X) * 3;
+                for (int x = 1; x <= scan.Width; x++, i += 3)
+                {
+                    if (_bgr[i] < LightPaper.B || _bgr[i + 1] < LightPaper.G || _bgr[i + 2] < LightPaper.R) sum++;
+                    sums[row + x] = sums[row + x - stride] + sum;
+                }
+            }
+            // Prefer the original downward-only fit on empty paper. If the
+            // whole rectangle cannot fit, trade a small integer translation
+            // for fewer pixels needing contrast correction.
+            bool original = area.Contains(cells) && cells.Width <= 75 && cells.Height <= 360;
+            int inset = Math.Min(4, Math.Min(cells.Width, cells.Height) / 5);
+            int innerWidth = cells.Width - inset * 2;
+            int innerHeight = cells.Height - inset * 2;
+            int best = int.MaxValue;
+            for (int y = scan.Top - cells.Top; y <= scan.Bottom - cells.Bottom; y++)
+            for (int x = scan.Left - cells.Left; x <= scan.Right - cells.Right; x++)
+            {
+                int cost = x * x + y * y;
+                if (cost > limit * limit || cost >= best) continue;
+                int a = (cells.Y + y - scan.Y) * stride + cells.X + x - scan.X;
+                int b = a + cells.Height * stride;
+                int count = (sums[b + cells.Width] - sums[b]) - (sums[a + cells.Width] - sums[a]);
+                if (count * 10 > cells.Width * cells.Height) continue;
+                if (count > 0)
+                {
+                    // Do not draw through a contour or another picture just
+                    // because the rectangle has a large clear area elsewhere.
+                    a += inset * (stride + 1);
+                    b = a + innerHeight * stride;
+                    int inner = (sums[b + innerWidth] - sums[b]) - (sums[a + innerWidth] - sums[a]);
+                    if (inner * 50 > innerWidth * innerHeight) continue;
+                    cost += 10 * count + 25 * inner;
+                }
+                if (count > 0 || !original || y < 0 || !area.Contains(
+                    new Rectangle(cells.X + x, cells.Y + y, cells.Width, cells.Height)))
+                    cost += limit * limit + 1;
+                if (cost >= best) continue;
+                dx = x;
+                dy = y;
+                best = cost;
+            }
+            originalFit = best <= limit * limit;
+            return best != int.MaxValue;
+        }
+        finally { pool.Return(sums); }
+    }
+
+    // The refresh callback cannot change the text brush or move its cells.
+    // Recheck the new frame rather than leaving an old image on screen. If
+    // the paper is gone use this frame's card colour with the same ink.
+    public System.Windows.Media.Brush RepaintColumn(Rectangle area, Rectangle cells, MediaColor text)
+    {
+        // A resized frame cannot safely provide all the old pixels.
+        // The surface still has the old dimensions until the next layout.
+        var current = Clip(area);
+        if (current == area && Clear(cells)) return CropBrush(area);
+        if (current == area && area.Contains(cells) && cells.Width > 0 && cells.Height > 0)
+        {
+            int budget = cells.Width * cells.Height / 10;
+            int inset = Math.Min(4, Math.Min(cells.Width, cells.Height) / 5);
+            var heart = Rectangle.Inflate(cells, -inset, -inset);
+            int inner = heart.Width * heart.Height / 50;
+            for (int y = cells.Top; y < cells.Bottom && budget >= 0; y++)
+            {
+                int i = (y * _width + cells.Left) * 3;
+                for (int x = cells.Left; x < cells.Right; x++, i += 3)
+                    if (_bgr[i] < LightPaper.B || _bgr[i + 1] < LightPaper.G || _bgr[i + 2] < LightPaper.R)
+                    {
+                        budget--;
+                        if (heart.Contains(x, y)) inner--;
+                    }
+            }
+            if (budget >= 0 && inner >= 0) return ColumnBrush(area, cells);
+        }
+        var background = Dominant(current) ?? Colors.White;
+        var brush = new SolidColorBrush(OverlayTextColor.EnsureContrast(background, text, ComfortableContrast));
+        brush.Freeze();
+        return brush;
+    }
+
     private readonly byte[] _bgr;
     private readonly int _width;
     private readonly int _height;
@@ -162,8 +403,9 @@ internal sealed class CaptureBubbleBackdrop
 
         try
         {
-            using var repaired = RealtimeCpuBackground.Repair(frame, blocks, token);
-            return FromRepaired(repaired);
+            var coverage = new RealtimeCpuBackground.RepairCoverage();
+            using var repaired = RealtimeCpuBackground.Repair(frame, blocks, token, coverage);
+            return FromRepaired(repaired, coverage);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception)
@@ -180,7 +422,7 @@ internal sealed class CaptureBubbleBackdrop
     /// For the realtime overlay, which repairs its frame anyway for its own patches: the plates are
     /// cut from that same repair rather than a second one. Null when the pixels cannot be read.
     /// </remarks>
-    public static CaptureBubbleBackdrop? FromRepaired(Bitmap repaired)
+    public static CaptureBubbleBackdrop? FromRepaired(Bitmap repaired, RealtimeCpuBackground.RepairCoverage? coverage = null)
     {
         if (repaired.Width <= 0 || repaired.Height <= 0) return null;
         try
@@ -197,7 +439,7 @@ internal sealed class CaptureBubbleBackdrop
             }
             finally { repaired.UnlockBits(data); }
 
-            return new CaptureBubbleBackdrop(bgr, repaired.Width, repaired.Height);
+            return new CaptureBubbleBackdrop(bgr, repaired.Width, repaired.Height) { _coverage = coverage };
         }
         catch (Exception)
         {
@@ -220,7 +462,7 @@ internal sealed class CaptureBubbleBackdrop
     /// <para>From the repair rather than the capture, so the source glyphs do not get a vote in
     /// what colour the surface behind them was.</para>
     /// </remarks>
-    public (MediaColor Background, MediaColor Text)? Card(WpfRect bubble, MediaColor text)
+    public (MediaColor Background, MediaColor Text)? Card(WpfRect bubble, MediaColor text, bool fixedInk = false)
     {
         var rect = Clip(Round(bubble));
         if (rect.Width < 2 || rect.Height < 2) return null;
@@ -228,6 +470,7 @@ internal sealed class CaptureBubbleBackdrop
 
         // One colour, so the text has nothing to straddle: the ratio the rest of the overlay has
         // always held a flat card to is the right one here.
+        if (fixedInk) return (OverlayTextColor.EnsureContrast(background, text, OverlayTextColor.MinimumContrast), text);
         return (background, Legible([background], text, OverlayTextColor.MinimumContrast));
     }
 
@@ -316,6 +559,72 @@ internal sealed class CaptureBubbleBackdrop
         return total == 0 ? 1 : counts.Values.OrderByDescending(count => count).Take(2).Sum() / (double)total;
     }
 
+    // Several rows of text can become a single short translation. A shallow paper
+    // gradient then fits into just two colour bins, but a solid card would cover
+    // a large area where its colour no longer matches either edge. Look for the
+    // same gradual change across the width, never just a panel boundary.
+    private bool PaperGradient(Rectangle rect, double writtenHeight, int ring)
+    {
+        rect.Inflate(-ring, -ring);
+        if (rect.Height < 64 || rect.Width < 96 || rect.Height < 2 * writtenHeight) return false;
+
+        const int rows = 13, columns = 21;
+        Span<int> levels = stackalloc int[rows];
+        Span<int> samples = stackalloc int[columns];
+        for (int i = 0; i < rows; i++)
+        {
+            int y = rect.Y + (rect.Height - 1) * i / (rows - 1);
+            for (int j = 0; j < columns; j++)
+            {
+                int x = rect.X + (rect.Width - 1) * j / (columns - 1);
+                int p = (y * _width + x) * 3;
+                int b = _bgr[p], g = _bgr[p + 1], r = _bgr[p + 2];
+                samples[j] = (r + 2 * g + b) / 4;
+            }
+            samples.Sort();
+            int middle = samples[columns / 2];
+            if (samples[^3] - samples[2] > 10 || middle - samples[0] > 25 || samples[^1] - middle > 25)
+                return false;
+            if (middle < 170) return false;
+            levels[i] = middle;
+        }
+
+        int span = Math.Abs(levels[^1] - levels[0]);
+        if (span is < 10 or > 48) return false;
+        int variation = 0, changes = 0;
+        for (int i = 1; i < rows; i++)
+        {
+            int step = Math.Abs(levels[i] - levels[i - 1]);
+            if (step * 2 > span) return false;
+            if (step != 0) changes++;
+            variation += step;
+        }
+        if (changes < 4 || variation > span + 4) return false;
+
+        // Even a one-pixel divider can fall between all the samples. Check the
+        // complete surface, except the outermost row and column when Fade
+        // assigns them less than 1% opacity. A nearby outline can graze
+        // those pixels when the rectangle is rounded out to whole pixels.
+        int margin = Alpha(0, 0, rect.Width, rect.Height, ring) <= 2 ? ring - 1 : ring;
+        rect.Inflate(margin, margin);
+        for (int y = rect.Top; y < rect.Bottom; y++)
+        {
+            int p = (y * _width + rect.X) * 3;
+            for (int x = rect.Left; x < rect.Right; x++, p += 3)
+            {
+                int b = _bgr[p], g = _bgr[p + 1], r = _bgr[p + 2];
+                if (Math.Min(b, Math.Min(g, r)) < 155 || Math.Max(Math.Abs(b - g), Math.Abs(r - g)) > 44)
+                    return false;
+                if (x > rect.Left && Edge(p, p - 3) || y > rect.Top && Edge(p, p - _width * 3)) return false;
+            }
+        }
+        return true;
+
+        bool Edge(int a, int b) =>
+            Math.Abs(_bgr[a] - _bgr[b]) > 36 || Math.Abs(_bgr[a + 1] - _bgr[b + 1]) > 36 ||
+            Math.Abs(_bgr[a + 2] - _bgr[b + 2]) > 36;
+    }
+
     /// <summary>
     /// The brush for one bubble. <paramref name="area"/> is the bubble already grown by
     /// <see cref="Feather"/> on every side, in the captured frame's own pixels.
@@ -338,9 +647,13 @@ internal sealed class CaptureBubbleBackdrop
     /// rather than beyond the rectangle, and only what lies inside it chooses the text colour. Null
     /// for every other bubble, which is made exactly as before.
     /// </param>
+    /// <param name="fixedInk">
+    /// A refresh updates only the brush on the existing surface. Keep its shape and the text
+    /// colour already on screen even when the new frame would have called for a flat card.
+    /// </param>
     public CaptureBubblePlate? Plate(
         WpfRect area, MediaColor wash, MediaColor text, double glyphHeight, double writtenHeight,
-        IReadOnlyList<System.Windows.Point[]>? shape = null)
+        IReadOnlyList<System.Windows.Point[]>? shape = null, bool fixedInk = false)
     {
         var requested = Round(area);
         if (requested.Width < 2 || requested.Height < 2) return null;
@@ -349,10 +662,19 @@ internal sealed class CaptureBubbleBackdrop
 
         // Nothing beats a flat card on a surface that really is flat, and on a sharp one a plate
         // is worse than nothing. Null hands the caller back to the card it drew before.
-        double flat = Crispness(area, glyphHeight) >= SharpNeighbourhood ? SharpFlatShare : SoftFlatShare;
-        if (Uniformity(area, glyphHeight) >= flat) return null;
+        bool gradient = false;
+        if (!fixedInk)
+        {
+            double flat = Crispness(area, glyphHeight) >= SharpNeighbourhood ? SharpFlatShare : SoftFlatShare;
+            if (Uniformity(area, glyphHeight) >= flat)
+            {
+                if (shape is not null || rect != requested ||
+                    !PaperGradient(rect, writtenHeight, (int)Math.Round(Feather(glyphHeight)))) return null;
+                gradient = true;
+            }
+        }
 
-        double sigma = Math.Clamp(glyphHeight * BlurFactor, 1, 16);
+        double sigma = Math.Clamp(glyphHeight * BlurFactor, 1, gradient ? 4 : 16);
         int pad = (int)Math.Ceiling(sigma * 3);
         var work = Clip(new Rectangle(rect.X - pad, rect.Y - pad, rect.Width + pad * 2, rect.Height + pad * 2));
 
@@ -370,7 +692,7 @@ internal sealed class CaptureBubbleBackdrop
             using var plate = Channels.PadReplicate(cropped,
                 rect.Y - requested.Y, requested.Bottom - rect.Bottom,
                 rect.X - requested.X, requested.Right - rect.Right);
-            if (WashOpacity > 0)
+            if (!gradient && WashOpacity > 0)
             {
                 using var tint = ImageBuffer.Solid(plate.Size, wash.B, wash.G, wash.R);
                 Arithmetic.AddWeighted(plate, 1 - WashOpacity, tint, WashOpacity, 0, plate);
@@ -384,7 +706,7 @@ internal sealed class CaptureBubbleBackdrop
                 ? Palette(plate, ring, Math.Max(ring, (int)Math.Round((plate.Height - writtenHeight) / 2)))
                 : ShapePalette(plate, requested.X, requested.Y, shape);
 
-            var legible = Legible(palette, text, ComfortableContrast);
+            var legible = fixedInk ? text : Legible(palette, text, ComfortableContrast);
             if (!Clears(palette, legible, Colors.Black, 0, PlateContrast))
             {
                 // No one colour reads everywhere on this plate — a subtitle crossing a white shirt
@@ -408,8 +730,9 @@ internal sealed class CaptureBubbleBackdrop
 
                 using var solid = ImageBuffer.Solid(plate.Size, target.B, target.G, target.R);
                 Arithmetic.AddWeighted(plate, 1 - lift, solid, lift, 0, plate);
-                legible = Legible([.. palette.Select(colour => Mix(colour, target, lift))],
-                    text, ComfortableContrast);
+                if (!fixedInk)
+                    legible = Legible([.. palette.Select(colour => Mix(colour, target, lift))],
+                        text, ComfortableContrast);
             }
 
             var faded = shape is null

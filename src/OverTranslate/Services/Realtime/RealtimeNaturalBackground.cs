@@ -232,10 +232,9 @@ internal static class RealtimeNaturalBackground
     /// </summary>
     /// <remarks>
     /// An outlined source is tuned against its own outline rather than against the scene. The
-    /// outline is what the glyphs were drawn on, and it is drawn again around the translation, so
-    /// the scene behind is not what the text has to be read against: tuned against a bright scene,
-    /// the white body of a subtitle with a black edge would be pulled down to grey for a contrast
-    /// the edge already provides.
+    /// outline is what the original glyphs were drawn on. This preserves a light subtitle's
+    /// body during sampling. The fitted translation gets its own contrast check on its final
+    /// background, which may no longer need that outline.
     /// </remarks>
     public static SampledText SampleText(Bitmap frame, WpfRect bounds, MediaColor fallback)
     {
