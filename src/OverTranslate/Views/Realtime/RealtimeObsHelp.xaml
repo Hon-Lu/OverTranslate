@@ -59,70 +59,75 @@
                IsOpen="{Binding IsChecked, ElementName=HelpButton, Mode=TwoWay}"
                Placement="Custom" AllowsTransparency="True" StaysOpen="False"
                Opened="Guide_Opened">
-            <Border Width="448" Margin="10" Padding="16,14" CornerRadius="8"
-                    Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppInputBorder}"
-                    BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Guide_KeyDown">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.35"/>
-                </Border.Effect>
-                <StackPanel>
-                    <StackPanel.Resources>
-                        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
-                            <Setter Property="FontSize" Value="12"/>
-                            <Setter Property="LineHeight" Value="18"/>
-                            <Setter Property="Margin" Value="0,2,0,0"/>
-                        </Style>
-                    </StackPanel.Resources>
-                    <DockPanel>
-                        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                                Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                Width="26" Height="26" FontSize="11" Margin="0,-3,-5,-3"
-                                AutomationProperties.Name="{DynamicResource S.Common.Close}" Click="Close_Click"/>
-                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Title}" FontSize="15"
-                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Intro}" TextWrapping="Wrap"
-                               LineHeight="20" Margin="0,7,0,12"/>
-                    <Border Background="{DynamicResource AppCardBg}" CornerRadius="6" Padding="12,10"
-                            BorderBrush="{DynamicResource AppBorder}" BorderThickness="1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MaxWidth="112"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="{DynamicResource S.Realtime.Obs.Window}" Style="{StaticResource Note}"
-                                       MinWidth="64" Margin="0,0,14,0"/>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock TextWrapping="Wrap"><Run Text="[OverTranslate.exe]: "/><Run
-                                    x:Name="BlockExample" FontWeight="SemiBold"/></TextBlock>
-                                <TextBlock Text="{DynamicResource S.Realtime.Obs.WindowHint}" Style="{StaticResource Note}"/>
-                            </StackPanel>
-                            <Border Grid.Row="1" Grid.ColumnSpan="2" Height="1" Margin="0,9"
-                                    Background="{DynamicResource AppBorder}"/>
-                            <TextBlock Grid.Row="2" Text="{DynamicResource S.Realtime.Obs.Method}"
-                                       Style="{StaticResource Note}" Margin="0,0,14,0"/>
-                            <StackPanel Grid.Row="2" Grid.Column="1">
-                                <TextBlock Text="{DynamicResource S.Realtime.Obs.Wgc}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource AppAccent}"/>
-                                <TextBlock Text="{DynamicResource S.Realtime.Obs.MethodHint}" Style="{StaticResource Note}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Height="1" Background="{DynamicResource AppInputBorder}" Margin="0,12,0,10"/>
-                    <TextBlock x:Name="Instruction" Text="{DynamicResource S.Realtime.Obs.Instruction}"
-                               Style="{StaticResource Note}" Foreground="{DynamicResource AppTextPrimary}"/>
-                    <CheckBox x:Name="Compatibility" Style="{StaticResource ModernCheckBox}" Margin="0,9,0,0"
-                              AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Compatibility}"
-                              AutomationProperties.HelpText="{Binding Text, ElementName=Instruction}">
-                        <TextBlock MaxWidth="386" TextWrapping="Wrap" Text="{DynamicResource S.Realtime.Obs.Compatibility}"/>
-                    </CheckBox>
-                </StackPanel>
-            </Border>
+            <Grid Width="448" Margin="10">
+                <!-- Keep the shadow off the text layer so WPF renders glyphs at the display DPI. -->
+                <Border Background="{DynamicResource AppSurfaceBg}" CornerRadius="8" IsHitTestVisible="False">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                    </Border.Effect>
+                </Border>
+                <Border Padding="16,14" CornerRadius="8" RenderOptions.ClearTypeHint="Enabled"
+                        Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppInputBorder}"
+                        BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Guide_KeyDown">
+                    <StackPanel>
+                        <StackPanel.Resources>
+                            <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="LineHeight" Value="18"/>
+                                <Setter Property="Margin" Value="0,2,0,0"/>
+                            </Style>
+                        </StackPanel.Resources>
+                        <DockPanel>
+                            <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                                    Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                    Width="26" Height="26" FontSize="11" Margin="0,-3,-5,-3"
+                                    AutomationProperties.Name="{DynamicResource S.Common.Close}" Click="Close_Click"/>
+                            <TextBlock Text="{DynamicResource S.Realtime.Obs.Title}" FontSize="15"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Intro}" TextWrapping="Wrap"
+                                   LineHeight="20" Margin="0,7,0,12"/>
+                        <Border Background="{DynamicResource AppCardBg}" CornerRadius="6" Padding="12,10"
+                                BorderBrush="{DynamicResource AppBorder}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" MaxWidth="112"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{DynamicResource S.Realtime.Obs.Window}" Style="{StaticResource Note}"
+                                           MinWidth="64" Margin="0,0,14,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock TextWrapping="Wrap"><Run Text="[OverTranslate.exe]: "/><Run
+                                        x:Name="BlockExample" FontWeight="SemiBold"/></TextBlock>
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.WindowHint}" Style="{StaticResource Note}"/>
+                                </StackPanel>
+                                <Border Grid.Row="1" Grid.ColumnSpan="2" Height="1" Margin="0,9"
+                                        Background="{DynamicResource AppBorder}"/>
+                                <TextBlock Grid.Row="2" Text="{DynamicResource S.Realtime.Obs.Method}"
+                                           Style="{StaticResource Note}" Margin="0,0,14,0"/>
+                                <StackPanel Grid.Row="2" Grid.Column="1">
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Wgc}" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AppAccent}"/>
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.MethodHint}" Style="{StaticResource Note}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Height="1" Background="{DynamicResource AppInputBorder}" Margin="0,12,0,10"/>
+                        <TextBlock x:Name="Instruction" Text="{DynamicResource S.Realtime.Obs.Instruction}"
+                                   Style="{StaticResource Note}" Foreground="{DynamicResource AppTextPrimary}"/>
+                        <CheckBox x:Name="Compatibility" Style="{StaticResource ModernCheckBox}" Margin="0,9,0,0"
+                                  AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Compatibility}"
+                                  AutomationProperties.HelpText="{Binding Text, ElementName=Instruction}">
+                            <TextBlock MaxWidth="386" TextWrapping="Wrap" Text="{DynamicResource S.Realtime.Obs.Compatibility}"/>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Popup>
     </Grid>
 </UserControl>
