@@ -516,6 +516,17 @@
     <sys:String x:Key="S.Realtime.Step2Label">步驟 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">選擇畫面或視窗</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">依照上一步選的方式，指定要擷取的螢幕或視窗。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Help">OBS 擷取不到即時譯文？</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">OBS 相容模式已開啟</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Title">在 OBS 中設定</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Intro">先開始即時翻譯，再到 OBS 新增或編輯「視窗擷取」來源。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Window">視窗</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">請選擇對應的區塊編號，此處以區塊 1 為例。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Method">擷取方式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Wgc">新版 (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">舊版 Windows 也請選這項。「自動」可能選到 BitBlt。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">若 OBS 無法正常顯示譯文，請勾選下方選項，並重新啟動即時翻譯。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS 視窗擷取相容模式（舊版 Windows 專用）</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">選擇要擷取的螢幕。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">選擇要擷取的視窗。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">請選擇視窗</sys:String>

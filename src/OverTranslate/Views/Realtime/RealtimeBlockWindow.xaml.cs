@@ -147,6 +147,7 @@ public partial class RealtimeBlockWindow : Window
     // Which way this block's source runs, as the user said in edit mode. It decides how the
     // translation is set here and how the frame was read upstream — see RealtimeTextOrientation.
     private readonly RealtimeTextOrientation _orientation;
+    private readonly bool _obsWindowCaptureCompatibility;
 
     // 顯示外觀 → 邊框, changed with the colours. No fixed brush with the switch on means each group
     // picks its own colour — see ApplyBorder.
@@ -224,6 +225,7 @@ public partial class RealtimeBlockWindow : Window
     /// 譯文對齊 (<see cref="ResolvedProfile.Align"/>). Null is the value of the preset
     /// <paramref name="mode"/> stands for, which draws every group as that mode always has.
     /// </param>
+    /// <param name="obsWindowCaptureCompatibility">Allow WGC to capture this window on older Windows.</param>
     public RealtimeBlockWindow(
         int regionId,
         System.Drawing.Rectangle physBounds,
@@ -242,12 +244,14 @@ public partial class RealtimeBlockWindow : Window
         System.Drawing.Point? displayLocation = null,
         double displayScale = 1.0,
         double? fixedFontSize = null,
-        RealtimeTextAlign? align = null)
+        RealtimeTextAlign? align = null,
+        bool obsWindowCaptureCompatibility = false)
     {
         InitializeComponent();
         // Shown again over a game after its source was covered (see the session controller's
         // UpdateBlockVisibility), and showing must never take the focus from the game.
         ShowActivated = false;
+        _obsWindowCaptureCompatibility = obsWindowCaptureCompatibility;
         _mode = mode;
         _align = align ?? ResolvedProfile.ForLayout(mode).Align;
         _orientation = orientation;
@@ -348,9 +352,10 @@ public partial class RealtimeBlockWindow : Window
         base.OnSourceInitialized(e);
         LocalizationService.LanguageChanged += OnLanguageChanged;
 
-        // Click-through so clicks reach the application being watched, NoActivate so appearing over
-        // a game never takes its focus — the block has to be furniture, not a window.
-        WindowStyles.ApplyClickThrough(this, noActivate: true);
+        // Windows 10 and Windows 11 23H2 can reject WGC capture of a WS_EX_NOACTIVATE block.
+        // Keep that protection unless explicitly opted out: when the last normal window closes,
+        // Windows can otherwise give the block focus. Mouse input still passes through either way.
+        WindowStyles.ApplyClickThrough(this, noActivate: !_obsWindowCaptureCompatibility);
 
         // Before the DPI is read in Loaded: pinning settles which monitor the window belongs to.
         ScreenGeometry.PinPhysicalBounds(this, _displayBounds);

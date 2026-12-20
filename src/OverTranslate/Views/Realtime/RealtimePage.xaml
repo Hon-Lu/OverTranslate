@@ -263,7 +263,17 @@
                             <TextBlock Text="{DynamicResource S.Realtime.Step2Desc}" Style="{StaticResource StepDescription}"/>
                         </StackPanel>
 
-                        <Grid Grid.Column="1">
+                        <StackPanel Grid.Column="1">
+                            <DockPanel>
+                                <local:RealtimeObsHelp DockPanel.Dock="Right" VerticalAlignment="Top"/>
+                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceScreen}"
+                                           Visibility="{Binding Visibility, ElementName=ScreenPanel}"
+                                           Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceWindow}"
+                                           Visibility="{Binding Visibility, ElementName=WindowPickerPanel}"
+                                           Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                            </DockPanel>
+
                             <!-- One screen per session, chosen here rather than assumed: the primary
                                  monitor is not where the game or the video necessarily is.
 
@@ -272,8 +282,6 @@
                                  is, and offering the other one would only let the user build a
                                  session whose framing layer is on a screen the source is not on. -->
                             <StackPanel x:Name="ScreenPanel">
-                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceScreen}"
-                                           Style="{StaticResource FieldLabel}"/>
                                 <TextBlock Text="{DynamicResource S.Realtime.ScreenPrompt}"
                                            Style="{StaticResource FieldHint}"
                                            Margin="0,4,0,8"/>
@@ -305,8 +313,6 @@
                                  picker invites the reader to work out why it is off, and the answer
                                  is already on the tile they did not press. -->
                             <StackPanel x:Name="WindowPickerPanel" Visibility="Collapsed">
-                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceWindow}"
-                                           Style="{StaticResource FieldLabel}"/>
                                 <TextBlock Text="{DynamicResource S.Realtime.CaptureWindowPromptLine}"
                                            Style="{StaticResource FieldHint}"
                                            Margin="0,4,0,8"/>
@@ -380,7 +386,7 @@
                                            Style="{StaticResource FieldHint}"
                                            Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="16"/>
                             </StackPanel>
-                        </Grid>
+                        </StackPanel>
                     </Grid>
                 </Border>
 

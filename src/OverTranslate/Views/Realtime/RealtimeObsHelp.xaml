@@ -1,0 +1,128 @@
+<UserControl x:Class="OverTranslate.Views.Realtime.RealtimeObsHelp"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{DynamicResource AppFont}" FontSize="{StaticResource AppFontSize}"
+             Foreground="{DynamicResource AppTextPrimary}" Focusable="False">
+    <Grid>
+        <ToggleButton x:Name="HelpButton" Cursor="Hand" Foreground="{DynamicResource AppAccent}"
+                      AutomationProperties.Name="{Binding Text, ElementName=HelpText}">
+            <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- Let the outside click dismiss the popup without opening it again. -->
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="IsHitTestVisible" Value="False"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </ToggleButton.Template>
+            <StackPanel Orientation="Horizontal">
+                <Grid Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0">
+                    <Ellipse Stroke="{DynamicResource AppAccent}"/>
+                    <Path Stroke="{DynamicResource AppAccent}" StrokeThickness="1.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Data" Value="M5,5.4 C5,2.8 9,2.8 9,5.4 C9,7 7,7 7,8.4 M7,10.5 L7,10.6"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=Compatibility}" Value="True">
+                                        <Setter Property="Data" Value="M3.8,7 L6,9.2 L10.2,5"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Grid>
+                <TextBlock x:Name="HelpText" FontSize="12" VerticalAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="270">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{DynamicResource S.Realtime.Obs.Help}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=Compatibility}" Value="True">
+                                    <Setter Property="Text" Value="{DynamicResource S.Realtime.Obs.Enabled}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=HelpButton}" Value="True">
+                                    <Setter Property="TextDecorations" Value="Underline"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </ToggleButton>
+
+        <Popup x:Name="Guide" PlacementTarget="{Binding ElementName=HelpButton}"
+               IsOpen="{Binding IsChecked, ElementName=HelpButton, Mode=TwoWay}"
+               Placement="Custom" AllowsTransparency="True" StaysOpen="False"
+               Opened="Guide_Opened">
+            <Border Width="448" Margin="10" Padding="16,14" CornerRadius="8"
+                    Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppInputBorder}"
+                    BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Guide_KeyDown">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                </Border.Effect>
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+                            <Setter Property="FontSize" Value="12"/>
+                            <Setter Property="LineHeight" Value="18"/>
+                            <Setter Property="Margin" Value="0,2,0,0"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <DockPanel>
+                        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                                Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                Width="26" Height="26" FontSize="11" Margin="0,-3,-5,-3"
+                                AutomationProperties.Name="{DynamicResource S.Common.Close}" Click="Close_Click"/>
+                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Title}" FontSize="15"
+                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Intro}" TextWrapping="Wrap"
+                               LineHeight="20" Margin="0,7,0,12"/>
+                    <Border Background="{DynamicResource AppCardBg}" CornerRadius="6" Padding="12,10"
+                            BorderBrush="{DynamicResource AppBorder}" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MaxWidth="112"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{DynamicResource S.Realtime.Obs.Window}" Style="{StaticResource Note}"
+                                       MinWidth="64" Margin="0,0,14,0"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock TextWrapping="Wrap"><Run Text="[OverTranslate.exe]: "/><Run
+                                    x:Name="BlockExample" FontWeight="SemiBold"/></TextBlock>
+                                <TextBlock Text="{DynamicResource S.Realtime.Obs.WindowHint}" Style="{StaticResource Note}"/>
+                            </StackPanel>
+                            <Border Grid.Row="1" Grid.ColumnSpan="2" Height="1" Margin="0,9"
+                                    Background="{DynamicResource AppBorder}"/>
+                            <TextBlock Grid.Row="2" Text="{DynamicResource S.Realtime.Obs.Method}"
+                                       Style="{StaticResource Note}" Margin="0,0,14,0"/>
+                            <StackPanel Grid.Row="2" Grid.Column="1">
+                                <TextBlock Text="{DynamicResource S.Realtime.Obs.Wgc}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AppAccent}"/>
+                                <TextBlock Text="{DynamicResource S.Realtime.Obs.MethodHint}" Style="{StaticResource Note}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Height="1" Background="{DynamicResource AppInputBorder}" Margin="0,12,0,10"/>
+                    <TextBlock x:Name="Instruction" Text="{DynamicResource S.Realtime.Obs.Instruction}"
+                               Style="{StaticResource Note}" Foreground="{DynamicResource AppTextPrimary}"/>
+                    <CheckBox x:Name="Compatibility" Style="{StaticResource ModernCheckBox}" Margin="0,9,0,0"
+                              AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Compatibility}"
+                              AutomationProperties.HelpText="{Binding Text, ElementName=Instruction}">
+                        <TextBlock MaxWidth="386" TextWrapping="Wrap" Text="{DynamicResource S.Realtime.Obs.Compatibility}"/>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

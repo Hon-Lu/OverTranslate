@@ -51,6 +51,7 @@ namespace OverTranslate.Views.Realtime;
 /// The size every horizontal line is set at — 顯示外觀 → 文字大小 → 固定 — or null for 自動. Travels
 /// with the colours, under the same rule.
 /// </param>
+/// <param name="ObsWindowCaptureCompatibility">Use the same activation policy for every block rebuilt during this session.</param>
 public sealed record RealtimeStartRequest(
     System.Drawing.Rectangle ScreenBounds,
     string SourceLanguage,
@@ -65,7 +66,8 @@ public sealed record RealtimeStartRequest(
     IntPtr SourceWindow = default,
     bool Border = false,
     string? FixedBorderColor = null,
-    double? FixedFontSize = null);
+    double? FixedFontSize = null,
+    bool ObsWindowCaptureCompatibility = false);
 
 /// <summary>
 /// Owns a realtime session end to end: the edit layer, the per-block overlays, the floating control
@@ -1482,7 +1484,7 @@ internal sealed class RealtimeSessionController
                 look.SampleTextColor,
                 region.Profile.Layout, look.Border, look.BorderColor, region.Orientation,
                 compared ? copies![region.Id] : null, compared ? block.CompareScale : 1.0,
-                look.FixedFontSize, region.Profile.Align);
+                look.FixedFontSize, region.Profile.Align, request.ObsWindowCaptureCompatibility);
             // Before it is shown, so a block built again while hidden (a language change, 原文對照)
             // never draws for a frame.
             window.SetTranslationHidden(_hiding.Hidden);
