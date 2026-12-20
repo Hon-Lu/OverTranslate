@@ -258,6 +258,7 @@ public partial class RealtimeBlockWindow : Window
             : null;
 
         RegionId = regionId;
+        UpdateTitle();
         _sourceBounds = physBounds;
         _displayScale = displayLocation is null ? 1.0 : displayScale;
         _displayBounds = displayLocation is { } location
@@ -286,7 +287,11 @@ public partial class RealtimeBlockWindow : Window
         _scrimBrush = Freeze(new SolidColorBrush(
             RealtimeSubtitleColors.Scrim(scrimColor, scrimOpacity)));
 
-        Closed += (_, _) => StopNaturalRefresh();
+        Closed += (_, _) =>
+        {
+            LocalizationService.LanguageChanged -= OnLanguageChanged;
+            StopNaturalRefresh();
+        };
 
         Loaded += (_, _) =>
         {
@@ -302,6 +307,12 @@ public partial class RealtimeBlockWindow : Window
     }
 
     public int RegionId { get; }
+
+    // Match the block markers in the editor. A capture source keeps its name across
+    // pauses, redraws and changes to the translated text.
+    private void UpdateTitle() => Title = LocalizationService.Format("S.Window.RealtimeBlock", RegionId + 1);
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => UpdateTitle();
 
     /// <summary>
     /// Draws the words this window is showing again in a new look — 顯示外觀 changed from the
@@ -335,6 +346,7 @@ public partial class RealtimeBlockWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         // Click-through so clicks reach the application being watched, NoActivate so appearing over
         // a game never takes its focus — the block has to be furniture, not a window.

@@ -103,6 +103,8 @@ public partial class App
 
         // Before any window is built, so nothing is ever constructed against the wrong dictionary.
         LocalizationService.Apply(LocalizationService.Current);
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.SizeChangedEvent,
+            new SizeChangedEventHandler(WindowTitleFallback.OnSizeChanged), handledEventsToo: true);
 
         // Kept in the shipped log: the process's DPI awareness is fixed at launch, and a misreported
         // monitor size is invisible to every managed API, so without this a display-geometry report

@@ -66,6 +66,7 @@ internal sealed class AnnotationTextEditor : Window
     {
         _keepOnPress = keepOnPress;
 
+        SetResourceReference(TitleProperty, "S.Window.AnnotationTextEditor");
         WindowStyle   = WindowStyle.None;
         ResizeMode    = ResizeMode.NoResize;
         AllowsTransparency = true;

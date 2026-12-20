@@ -22,6 +22,24 @@
     <sys:String x:Key="S.Common.SearchLanguage">言語を検索</sys:String>
     <sys:String x:Key="S.Common.SearchNoMatch">該当する言語がありません</sys:String>
 
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">リアルタイム翻訳 · 訳文ブロック {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">リアルタイム翻訳 · 操作バー</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">リアルタイム翻訳 · 矢印ボタン</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">リアルタイム翻訳 · 範囲選択</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">リアルタイム翻訳 · 翻訳設定</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">リアルタイム翻訳 · 表示スタイル</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">リアルタイム翻訳 · 保存した翻訳範囲</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">リアルタイム翻訳 · モード</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">キャプチャ翻訳 · 範囲選択</sys:String>
+    <sys:String x:Key="S.Window.Overlay">キャプチャ翻訳 · 訳文</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">キャプチャ翻訳 · ツールバー</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">キャプチャ翻訳 · 注釈ツール</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">キャプチャ翻訳 · 注釈テキストの編集</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">ポップアップ翻訳</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">置換翻訳 · ステータス</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">タスクトレイメニュー</sys:String>
+
     <!-- ── Shell window ── -->
     <sys:String x:Key="S.Shell.About">このアプリについて</sys:String>
     <sys:String x:Key="S.Shell.QuickTools">クイックツール</sys:String>

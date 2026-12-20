@@ -23,6 +23,24 @@
     <sys:String x:Key="S.Common.SearchLanguage">搜尋語言</sys:String>
     <sys:String x:Key="S.Common.SearchNoMatch">找不到符合的語言</sys:String>
 
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">即時譯文 · 區塊 {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">即時翻譯 · 控制列</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">即時翻譯 · 箭頭按鈕</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">即時翻譯 · 區域框選</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">即時翻譯 · 翻譯設定</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">即時翻譯 · 顯示外觀</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">即時翻譯 · 區域預設</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">即時翻譯 · 模式</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">截圖翻譯 · 區域框選</sys:String>
+    <sys:String x:Key="S.Window.Overlay">截圖翻譯 · 譯文</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">截圖翻譯 · 工具列</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">截圖翻譯 · 標記工具</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">截圖翻譯 · 標記文字編輯</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">取詞翻譯</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">替換翻譯 · 狀態提示</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">系統匣選單</sys:String>
+
     <!-- ── Shell window ── -->
     <sys:String x:Key="S.Shell.About">關於</sys:String>
     <sys:String x:Key="S.Shell.QuickTools">快速工具</sys:String>

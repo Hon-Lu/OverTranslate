@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
         x:ClassModifier="internal"
+        Title="{DynamicResource S.Window.RealtimeProfile}"
         WindowStyle="None"
         ResizeMode="NoResize"
         SizeToContent="Width"
