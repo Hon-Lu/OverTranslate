@@ -505,7 +505,7 @@
     <sys:String x:Key="S.Realtime.Obs.WindowHint">Choose the block to capture. Block 1 is shown here as an example.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">Capture Method</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">Modern (WGC)</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.MethodHint">Use this even on older versions of Windows. Automatic may select BitBlt.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">Translations may not appear with Automatic or BitBlt.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Instruction">If OBS still doesn't show the translation correctly, check the box below and restart realtime translation.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS Window Capture compatibility mode (older versions of Windows only)</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">Choose the screen to read.</sys:String>

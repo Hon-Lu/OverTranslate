@@ -509,7 +509,7 @@
     <sys:String x:Key="S.Realtime.Obs.WindowHint">対象のブロック番号を選択します。ここではブロック 1 を例にしています。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">キャプチャ方法</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">新方式 (WGC)</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.MethodHint">古い Windows でもこの項目を選択します。「自動」では BitBlt が選ばれることがあります。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">「自動」または BitBlt では訳文が表示されない場合があります。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Instruction">OBS に訳文が正しく表示されない場合は、下の項目にチェックを入れ、リアルタイム翻訳を再開してください。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS ウィンドウキャプチャ互換モード（旧バージョンの Windows 専用）</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">取り込む画面を選びます。</sys:String>

@@ -509,7 +509,7 @@
     <sys:String x:Key="S.Realtime.Obs.WindowHint">캡처할 블록 번호를 선택하세요. 위 예시는 블록 1입니다.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">캡쳐 방식</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">신식 (WGC)</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.MethodHint">이전 버전의 Windows에서도 이 항목을 선택하세요. ‘자동’은 BitBlt를 선택할 수 있습니다.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">‘자동’ 또는 BitBlt를 사용하면 번역문이 표시되지 않을 수 있습니다.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Instruction">OBS에 번역문이 제대로 표시되지 않으면 아래 항목을 선택하고 실시간 번역을 다시 시작하세요.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS 윈도우 캡쳐 호환 모드(이전 버전의 Windows 전용)</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">가져올 화면을 선택합니다.</sys:String>
