@@ -1018,7 +1018,10 @@ public partial class MainWindow : Window
 
         var toolbar  = new ToolbarWindow(
             selection.Left, selection.Top, selection.Width, selection.Height,
-            srcLang, settings.TargetLanguage);
+            srcLang, settings.TargetLanguage)
+        {
+            ScreenshotHasTranslation = () => _overlayWindow?.HasVisibleBubbles == true,
+        };
         toolbar.Owner = captureWindow;
         toolbar.TranslateRequested      += OnTranslateRequested;
         toolbar.OpenWindowRequested     += OnOpenWindowRequested;

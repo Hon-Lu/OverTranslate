@@ -385,6 +385,9 @@ public partial class OverlayWindow : Window
         }
     }
 
+    internal bool HasVisibleBubbles => BubbleBackgroundCanvas.Visibility == Visibility.Visible
+        && (BubbleBackgroundCanvas.Children.Count > 0 || BubbleTextCanvas.Children.Count > 0);
+
     // Renders everything this window has laid over the capture — the translation bubbles and the
     // marks drawn on top of them — cropped to the given selection region (physical pixels), for the
     // "copy screenshot" feature. Returns null when there is nothing laid over it at all.
@@ -402,10 +405,8 @@ public partial class OverlayWindow : Window
 
         // Debug boxes are on-screen inspection aids, not exported content. Marks still count:
         // someone can draw before translation, or copy the original with their own annotations.
-        bool hasBubbles = BubbleBackgroundCanvas.Visibility == Visibility.Visible
-            && (BubbleBackgroundCanvas.Children.Count > 0 || BubbleTextCanvas.Children.Count > 0);
         bool hasMarks = AnnotationCanvas.Children.Count > 0 || HasInk;
-        if (!hasBubbles && !hasMarks) return null;
+        if (!HasVisibleBubbles && !hasMarks) return null;
 
         int fullW = Math.Max(1, _physBounds.Width);
         int fullH = Math.Max(1, _physBounds.Height);

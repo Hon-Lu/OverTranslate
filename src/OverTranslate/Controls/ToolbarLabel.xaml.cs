@@ -139,6 +139,13 @@ public partial class ToolbarLabel : Popup
         }), shortcut));
     }
 
+    /// <summary>Refreshes an open card when its action changes under a stationary pointer.</summary>
+    internal void Refresh(FrameworkElement element)
+    {
+        if (_visible && !_flashing && _current is { } target && target.Element == element)
+            Place(target, slide: false);
+    }
+
     /// <summary>Has the button just pressed say that it worked, in the card, for a moment.</summary>
     public void Flash(FrameworkElement element, string message)
     {

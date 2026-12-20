@@ -488,6 +488,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         ToggleBtn.IsEnabled = !_isBusy && _toggleEnabled;
         CopyTextBtn.IsEnabled = !busy;
         OpenWindowBtn.IsEnabled = !_isBusy;
+        Labels.Refresh(CopyShotBtn);
     }
 
     /// <summary>Whether there is text from a translated selection for the speak button to read.</summary>
@@ -553,6 +554,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     public void SetTranslationState(bool hasTranslated)
     {
         _hasTranslated = hasTranslated;
+        Labels.Refresh(CopyShotBtn);
         RenderCopyTextButton();
         RenderTranslateButton();
     }
@@ -607,6 +609,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         RenderToggleButton();
         ToggleBtn.IsEnabled = !_isBusy && _toggleEnabled;
         BubblesVisibilityChanged?.Invoke(this, _bubblesVisible);
+        Labels.Refresh(CopyShotBtn);
     }
 
     private void ToggleBtn_Click(object sender, RoutedEventArgs e)
@@ -614,6 +617,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         _bubblesVisible = !_bubblesVisible;
         RenderToggleButton();
         BubblesVisibilityChanged?.Invoke(this, _bubblesVisible);
+        Labels.Refresh(CopyShotBtn);
     }
 
     /// <summary>

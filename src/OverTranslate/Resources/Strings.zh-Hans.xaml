@@ -268,7 +268,9 @@
     <sys:String x:Key="S.Toolbar.ShowTranslationHint">把译文放回画面上</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTextHint">把框选范围里的原文复制到剪贴板</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslationHint">把译文复制到剪贴板</sys:String>
-    <sys:String x:Key="S.Toolbar.ScreenshotHint">把框选范围现在的画面复制到剪贴板</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotHint">将框选画面复制到剪贴板</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">将包含译文的画面复制到剪贴板。&#x0A;如需截取原图，请先点击“{0}”。</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">将原文画面复制到剪贴板</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">自动翻译、截图后自动关闭、保存截图等设置</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">互换原文与译文语言</sys:String>
     <sys:String x:Key="S.Toolbar.Close">结束截图翻译</sys:String>
