@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        Title="{DynamicResource S.Window.RealtimeControl}"
         WindowStyle="None"
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"

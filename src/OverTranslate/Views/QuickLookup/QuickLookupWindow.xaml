@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OverTranslate.Views.Controls"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
+        Title="{DynamicResource S.Window.QuickLookup}"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"

@@ -21,6 +21,24 @@
     <sys:String x:Key="S.Common.SearchLanguage">Search languages</sys:String>
     <sys:String x:Key="S.Common.SearchNoMatch">No matching language</sys:String>
 
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">Realtime translation · Block {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">Realtime translation · Control bar</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">Realtime translation · Arrow button</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">Realtime translation · Region selection</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">Realtime translation · Translation settings</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">Realtime translation · Appearance</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">Realtime translation · Saved block layouts</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">Realtime translation · Modes</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">Screen capture · Region selection</sys:String>
+    <sys:String x:Key="S.Window.Overlay">Screen capture · Translation overlay</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">Screen capture · Toolbar</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">Screen capture · Annotation tools</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">Screen capture · Annotation text editor</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">Quick lookup</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">In-place translation · Status</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">System tray menu</sys:String>
+
     <!-- ── Shell window ── -->
     <sys:String x:Key="S.Shell.About">About</sys:String>
     <sys:String x:Key="S.Shell.QuickTools">Quick tools</sys:String>

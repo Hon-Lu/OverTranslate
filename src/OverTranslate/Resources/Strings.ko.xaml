@@ -22,6 +22,24 @@
     <sys:String x:Key="S.Common.SearchLanguage">언어 검색</sys:String>
     <sys:String x:Key="S.Common.SearchNoMatch">일치하는 언어가 없습니다</sys:String>
 
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">실시간 번역 · 번역문 블록 {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">실시간 번역 · 제어 막대</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">실시간 번역 · 화살표 버튼</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">실시간 번역 · 영역 선택</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">실시간 번역 · 번역 설정</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">실시간 번역 · 표시 모양</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">실시간 번역 · 저장한 번역 영역</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">실시간 번역 · 모드</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">캡처 번역 · 영역 선택</sys:String>
+    <sys:String x:Key="S.Window.Overlay">캡처 번역 · 번역문</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">캡처 번역 · 도구 모음</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">캡처 번역 · 주석 도구</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">캡처 번역 · 주석 텍스트 편집</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">팝업 번역</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">대치 번역 · 상태</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">시스템 트레이 메뉴</sys:String>
+
     <!-- ── Shell window ── -->
     <sys:String x:Key="S.Shell.About">정보</sys:String>
     <sys:String x:Key="S.Shell.QuickTools">빠른 도구</sys:String>

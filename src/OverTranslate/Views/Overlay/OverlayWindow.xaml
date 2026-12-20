@@ -1,6 +1,7 @@
 <Window x:Class="OverTranslate.Views.Overlay.OverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource S.Window.Overlay}"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"

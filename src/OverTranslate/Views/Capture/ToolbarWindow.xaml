@@ -4,6 +4,7 @@
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
         xmlns:local="clr-namespace:OverTranslate.Views.Capture"
         xmlns:vc="clr-namespace:OverTranslate.Views.Controls"
+        Title="{DynamicResource S.Window.Toolbar}"
         WindowStyle="None"
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"

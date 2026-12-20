@@ -24,6 +24,24 @@
     <sys:String x:Key="S.Common.SearchLanguage">Поиск языка</sys:String>
     <sys:String x:Key="S.Common.SearchNoMatch">Язык не найден</sys:String>
 
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">Перевод в реальном времени · Область {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">Перевод в реальном времени · Панель управления</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">Перевод в реальном времени · Кнопка-стрелка</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">Перевод в реальном времени · Выбор областей</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">Перевод в реальном времени · Настройки перевода</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">Перевод в реальном времени · Внешний вид</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">Перевод в реальном времени · Сохранённые области</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">Перевод в реальном времени · Режимы</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">Перевод снимка экрана · Выбор области</sys:String>
+    <sys:String x:Key="S.Window.Overlay">Перевод снимка экрана · Текст перевода</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">Перевод снимка экрана · Панель инструментов</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">Перевод снимка экрана · Инструменты разметки</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">Перевод снимка экрана · Редактор текста разметки</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">Всплывающий перевод</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">Перевод с заменой · Состояние</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">Меню в области уведомлений</sys:String>
+
     <!-- ── Shell window ── -->
     <sys:String x:Key="S.Shell.About">О программе</sys:String>
     <sys:String x:Key="S.Shell.QuickTools">Быстрые инструменты</sys:String>
