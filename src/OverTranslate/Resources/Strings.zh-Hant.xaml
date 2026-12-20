@@ -524,7 +524,7 @@
     <sys:String x:Key="S.Realtime.Obs.WindowHint">請選擇對應的區塊編號，此處以區塊 1 為例。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">擷取方式</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">新版 (WGC)</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.MethodHint">舊版 Windows 也請選這項。「自動」可能選到 BitBlt。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">使用「自動」或 BitBlt 可能無法顯示譯文。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Instruction">若 OBS 無法正常顯示譯文，請勾選下方選項，並重新啟動即時翻譯。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS 視窗擷取相容模式（舊版 Windows 專用）</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">選擇要擷取的螢幕。</sys:String>
