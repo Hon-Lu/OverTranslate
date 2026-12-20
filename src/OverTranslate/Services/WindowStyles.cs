@@ -42,6 +42,8 @@ internal static class WindowStyles
     /// </summary>
     public static void ApplyNoActivate(Window window) => Add(window, WS_EX_NOACTIVATE);
 
+    public static bool IsNoActivate(IntPtr hwnd) => (GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) != 0;
+
     /// <summary>
     /// Turns <see cref="ApplyNoActivate"/> off or back on, for a window that takes the keyboard only
     /// for as long as something on it is being typed into: Windows will not hand the foreground to a

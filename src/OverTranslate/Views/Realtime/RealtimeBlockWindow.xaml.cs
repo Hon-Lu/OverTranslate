@@ -348,9 +348,11 @@ public partial class RealtimeBlockWindow : Window
         base.OnSourceInitialized(e);
         LocalizationService.LanguageChanged += OnLanguageChanged;
 
-        // Click-through so clicks reach the application being watched, NoActivate so appearing over
-        // a game never takes its focus — the block has to be furniture, not a window.
-        WindowStyles.ApplyClickThrough(this, noActivate: true);
+        // Older Windows rejects WS_EX_NOACTIVATE in CreateForWindow (#486). Only
+        // drop it if we can also prevent activation when the source disappears.
+        var needsWorkaround = Environment.OSVersion.Version.Build is >= 18362 and <= 22631;
+        var guarded = needsWorkaround && RealtimeBlockActivation.TryInstall(this);
+        WindowStyles.ApplyClickThrough(this, noActivate: !guarded);
 
         // Before the DPI is read in Loaded: pinning settles which monitor the window belongs to.
         ScreenGeometry.PinPhysicalBounds(this, _displayBounds);

@@ -16,7 +16,7 @@ namespace OverTranslate.Services;
 /// covered — it calls <c>Activate()</c>, because the user is about to draw on it.
 ///
 /// The realtime layers cannot do that. They sit over a game or a video and must not take its input,
-/// so they carry WS_EX_NOACTIVATE and are never activated. The cost is that they enter the band
+/// so they are shown without activation. The cost is that they enter the band
 /// where they were put and never move up again: anything topmost that gets activated afterwards —
 /// a chat overlay, a capture tool, another utility — goes above them and stays there.
 ///
