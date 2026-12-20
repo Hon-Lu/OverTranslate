@@ -173,6 +173,9 @@ public class RealtimeSettings
     /// <summary>Which of the two capture sources the user last chose. Step 1 on the page.</summary>
     public RealtimeCaptureMode CaptureMode { get; set; } = RealtimeCaptureMode.Screen;
 
+    /// <summary>Opt in to a single monitor-sized translation layer for OBS window capture.</summary>
+    public bool ObsOverlayEnabled { get; set; }
+
     /// <summary>
     /// The monitor last used in <see cref="RealtimeCaptureMode.Screen"/>, by device name.
     /// </summary>

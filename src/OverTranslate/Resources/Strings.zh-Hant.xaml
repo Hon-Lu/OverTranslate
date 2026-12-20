@@ -24,6 +24,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">找不到符合的語言</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">即時譯文 · 區塊 {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">即時翻譯 · 控制列</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">即時翻譯 · 箭頭按鈕</sys:String>
@@ -503,6 +504,13 @@
     <sys:String x:Key="S.Realtime.NeedOneBlock">請先拖曳建立至少一個區塊</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceLost">被翻譯的視窗已關閉，即時翻譯已停止</sys:String>
     <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">這台機器無法用「螢幕擷取」做即時翻譯。請改用「視窗擷取」，選擇要翻譯的那個視窗</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlay">合併譯文供 OBS 擷取</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlayHint">開始翻譯後，所有區塊共用一個與螢幕同大的透明視窗。控制列和區塊標記不會入鏡。</sys:String>
+    <sys:String x:Key="S.Realtime.ObsSource">OBS 視窗擷取</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMethod">擷取方式</sys:String>
+    <sys:String x:Key="S.Realtime.ObsWgc">新版 (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.ObsPriority">視窗匹配優先度</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMatchTitle">視窗標題必須相符</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreen">螢幕擷取</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceWindow">視窗擷取</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">擷取完整螢幕畫面上的所有內容。</sys:String>

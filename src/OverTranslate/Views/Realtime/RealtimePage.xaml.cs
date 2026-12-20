@@ -251,6 +251,7 @@ public partial class RealtimePage : UserControl
         // Before the restore below, which needs to know whether the saved mode is one this machine
         // can still honour.
         ApplyCaptureCapability();
+        ObsOverlayToggle.IsChecked = settings.Realtime.ObsOverlayEnabled;
 
         // Restored, unlike the screen and the window it implies, because it is the one part of the
         // arrangement that is a habit rather than a fact about this sitting: someone who watches a
@@ -462,6 +463,9 @@ public partial class RealtimePage : UserControl
 
     /// <summary>Whether the user has asked for one window rather than the whole screen.</summary>
     private bool WindowMode => WindowModeRadio.IsChecked == true;
+
+    private void ObsOverlayToggle_Click(object sender, RoutedEventArgs e) =>
+        SaveTranslationPreference(settings => settings.Realtime.ObsOverlayEnabled = ObsOverlayToggle.IsChecked == true);
 
     private void CaptureModeRadio_Checked(object sender, RoutedEventArgs e)
     {
@@ -1256,6 +1260,7 @@ public partial class RealtimePage : UserControl
         TgtLangBox.IsEnabled = !active;
         ProviderBox.IsEnabled = !active;
         ScreenBox.IsEnabled = !active;
+        ObsOverlayToggle.IsEnabled = !active;
         // Nothing can start without a source language, so the button says so by being unavailable
         // rather than by refusing after the fact, and the field keeps its prompt until answered.
         var hasSource = SrcLangBox.SelectedValue is string;

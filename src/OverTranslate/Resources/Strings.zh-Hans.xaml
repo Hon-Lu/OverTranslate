@@ -22,6 +22,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">找不到匹配的语言</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">实时译文 · 区块 {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">实时翻译 · 控制栏</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">实时翻译 · 箭头按钮</sys:String>
@@ -484,6 +485,13 @@
     <sys:String x:Key="S.Realtime.NeedOneBlock">请先拖动创建至少一个区块</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceLost">被翻译的窗口已关闭，实时翻译已停止</sys:String>
     <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">这台机器无法用“屏幕捕获”做实时翻译。请改用“窗口捕获”，选择要翻译的那个窗口</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlay">合并译文供 OBS 采集</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlayHint">开始翻译后，所有区域共用一个与屏幕同大的透明窗口。控制栏和区域标记不会被采集。</sys:String>
+    <sys:String x:Key="S.Realtime.ObsSource">OBS 窗口采集</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMethod">采集方式</sys:String>
+    <sys:String x:Key="S.Realtime.ObsWgc">新版 (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.ObsPriority">窗口匹配优先级</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMatchTitle">窗口标题必须匹配</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreen">屏幕捕获</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceWindow">窗口捕获</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">捕获整个屏幕画面上的所有内容。</sys:String>

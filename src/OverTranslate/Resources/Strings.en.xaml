@@ -22,6 +22,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">No matching language</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">Realtime translation · Block {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">Realtime translation · Control bar</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">Realtime translation · Arrow button</sys:String>
@@ -484,6 +485,13 @@
     <sys:String x:Key="S.Realtime.NeedOneBlock">Drag to create at least one block first</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceLost">The window being translated has closed — realtime translation stopped</sys:String>
     <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">This system cannot read the whole screen for realtime translation. Switch to One window and pick the window you want translated</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlay">Combine translations for OBS</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlayHint">When translation starts, all blocks share one screen-sized transparent window. Controls and block labels stay out of the capture.</sys:String>
+    <sys:String x:Key="S.Realtime.ObsSource">OBS Window Capture</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMethod">Capture Method</sys:String>
+    <sys:String x:Key="S.Realtime.ObsWgc">Modern (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.ObsPriority">Window Match Priority</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMatchTitle">Window title must match</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreen">Whole screen</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceWindow">One window</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">Everything on the screen.</sys:String>

@@ -10,11 +10,12 @@
         Focusable="False"
         IsHitTestVisible="False">
 
-    <!-- One window per watched block rather than a single desktop-spanning layer: a translucent
+    <!-- By default each watched block has its own window. A translucent
          window is composed in software, so redrawing a subtitle-sized surface a few times a minute
          costs nothing, while redrawing the whole desktop for the same change would not. Natural mode
          leans on that further — it refreshes only these small surfaces, so a repaired background can
-         follow video or game motion without a whole-screen overlay being redrawn behind it. -->
+         follow video or game motion without a whole-screen overlay being redrawn behind it.
+         OBS mode moves this grid into a shared window and keeps the marker separate. -->
     <Grid x:Name="Root">
         <!-- Every background is drawn before any text, so a line whose background overlaps the line
              above can never cover that line's words. Two overlapping backgrounds sitting on each

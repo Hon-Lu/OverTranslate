@@ -312,6 +312,8 @@ public partial class RealtimeControlWindow : Window
     /// </summary>
     public event EventHandler? AppearanceChanged;
 
+    internal bool ObsOverlayEnabled { get; init; }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -319,6 +321,7 @@ public partial class RealtimeControlWindow : Window
         // No WDA_EXCLUDEFROMCAPTURE here any more: this bar stays out of what the loop reads because
         // the capture backend leaves it out, not because the bar asked to be invisible (#105).
         WindowStyles.ApplyNoActivate(this);
+        if (ObsOverlayEnabled) WindowStyles.ApplyToolWindow(this);
 
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(OnWindowPosChanging);

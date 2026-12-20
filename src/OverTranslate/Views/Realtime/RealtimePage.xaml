@@ -247,6 +247,10 @@
                 <!-- ── 步驟 2：選擇畫面或視窗 ── -->
                 <Border Style="{StaticResource CardBorder}" Padding="16,14">
                     <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="200"/>
                             <ColumnDefinition Width="*"/>
@@ -387,6 +391,69 @@
                                            Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="16"/>
                             </StackPanel>
                         </StackPanel>
+
+                        <Border x:Name="ObsOverlayRow" Grid.Row="1" Grid.ColumnSpan="2"
+                                Style="{StaticResource ToggleRowBorder}" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="&#xE714;" Style="{StaticResource ToggleRowGlyph}"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource S.Realtime.ObsOverlay}" TextWrapping="Wrap"
+                                               FontFamily="{DynamicResource AppFont}" FontSize="{StaticResource AppFontSize}"
+                                               Foreground="{DynamicResource AppTextPrimary}"/>
+                                    <TextBlock Text="{DynamicResource S.Realtime.ObsOverlayHint}"
+                                               Style="{StaticResource FieldHint}" Margin="0,3,0,0"
+                                               TextWrapping="Wrap" LineHeight="17"/>
+                                </StackPanel>
+                                <CheckBox x:Name="ObsOverlayToggle" Grid.Column="2" Margin="14,0,0,0"
+                                          Style="{StaticResource ToggleSwitch}" Click="ObsOverlayToggle_Click"
+                                          AutomationProperties.Name="{DynamicResource S.Realtime.ObsOverlay}"/>
+                                <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ObsOverlayToggle}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.Resources>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+                                            <Setter Property="Margin" Value="0,2,12,2"/>
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                        </Style>
+                                    </Grid.Resources>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MaxWidth="190"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{DynamicResource S.Realtime.ObsSource}"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource S.Window.RealtimeObs}"
+                                               Foreground="{DynamicResource AppAccent}" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource S.Realtime.ObsMethod}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource S.Realtime.ObsWgc}"
+                                               Foreground="{DynamicResource AppTextPrimary}"/>
+                                    <TextBlock Grid.Row="2" Text="{DynamicResource S.Realtime.ObsPriority}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource S.Realtime.ObsMatchTitle}"
+                                               Foreground="{DynamicResource AppTextPrimary}"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
                     </Grid>
                 </Border>
 

@@ -100,6 +100,7 @@ internal sealed class RealtimeSessionController
     private Window? _hiddenShell;
 
     private readonly Dictionary<int, RealtimeBlockWindow> _blockWindows = [];
+    private RealtimeObsWindow? _obsWindow;
     // Every window this session draws, as handles, for a capture backend that has to leave them out
     // of its frames — see RefreshOverlayHandles. Written on the UI thread, read on the polling one.
     private IReadOnlyList<IntPtr> _overlayHandles = [];
@@ -259,6 +260,7 @@ internal sealed class RealtimeSessionController
         // The control bar last, so it ends up above the block layers it may overlap. A block put
         // away by UpdateBlockVisibility is left where it is: raising it is what used to keep it
         // over the window that had covered its source.
+        if (_obsWindow is { IsVisible: true } obs) Raise(obs);
         foreach (var block in _blockWindows.Values)
             if (block.IsVisible) Raise(block);
         if (_edit is { } edit) Raise(edit);
@@ -433,11 +435,12 @@ internal sealed class RealtimeSessionController
         if (_request is not { CaptureMode: Models.RealtimeCaptureMode.Window } request) return;
 
         var view = SourceWindowCoverage.Look(request.SourceWindow);
+        _obsWindow?.SetSuppressed(view.Hidden);
 
         foreach (var (id, window) in _blockWindows)
         {
             var show = !view.Hidden;
-            if (show != window.IsVisible)
+            if ((_obsWindow is null || window.HasMarker) && show != window.IsVisible)
             {
                 window.Visibility = show ? Visibility.Visible : Visibility.Hidden;
                 Log.Debug("Realtime block {Id} {State}: source {Source}", id, show ? "shown" : "hidden",
@@ -537,7 +540,12 @@ internal sealed class RealtimeSessionController
         _session.FailureChanged += OnFailureChanged;
         _session.BusyChanged += OnBusyChanged;
 
-        var control = new RealtimeControlWindow(request.ScreenBounds);
+        // Only the opt-in path pays for a monitor-sized translucent surface. The same
+        // window stays alive across pauses, language changes and trips back to the editor.
+        if (SettingsService.Instance.Current.Realtime.ObsOverlayEnabled)
+            _obsWindow = new RealtimeObsWindow(request.ScreenBounds);
+
+        var control = new RealtimeControlWindow(request.ScreenBounds) { ObsOverlayEnabled = _obsWindow is not null };
         control.StartRequested += (_, _) => StartTranslating();
         control.EditRequested += (_, _) => EnterEditMode();
         control.CloseRequested += (_, _) => Stop();
@@ -981,7 +989,9 @@ internal sealed class RealtimeSessionController
     {
         if (!IsActive) return;
 
-        foreach (var block in _blockWindows.Values) AlwaysOnTop.Reassert(block);
+        if (_obsWindow is { IsVisible: true } obs) AlwaysOnTop.Reassert(obs);
+        foreach (var block in _blockWindows.Values)
+            if (block.IsVisible) AlwaysOnTop.Reassert(block);
         if (_edit is { } edit) AlwaysOnTop.Reassert(edit);
         if (_control is { } control)
         {
@@ -1131,7 +1141,8 @@ internal sealed class RealtimeSessionController
 
         // One wait for the composition rather than one per window: they go together, and the user is
         // holding a shortcut waiting for the screen to freeze.
-        List<Window> layers = [.. _blockWindows.Values];
+        List<Window> layers = [.. _blockWindows.Values.Where(block => block.IsVisible)];
+        if (_obsWindow is { } obs && !obs.CloakForCapture()) layers.Add(obs);
         layers.Add(control);
         // The docked bar's handle goes with it: the capture is of the screen, and would freeze it in.
         if (control.DockHandle is { IsVisible: true } handle) layers.Add(handle);
@@ -1167,8 +1178,14 @@ internal sealed class RealtimeSessionController
         // Re-asserted as they come back rather than left to the timer's next tick: the capture was
         // topmost too, and a second of the bar sitting under whatever it left behind reads as the
         // session having been lost.
+        if (_obsWindow is { } obs)
+        {
+            obs.RestoreAfterCapture();
+            AlwaysOnTop.Reassert(obs);
+        }
         foreach (var block in _blockWindows.Values)
         {
+            if (_obsWindow is not null && !block.HasMarker) continue;
             block.Show();
             AlwaysOnTop.Reassert(block);
         }
@@ -1179,6 +1196,7 @@ internal sealed class RealtimeSessionController
         _stayOnTop.Start();
 
         if (interlude.PauseWatching) TogglePause();
+        if (_obsWindow is not null) UpdateBlockVisibility();
 
         Log.Info("Realtime session restored after a capture (resumed by the capture: {Resumed})",
             interlude.PauseWatching);
@@ -1228,8 +1246,11 @@ internal sealed class RealtimeSessionController
         CloseBlockWindows();
         CloseEditWindow();
 
+        CloseWindow(_obsWindow, nameof(RealtimeObsWindow));
+        _obsWindow = null;
         CloseWindow(_control, nameof(RealtimeControlWindow));
         _control = null;
+        RefreshOverlayHandles();
 
         // Kept before the working copy is dropped — see RememberedBlocks for why this one thing
         // outlives the session while everything else here is torn down.
@@ -1290,6 +1311,8 @@ internal sealed class RealtimeSessionController
             settings.Current.Realtime.TextOrientation,
             RealtimeProfileEditing.Choices(settings.Current.Realtime.Profiles),
             _compareDisplay);
+        if (_obsWindow is not null)
+            edit.SourceInitialized += (_, _) => WindowStyles.ApplyToolWindow(edit);
         edit.BlocksChanged += (_, _) =>
         {
             var before = _blocks;
@@ -1469,6 +1492,7 @@ internal sealed class RealtimeSessionController
     /// </remarks>
     private void ShowBlockWindows(RealtimeStartRequest request, IReadOnlyList<RealtimeRegion> regions)
     {
+        if (_obsWindow is { IsVisible: false }) _obsWindow.Show();
         var copies = _compareDisplay ? CompareLocations(request) : null;
 
         // Resolved before the overlays are shown. They are click-through and belong to this process,
@@ -1489,7 +1513,8 @@ internal sealed class RealtimeSessionController
             // never draws for a frame.
             window.SetTranslationHidden(_hiding.Hidden);
             _blockWindows[region.Id] = window;
-            window.Show();
+            if (_obsWindow is null) window.Show();
+            else _obsWindow.Add(window);
         }
         // Built again under an open 模式 panel (a language change, 原文對照): named again.
         ShowMarkers();
@@ -1879,6 +1904,9 @@ internal sealed class RealtimeSessionController
             window.SetMarker(
                 shown ? LocalizationService.Format("S.Realtime.BlockNumber", id + 1) : null,
                 id == _markedBlock);
+
+        // In combined mode the individual HWNDs are created only when first marking.
+        if (_obsWindow is not null && shown) RefreshOverlayHandles();
     }
 
     /// <summary>
@@ -2087,6 +2115,7 @@ internal sealed class RealtimeSessionController
     {
         var handles = new List<IntPtr>();
 
+        AddHandle(handles, _obsWindow);
         foreach (var id in _blockWindows.Keys.Order())
             AddHandle(handles, _blockWindows[id]);
 
@@ -2367,6 +2396,7 @@ internal sealed class RealtimeSessionController
         foreach (var window in _blockWindows.Values)
             CloseWindow(window, nameof(RealtimeBlockWindow));
         _blockWindows.Clear();
+        _obsWindow?.Clear();
         _shownLines.Clear();
         RefreshOverlayHandles();
     }

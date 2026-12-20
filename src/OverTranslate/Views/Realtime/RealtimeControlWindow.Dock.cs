@@ -426,6 +426,8 @@ public partial class RealtimeControlWindow
         if (_handle is null)
         {
             var handle = new RealtimeDockHandleWindow();
+            if (ObsOverlayEnabled)
+                handle.SourceInitialized += (_, _) => WindowStyles.ApplyToolWindow(handle);
 
             // Owned by the bar, which has been shown by now: it goes up with the bar whenever the
             // session puts the bar back on top, and the session leaves it out of what it raises as

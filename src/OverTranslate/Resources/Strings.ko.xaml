@@ -23,6 +23,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">일치하는 언어가 없습니다</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">실시간 번역 · 번역문 블록 {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">실시간 번역 · 제어 막대</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">실시간 번역 · 화살표 버튼</sys:String>
@@ -488,6 +489,13 @@
     <sys:String x:Key="S.Realtime.NeedOneBlock">드래그해서 블록을 하나 이상 먼저 만드세요</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceLost">번역하던 창이 닫혀 실시간 번역을 중지했습니다</sys:String>
     <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">이 환경에서는 ‘전체 화면’으로 실시간 번역을 할 수 없습니다. ‘창 지정’으로 바꾸고 번역할 창을 선택하세요</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlay">OBS용 번역문 합치기</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlayHint">번역을 시작하면 모든 블록의 번역문을 화면 크기의 투명한 창 하나에 표시합니다. 제어 막대와 블록 번호는 캡처되지 않습니다.</sys:String>
+    <sys:String x:Key="S.Realtime.ObsSource">OBS 윈도우 캡쳐</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMethod">캡쳐 방식</sys:String>
+    <sys:String x:Key="S.Realtime.ObsWgc">신식 (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.ObsPriority">윈도우 일치 우선순위</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMatchTitle">제목이 일치하는 창 찾기</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreen">전체 화면</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceWindow">창 지정</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">화면에 보이는 모든 내용을 가져옵니다.</sys:String>

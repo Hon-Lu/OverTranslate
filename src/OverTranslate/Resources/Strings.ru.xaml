@@ -25,6 +25,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">Язык не найден</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">Перевод в реальном времени · Область {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">Перевод в реальном времени · Панель управления</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">Перевод в реальном времени · Кнопка-стрелка</sys:String>
@@ -481,6 +482,13 @@
     <sys:String x:Key="S.Realtime.NeedOneBlock">Сначала выделите мышью хотя бы одну область</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceLost">Переводимое окно закрыто — перевод в реальном времени остановлен</sys:String>
     <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">Эта система не может считывать весь экран для перевода в реальном времени. Выберите «Одно окно» и укажите окно, которое нужно переводить</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlay">Объединять переводы для OBS</sys:String>
+    <sys:String x:Key="S.Realtime.ObsOverlayHint">После запуска перевода все блоки появятся в одном прозрачном окне размером с экран. Панель управления и номера блоков в кадр не попадут.</sys:String>
+    <sys:String x:Key="S.Realtime.ObsSource">Захват окна в OBS</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMethod">Способ захвата</sys:String>
+    <sys:String x:Key="S.Realtime.ObsWgc">Современный (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.ObsPriority">Приоритет подбора окна</sys:String>
+    <sys:String x:Key="S.Realtime.ObsMatchTitle">Заголовок окна должен совпадать</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreen">Весь экран</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceWindow">Одно окно</sys:String>
     <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">Все, что есть на экране.</sys:String>
