@@ -115,7 +115,8 @@ internal readonly record struct RealtimeQuickStart(RealtimeStartRequest? Request
             NaturalBackground: false,
             SampleSourceTextColor: false,
             captureMode,
-            sourceWindow);
+            sourceWindow,
+            ObsWindowCaptureCompatibility: settings.Realtime.ObsWindowCaptureCompatibility);
         return WithAppearance(request, settings.Realtime);
     }
 

@@ -497,6 +497,17 @@
     <sys:String x:Key="S.Realtime.Step2Label">Step 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">Choose the screen or window</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">Name the screen or window to read, following the choice above.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Help">No translation in OBS?</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">OBS compatibility mode is on</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Title">Set up Window Capture in OBS</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Intro">Start realtime translation, then add or edit a Window Capture source in OBS.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Window">Window</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">Choose the block to capture. Block 1 is shown here as an example.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Method">Capture Method</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Wgc">Modern (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">Use this even on older versions of Windows. Automatic may select BitBlt.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">If OBS still doesn't show the translation correctly, check the box below and restart realtime translation.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS Window Capture compatibility mode (older versions of Windows only)</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">Choose the screen to read.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">Choose the window to read.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">Choose a window</sys:String>

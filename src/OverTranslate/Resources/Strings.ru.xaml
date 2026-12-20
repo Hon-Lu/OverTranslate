@@ -494,6 +494,17 @@
     <sys:String x:Key="S.Realtime.Step2Label">Шаг 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">Экран или окно</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">Укажите экран или окно в соответствии с выбором выше.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Help">В OBS не видно перевода?</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">Режим совместимости с OBS включён</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Title">Настройка OBS</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Intro">Запустите перевод в реальном времени. В OBS добавьте источник «Захват окна» или откройте его свойства.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Window">Окно</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">Выберите нужную область по номеру. Здесь показана область 1.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Method">Способ захвата</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Wgc">Современный (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">Выберите этот способ даже в старых версиях Windows. В режиме «Автоматический» OBS может выбрать BitBlt.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">Если перевод в OBS отображается некорректно, установите флажок ниже и перезапустите перевод в реальном времени.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">Режим совместимости с «Захватом окна» OBS (только для старых версий Windows)</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">Выберите экран для считывания.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">Выберите окно для считывания.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">Выберите окно</sys:String>
