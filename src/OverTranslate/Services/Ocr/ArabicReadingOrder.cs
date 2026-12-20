@@ -19,9 +19,14 @@ internal static partial class ArabicReadingOrder
     [GeneratedRegex(@"(?<=\d)(?: +/ *|/ +)(?=\d)", RegexOptions.CultureInvariant)]
     private static partial Regex SpacedSlash();
 
+    // Arabic-Indic digits surrounding a spaced slash form two RTL groups
+    // even without a label. A tight fraction stays one forward run.
+    [GeneratedRegex(@"\A[٠-٩]+ +/ +[٠-٩]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex StandaloneCounter();
+
     internal static string Decode(string visual)
     {
-        if (!HasArabicLetter(visual)) return visual;
+        if (!HasArabicLetter(visual) && !StandaloneCounter().IsMatch(visual)) return visual;
 
         // Reverse labels, keeping the dictionary’s supplementary symbols intact.
         // The model also emitted combining marks in reverse order.

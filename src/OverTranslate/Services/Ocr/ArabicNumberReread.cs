@@ -10,6 +10,9 @@ namespace OverTranslate.Services.Ocr;
 /// </summary>
 internal static class ArabicNumberReread
 {
+    internal const float MinConfidence = 0.73f;
+    private const double CounterContrast = 0.6;
+
     internal static bool IsDigit(char c) => c is >= '٠' and <= '٩';
 
     // Gaps between digits (especially two zeros) can be as wide as a word space.
@@ -40,9 +43,43 @@ internal static class ArabicNumberReread
 
     internal static bool IsNumber(string s) => s.Any(IsDigit) && s.All(IsNumeric);
 
-    internal static TextLine? Read(TextRecognizer recognizer, SKBitmap piece, string original)
+    // A slash can vanish even when both values were read. Look for a
+    // separated rising stroke and account for every digit on the line.
+    internal static TextLine? ReadCounter(SKBitmap piece, string original, float confidence) =>
+        AsLine(SpacedCounter(Measure(piece, CounterContrast), original), confidence);
+
+    private static string? SpacedCounter(List<Glyph> glyphs, string text)
+    {
+        if (glyphs.Count is < 3 or > 12 || !text.All(c => IsDigit(c) || c is ' ' or '/')) return null;
+        string compact = text.Replace(" ", "");
+        int height = glyphs.Max(g => g.Bottom) - glyphs.Min(g => g.Top) + 1;
+        int slash = glyphs.FindIndex(g => g.Slash);
+        if (slash < 0 || !HasSideGaps(glyphs, slash, height) || glyphs[slash].Bottom - glyphs[slash].Top < height * 0.7 ||
+            slash != glyphs.FindLastIndex(g => g.Slash)) return null;
+        if (compact.Length + 1 == glyphs.Count && !compact.Contains('/'))
+            compact = compact.Insert(slash, "/");
+        if (compact.Length != glyphs.Count || compact[slash] != '/' || compact.LastIndexOf('/') != compact.IndexOf('/'))
+            return null;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            var g = glyphs[i];
+            int h = g.Bottom - g.Top + 1;
+            if (g.Gap >= height * 0.22 || (compact[i] == '٠' ? h > height * 0.52 : h * 3 < height))
+                return null;
+        }
+        return compact.Replace("/", " / ");
+    }
+
+    internal static TextLine? Read(TextRecognizer recognizer, SKBitmap piece, string original, float originalScore)
     {
         var glyphs = Measure(piece);
+        // The soft edges of two digits may overlap. Use a higher contrast
+        // projection only to verify counters, keeping faint zeros elsewhere.
+        List<Glyph>? counter = null;
+        string? Counter(string text) => SpacedCounter(counter ??= Measure(piece, CounterContrast), text);
+
+        if (glyphs.Any(g => g.Slash) && Counter(original) is { } spaced && spaced != original)
+            return AsLine(spaced, originalScore);
         if (glyphs.Count is < 2 or > 12 || glyphs.Count <= original.Count(c => c != ' '))
             return null;
 
@@ -63,8 +100,9 @@ internal static class ArabicNumberReread
         if (!original.Contains('/') && result.Chars is { } chars && chars.Contains("/") && result.CharScores![0] < 0.88f)
         {
             var check = RecognizerLines.Read(recognizer, [strip])[0];
-            if (!chars.Where(c => c != " ").SequenceEqual((check.Chars ?? []).Where(c => c != " ")))
-                return null;
+            string other = string.Concat(check.Chars ?? []);
+            string value = string.Concat(chars);
+            if (value.Replace(" ", "") != other.Replace(" ", "") && Counter(other) != value) return null;
         }
         return result;
 
@@ -75,18 +113,34 @@ internal static class ArabicNumberReread
             if (line.CharScores is not { Length: > 0 } scores || line.Chars?.Length != scores.Length)
                 return null;
             float confidence = scores.Average();
-            var text = Restore(original, string.Concat(line.Chars).Trim(), glyphs, confidence);
+            var candidate = string.Concat(line.Chars).Trim();
+            if (confidence >= 0.8f && candidate.Contains('/') && Retains(original, candidate) &&
+                Counter(candidate) is { } verified) return AsLine(verified, confidence);
+            var text = Restore(original, candidate, glyphs, confidence);
             return AsLine(text, confidence);
         }
     }
 
     // Even a confident isolated reading can flatten ١١:٠٠ to ١١٠٠.
     // Account for every visible symbol before inserting a whole new value.
-    internal static TextLine? ConfirmMissing(SKBitmap piece, string candidate, float confidence)
+    internal static TextLine? ConfirmMissing(SKBitmap piece, string candidate, float confidence,
+        TextRecognizer? verify = null)
     {
         var glyphs = Measure(piece);
         if (glyphs.Count is < 2 or > 12) return null;
-        return AsLine(Restore(candidate, candidate, glyphs, confidence), confidence);
+        var value = Restore(candidate, candidate, glyphs, confidence);
+        if (verify is not null)
+        {
+            // Only accept a weak reading if the ink needs no extra symbols
+            // and a tighter crop independently gives exactly the same digits.
+            using var strip = new SKBitmap();
+            if (value != candidate || !ArabicWordReread.TrimRows(piece, strip) || strip.Height == piece.Height)
+                return null;
+            var check = RecognizerLines.Read(verify, [strip])[0];
+            if (check.CharScores is not { Length: > 0 } scores || scores.Average() < MinConfidence ||
+                string.Concat(check.Chars ?? []).Trim() != candidate) return null;
+        }
+        return AsLine(value, confidence);
     }
 
     private static TextLine? AsLine(string? text, float confidence) => text is null ? null : new TextLine
@@ -95,7 +149,7 @@ internal static class ArabicNumberReread
         CharScores = Enumerable.Repeat(confidence, text.Length).ToArray(),
     };
 
-    internal readonly record struct Glyph(int Left, int Right, int Top, int Bottom, int Gap);
+    internal readonly record struct Glyph(int Left, int Right, int Top, int Bottom, int Gap, bool Slash = false);
 
     private static bool HasSideGaps(List<Glyph> glyphs, int i, int height) =>
         i > 0 && i + 1 < glyphs.Count && glyphs[i].Left - glyphs[i - 1].Right > height * 0.32 &&
@@ -120,7 +174,7 @@ internal static class ArabicNumberReread
     // the digits the line did see are still there in the same order.
     internal static string? Restore(string original, string candidate, List<Glyph> glyphs, float confidence)
     {
-        if (confidence < 0.73f || !IsNumber(candidate) || !IsNumber(original)) return null;
+        if (confidence < MinConfidence || !IsNumber(candidate) || !IsNumber(original)) return null;
         int top = glyphs.Min(g => g.Top);
         int height = glyphs.Max(g => g.Bottom) - top + 1;
         string read = candidate.Replace(" ", "");
@@ -160,15 +214,20 @@ internal static class ArabicNumberReread
         if (read.Contains('/') && !original.Contains('/') && confidence < 0.8f) return null;
         var result = text.ToString();
         if (result.Count(IsDigit) < 2) return null;
+        return Retains(original, result) ? result : null;
+    }
+
+    private static bool Retains(string original, string result)
+    {
         int pos = 0;
         foreach (char c in original)
         {
             if (c == ' ') continue;
             pos = result.IndexOf(c, pos);
-            if (pos < 0) return null;
+            if (pos < 0) return false;
             pos++;
         }
-        return result;
+        return true;
     }
 
     // The colon between a value and its Arabic label often falls on the
@@ -186,8 +245,9 @@ internal static class ArabicNumberReread
             ink >= 2 && ink <= height * 0.35 && glyphs[1].Left > mark.Right + 1;
     }
 
-    private static List<Glyph> Measure(SKBitmap piece)
+    private static List<Glyph> Measure(SKBitmap piece, double threshold = 0.48)
     {
+        if (piece.ColorType is not (SKColorType.Bgra8888 or SKColorType.Rgba8888)) return [];
         int w = piece.Width, h = piece.Height;
         var pixels = piece.GetPixelSpan();
         int gray = 0, darkest = 765, lightest = 0;
@@ -205,6 +265,7 @@ internal static class ArabicNumberReread
         bool lightInk = gray / (2 * w) < middle;
         var glyphs = new List<Glyph>();
         int left = -1, top = h, bottom = -1;
+        int leftTop = 0, rightBottom = 0;
         var rows = new bool[h];
         for (int x = 0; x <= w; x++)
         {
@@ -216,13 +277,18 @@ internal static class ArabicNumberReread
                     low = Math.Min(low, value);
                     high = Math.Max(high, value);
                 }
-            if (high - low >= Math.Max(120, (lightest - darkest) * 0.48))
+            if (high - low >= Math.Max(120, (lightest - darkest) * threshold))
             {
                 for (int y = 0; y < h; y++)
                 {
                     int value = Intensity(pixels, y * piece.RowBytes + x * 4);
                     if (lightInk ? value < middle : value > middle) continue;
-                    if (left < 0) left = x;
+                    if (left < 0)
+                    {
+                        left = x;
+                        leftTop = y;
+                    }
+                    rightBottom = y;
                     top = Math.Min(top, y);
                     bottom = Math.Max(bottom, y);
                     rows[y] = true;
@@ -239,7 +305,14 @@ internal static class ArabicNumberReread
                     Math.Abs(glyphs[^1].Top - top) <= 1 && bottom - top < (glyphs[^1].Bottom - glyphs[^1].Top) * 0.6)
                     glyphs[^1] = glyphs[^1] with { Right = x - 1 };
                 else
-                    glyphs.Add(new Glyph(left, x - 1, top, bottom, longest));
+                {
+                    int width = x - left, height = bottom - top + 1;
+                    // On a slash even the highest pixel in the left column
+                    // is lower than the lowest pixel in the right column.
+                    bool slash = height >= 7 && width >= 3 && width < height * 0.65 &&
+                        longest == 0 && leftTop - rightBottom > height * 0.25;
+                    glyphs.Add(new Glyph(left, x - 1, top, bottom, longest, slash));
+                }
                 Array.Clear(rows);
                 left = -1;
                 top = h;

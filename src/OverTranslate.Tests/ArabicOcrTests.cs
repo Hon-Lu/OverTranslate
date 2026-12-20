@@ -34,6 +34,12 @@ public class ArabicOcrTests
     [InlineData("𝑢 زمرلا", "الرمز 𝑢")]
     [InlineData("Press F5 to save!", "Press F5 to save!")]
     [InlineData("120 / 350", "120 / 350")]
+    [InlineData("٣٥٠ / ١٢٠", "١٢٠ / ٣٥٠")]
+    [InlineData("١٥ / ٤٥", "٤٥ / ١٥")]
+    [InlineData("٣٥٠/١٢٠", "٣٥٠/١٢٠")]
+    [InlineData("١٢ / ٠٨ / ٢٠٢٦", "١٢ / ٠٨ / ٢٠٢٦")]
+    [InlineData("١٢:٣٠", "١٢:٣٠")]
+    [InlineData("١٢ / 34", "١٢ / 34")]
     public void VisualLabelsAreDecodedOnce(string visual, string expected) =>
         Assert.Equal(expected, ArabicReadingOrder.Decode(visual));
 
@@ -171,6 +177,35 @@ public class ArabicOcrTests
         ];
         Assert.Null(ArabicNumberReread.Restore("٨٤", "٨١٤", counter, 0.91f));
         Assert.Equal("٨ / ٤", ArabicNumberReread.Restore("٨٤", "٨/٤", counter, 0.91f));
+    }
+
+    [Theory]
+    [InlineData("٣٤", 8, 8, 1, false, "٣ / ٤")]
+    [InlineData("٣/٤", 8, 8, 1, true, "٣ / ٤")]
+    [InlineData("٣٤", 8, 8, -1, false, null)] // Backslash
+    [InlineData("٣٤", 8, 8, 0, false, null)] // Vertical bar
+    [InlineData("٣/٤", 2, 2, 1, true, null)] // Tight fraction
+    [InlineData("٣٤", 8, 2, 1, false, null)]
+    [InlineData("٣٤", 2, 8, 1, false, null)]
+    [InlineData("٣١٤", 8, 8, 1, true, null)] // Never overwrite a digit
+    [InlineData("٣٠", 8, 8, 1, true, null)] // Full-height stroke cannot be zero
+    [InlineData("3/4", 8, 8, 1, true, null)]
+    public void CounterNeedsOneRisingStrokeAndTwoSeparatedValues(
+        string text, int left, int right, int slope, bool dark, string? expected)
+    {
+        using var piece = new SkiaSharp.SKBitmap(56, 24, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Opaque);
+        var ink = dark ? SkiaSharp.SKColors.White : SkiaSharp.SKColors.Black;
+        piece.Erase(dark ? SkiaSharp.SKColors.Black : SkiaSharp.SKColors.White);
+        piece.Erase(ink, new SkiaSharp.SKRectI(2, 4, 8, 20));
+        for (int y = 0; y < 16; y++)
+        {
+            int x = 8 + left + (slope > 0 ? (15 - y) / 3 : slope < 0 ? y / 3 : 2);
+            piece.Erase(ink, new SkiaSharp.SKRectI(x, 4 + y, x + 2, 5 + y));
+        }
+        int last = 15 + left + right;
+        piece.Erase(ink, new SkiaSharp.SKRectI(last, 4, last + 6, 20));
+        var line = ArabicNumberReread.ReadCounter(piece, text, 0.92f);
+        Assert.Equal(expected, line?.Chars is { } chars ? string.Concat(chars) : null);
     }
 
     [Fact]
@@ -371,6 +406,24 @@ public class ArabicOcrTests
         var live = await service.TryRecognizeAsync(image, "AR", primary, mode: RealtimeBlockMode.Auto);
         Assert.NotNull(live);
         Assert.Equal(text, Assert.Single(live).Text);
+    }
+
+    // #495. Fixed WPF pixels, digit substitution disabled. The detector
+    // crop changes with margins, so do not redraw with the machine's fonts.
+    [Theory]
+    [InlineData("mixed-counter.png", "لديك ١٢٠ / ٣٥٠ نقطة")]
+    [InlineData("standalone-counter.png", "١٢٠ / ٣٥٠")]
+    [InlineData("points.png", "لديك ١٢٠ نقطة")]
+    public async Task ArabicPack_RecoversIndicDigitsInBothFlows(string fixture, string expected)
+    {
+        using var image = new Bitmap(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Arabic", fixture));
+        using var service = new OcrService();
+        var (primary, _) = RealtimeDetectorSize.For(image.Width, image.Height, RealtimeBlockMode.Auto);
+        var capture = await service.RecognizeAsync(image, "AR");
+        var live = await service.TryRecognizeAsync(image, "AR", primary, mode: RealtimeBlockMode.Auto);
+        Assert.NotNull(live);
+        Assert.Equal(expected, Assert.Single(capture).Text);
+        Assert.Equal(expected, Assert.Single(live).Text);
     }
 
     // #485. A 19 px shift moves the same HUD across the detector grid.

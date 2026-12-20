@@ -13,10 +13,16 @@ internal static class ArabicTokenReread
     internal static TextLine? Read(TextRecognizer recognizer, SKBitmap crop, TextLine line,
         SKBitmap source, SKPointI[] points)
     {
+        float score = line.CharScores is { Length: > 0 } scores ? scores.Average() : 0;
+        // A standalone counter has no Arabic word to anchor a token reread.
+        // Recover only the separator, without another inference.
+        if (line.Chars is { Length: >= 2 and <= 15 } labels &&
+            labels.Any(s => s.Length == 1 && ArabicNumberReread.IsDigit(s[0])) && !labels.Any(IsArabicLetter))
+            return ArabicNumberReread.ReadCounter(crop, string.Concat(labels), score);
+
         // A tall line (calligraphy or stacked vowel marks) can shrink several
         // letters into a single recognition column at the model's fixed height.
         // Spend one wider reading only on weak results. Never lower the floor.
-        float score = line.CharScores is { Length: > 0 } scores ? scores.Average() : 0;
         if (score >= 0.82f) return ReadTokens(recognizer, crop, line);
 
         // Large compact lines are sensitive to the detector's varying margins.
@@ -171,7 +177,7 @@ internal static class ArabicTokenReread
             using var piece = new SKBitmap();
             if (!crop.ExtractSubset(piece, new SKRectI(x, 0, end, crop.Height))) continue;
             TextLine? word;
-            if (number) word = ArabicNumberReread.Read(recognizer, piece, old);
+            if (number) word = ArabicNumberReread.Read(recognizer, piece, old, localScore);
             else if (weak) word = ArabicWordReread.Read(recognizer, piece, old, localScore, lowest);
             else word = RecognizerLines.Read(recognizer, [piece])[0];
             if (word is null) continue;
@@ -192,7 +198,16 @@ internal static class ArabicTokenReread
                 again = retry;
                 confidence = again.Average();
             }
-            if (!number && !CanReplace(old, text, confidence))
+            if (IsMissingNumber(old, text))
+            {
+                bool verify = !CanReplace(old, text, confidence);
+                if (verify && (confidence < ArabicNumberReread.MinConfidence || ++attempts > MaxTokenAttempts))
+                    continue;
+                word = ArabicNumberReread.ConfirmMissing(piece, text, confidence, verify ? recognizer : null);
+                if (word?.Chars is null || word.CharScores is null) continue;
+                again = word.CharScores;
+            }
+            else if (!number && !CanReplace(old, text, confidence))
             {
                 if (!weak) continue;
                 if (!ArabicWordReread.CanRepair(old, text, localScore, confidence) &&
@@ -202,12 +217,6 @@ internal static class ArabicTokenReread
                 if (text.Length > old.Length && text.All(ArabicReadingOrder.IsLetter) &&
                     (last < chars.Length && chars[last] == word.Chars[^1] ||
                      first > 0 && chars[first - 1] == word.Chars[0])) continue;
-            }
-            if (!number && text.All(ArabicNumberReread.IsDigit))
-            {
-                word = ArabicNumberReread.ConfirmMissing(piece, text, confidence);
-                if (word?.Chars is null || word.CharScores is null) continue;
-                again = word.CharScores;
             }
 
             CopyUntil(first);
@@ -264,6 +273,9 @@ internal static class ArabicTokenReread
         }
     }
 
+    private static bool IsMissingNumber(string original, string candidate) =>
+        original.Length == 0 && candidate.Length is >= 2 and <= 12 && candidate.All(ArabicNumberReread.IsDigit);
+
     // Short isolated Arabic words can resemble Latin glyphs. Never overwrite a word
     // of three Arabic letters or change one complete number into a different one.
     internal static bool CanReplace(string original, string candidate, float confidence)
@@ -271,7 +283,7 @@ internal static class ArabicTokenReread
         // A whole Arabic-Indic counter can disappear between two recovered
         // words. Only a completely empty span gets this second chance. The
         // caller must still confirm every visible glyph with ConfirmMissing.
-        if (original.Length == 0 && candidate.Length is >= 2 and <= 12 && candidate.All(ArabicNumberReread.IsDigit))
+        if (IsMissingNumber(original, candidate))
             return confidence >= 0.85f;
         if (confidence < MinTokenConfidence || original.Contains(candidate, StringComparison.Ordinal)) return false;
         if (candidate.Count(char.IsAsciiLetterOrDigit) < 2 ||
