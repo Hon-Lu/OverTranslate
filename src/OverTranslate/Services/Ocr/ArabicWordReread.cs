@@ -27,7 +27,7 @@ internal static class ArabicWordReread
         return RecognizerLines.Read(recognizer, [wide ?? source])[0];
     }
 
-    private static bool TrimRows(SKBitmap piece, SKBitmap strip)
+    internal static bool TrimRows(SKBitmap piece, SKBitmap strip)
     {
         int top = piece.Height, bottom = -1;
         var pixels = piece.GetPixelSpan();
