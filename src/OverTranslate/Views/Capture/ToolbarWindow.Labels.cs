@@ -15,6 +15,10 @@ public partial class ToolbarWindow
     // Set where the bar is placed: whether it ended up above the selection.
     private bool _labelsPreferAbove;
 
+    // A completed translation can have every group filtered out. Ask what the screenshot
+    // will actually include when the card opens, including after the filter changes.
+    internal Func<bool>? ScreenshotHasTranslation { get; init; }
+
     private void InitializeLabels()
     {
         Labels.Attach(this, BarSurface);
@@ -52,13 +56,24 @@ public partial class ToolbarWindow
         // showing, so the switch flipped in the menu is what the next card says.
         Labels.Add(CopyShotBtn,
             () => LocalizationService.Get("S.Toolbar.Screenshot"),
-            () => LocalizationService.Get("S.Toolbar.ScreenshotHint"),
+            () => ResolveScreenshotHint(_hasTranslated && ToggleBtn.IsEnabled,
+                ScreenshotHasTranslation?.Invoke() ?? _bubblesVisible),
             () => SettingsService.Instance.Current.Capture.CopyOnCtrlC ? CopyShortcutKeys : null);
         Labels.Add(OpenWindowBtn, () => LocalizationService.Get("S.Toolbar.OpenWindow"));
         Labels.Add(MoreBtn,
             () => LocalizationService.Get("S.Shell.Settings"),
             () => LocalizationService.Get("S.Toolbar.SettingsHint"));
         Labels.Add(CloseBtn, () => LocalizationService.Get("S.Toolbar.Close"));
+    }
+
+    // Before the first translation the bubbles default to visible. Only suggest the switch
+    // while there is a translation and the user can actually press it.
+    internal static string ResolveScreenshotHint(bool canToggle, bool bubblesVisible)
+    {
+        if (!canToggle) return LocalizationService.Get("S.Toolbar.ScreenshotHint");
+        return bubblesVisible
+            ? LocalizationService.Format("S.Toolbar.ScreenshotTranslationHint", LocalizationService.Get("S.Toolbar.ShowSource"))
+            : LocalizationService.Get("S.Toolbar.ScreenshotSourceHint");
     }
 
     private static readonly string[] CopyShortcutKeys = ["Ctrl", "C"];

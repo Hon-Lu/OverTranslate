@@ -291,6 +291,30 @@ public class CaptureFilterNumbersTests
         }
     });
 
+    [Fact]
+    public void ScreenshotHasNoTranslationWhenAllGroupsAreFilteredOrTheOriginalIsShown() => OnSta(() =>
+    {
+        var window = new OverlayWindow([], [], 0, 0, 400, 300, "EN", "ZH-HANT", false);
+        try
+        {
+            typeof(OverlayWindow).GetField("_isLoaded", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(window, true);
+            var number = Answer(Health);
+            window.UpdateBlocks([number with { Hidden = true }], [], 0, 0, 400, 300, "EN", "ZH-HANT", false);
+            Assert.False(window.HasVisibleBubbles);
+
+            window.UpdateBlocks([number], [], 0, 0, 400, 300, "EN", "ZH-HANT", false);
+            Assert.True(window.HasVisibleBubbles);
+            window.SetBubblesVisible(false);
+            Assert.False(window.HasVisibleBubbles);
+            window.SetBubblesVisible(true);
+            Assert.True(window.HasVisibleBubbles);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     /// <summary>
     /// A hidden piece a drawn bubble would cover — a count inside a button — is drawn all the same,
     /// holding its own text; one beside a bubble is not.

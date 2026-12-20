@@ -251,7 +251,9 @@
     <sys:String x:Key="S.Toolbar.ShowTranslationHint">訳文を画面に戻す</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTextHint">選択範囲の原文をクリップボードにコピー</sys:String>
     <sys:String x:Key="S.Toolbar.CopyTranslationHint">訳文をクリップボードにコピー</sys:String>
-    <sys:String x:Key="S.Toolbar.ScreenshotHint">選択範囲の今の画面をクリップボードにコピー</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotHint">選択範囲の画像をクリップボードにコピー</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">訳文を含む画像をクリップボードにコピー。&#x0A;元の画像を撮るには、先に「{0}」を選択。</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">原文の画像をクリップボードにコピー</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">自動翻訳、スクリーンショット後に閉じる、スクリーンショットを保存などの設定</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">原文と訳文の言語を入れ替える</sys:String>
     <sys:String x:Key="S.Toolbar.Close">キャプチャ翻訳を終了</sys:String>
