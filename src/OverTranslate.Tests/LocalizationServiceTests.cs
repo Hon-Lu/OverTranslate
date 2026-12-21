@@ -5,8 +5,7 @@ using Xunit;
 namespace OverTranslate.Tests;
 
 /// <summary>
-/// The two decisions LocalizationService makes on its own: which language a first run starts in,
-/// and which stored values it is willing to hand out afterwards.
+/// Startup language, interface direction and supported settings.
 /// </summary>
 public class LocalizationServiceTests
 {
@@ -36,6 +35,7 @@ public class LocalizationServiceTests
     [InlineData("ja-JP", LocalizationService.Japanese)]
     [InlineData("ko-KR", LocalizationService.Korean)]
     [InlineData("ru-RU", LocalizationService.Russian)]
+    [InlineData("ar-SA", LocalizationService.Arabic)]
     [InlineData("en-US", LocalizationService.English)]
     [InlineData("de-DE", LocalizationService.English)]
     [InlineData("", LocalizationService.English)]
@@ -57,6 +57,18 @@ public class LocalizationServiceTests
     [MemberData(nameof(InterfaceLanguages))]
     public void IsSupported_AcceptsEveryLanguageOnOffer(string language) =>
         Assert.True(LocalizationService.IsSupported(language));
+
+    [Theory]
+    [MemberData(nameof(InterfaceLanguages))]
+    [InlineData("AR")]
+    [InlineData("unknown")]
+    public void InterfaceDirection_FollowsTheSelectedInterfaceLanguage(string language)
+    {
+        var expected = language is "ar" or "AR"
+            ? System.Windows.FlowDirection.RightToLeft
+            : System.Windows.FlowDirection.LeftToRight;
+        Assert.Equal(expected, LocalizationService.DirectionFor(language));
+    }
 
     [Theory]
     [InlineData(null)]
@@ -95,7 +107,7 @@ public class LocalizationServiceTests
     public void EveryLanguageIsNamedInItself()
     {
         Assert.Equal(
-            new[] { "繁體中文", "简体中文", "English", "日本語", "한국어", "Русский" },
+            new[] { "繁體中文", "简体中文", "English", "日本語", "한국어", "Русский", "العربية" },
             LocalizationService.Options.Select(o => o.Display));
     }
 }
