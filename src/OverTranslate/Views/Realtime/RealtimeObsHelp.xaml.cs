@@ -11,12 +11,21 @@ public partial class RealtimeObsHelp : UserControl
     public RealtimeObsHelp()
     {
         InitializeComponent();
-        // Align the card's right edge with the link. The outer 10 pixels hold its shadow.
+        // WPF measures a custom offset from the target's leading edge in screen pixels.
         Guide.CustomPopupPlacementCallback = (popup, target, _) =>
-        [
-            new(new System.Windows.Point(target.Width - popup.Width + 10, target.Height - 5), PopupPrimaryAxis.Horizontal),
-            new(new System.Windows.Point(target.Width - popup.Width + 10, 5 - popup.Height), PopupPrimaryAxis.Horizontal),
-        ];
+        {
+            // Align the visible card, excluding the shadow margin on the outer grid.
+            var card = (FrameworkElement)Guide.Child;
+            var inset = card.Margin.Left * System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var x = (FlowDirection == System.Windows.FlowDirection.RightToLeft
+                ? -target.Width
+                : target.Width - popup.Width) - inset;
+            return
+            [
+                new(new System.Windows.Point(x, target.Height - 5), PopupPrimaryAxis.Horizontal),
+                new(new System.Windows.Point(x, 5 - popup.Height), PopupPrimaryAxis.Horizontal),
+            ];
+        };
         IsVisibleChanged += (_, _) => { if (!IsVisible) HelpButton.IsChecked = false; };
 
         Compatibility.IsChecked = SettingsService.Instance.Current.Realtime.ObsWindowCaptureCompatibility;

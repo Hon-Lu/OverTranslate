@@ -1,5 +1,6 @@
 <Window x:Class="OverTranslate.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="LeftToRight"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="OverTranslate"
         Width="0" Height="0"

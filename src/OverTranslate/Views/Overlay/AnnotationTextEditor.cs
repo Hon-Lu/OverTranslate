@@ -39,7 +39,7 @@ namespace OverTranslate.Views.Overlay;
 /// the keyboard going to another application. Enter is a new line: a note on a screenshot is often
 /// more than one, and Enter is also how an IME candidate is accepted.</para>
 /// </remarks>
-internal sealed class AnnotationTextEditor : Window
+internal sealed class AnnotationTextEditor : ScreenSpaceWindow
 {
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
 

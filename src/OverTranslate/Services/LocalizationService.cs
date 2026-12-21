@@ -3,6 +3,7 @@ using System.Windows;
 // UseWindowsForms puts System.Windows.Forms and System.Drawing in the implicit usings, so these
 // names collide
 using Application = System.Windows.Application;
+using FlowDirection = System.Windows.FlowDirection;
 using FontFamily = System.Windows.Media.FontFamily;
 
 namespace OverTranslate.Services;
@@ -57,6 +58,7 @@ public static class LocalizationService
     public const string Japanese           = "ja";
     public const string Korean             = "ko";
     public const string Russian            = "ru";
+    public const string Arabic             = "ar";
 
     /// <summary>The languages offered in settings, in the order they are listed.</summary>
     /// <remarks>
@@ -75,6 +77,7 @@ public static class LocalizationService
         new(Japanese,           "日本語",   "S.Lang.Japanese",           "Japanese"),
         new(Korean,             "한국어",   "S.Lang.Korean",             "Korean"),
         new(Russian,            "Русский",  "S.Lang.Russian",            "Russian"),
+        new(Arabic,             "العربية",  "S.Lang.Arabic",             "Arabic"),
     ];
 
     /// <summary>The dictionary each language is served by, and the set of languages that exist.</summary>
@@ -87,7 +90,7 @@ public static class LocalizationService
     /// </remarks>
     private static readonly Dictionary<string, Uri> Dictionaries = Options.ToDictionary(
         option => option.Code,
-        option => new Uri($"Resources/Strings.{option.Code}.xaml", UriKind.Relative),
+        option => new Uri($"/OverTranslate;component/Resources/Strings.{option.Code}.xaml", UriKind.Relative),
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether <paramref name="language"/> is one this app actually has strings for.</summary>
@@ -122,6 +125,8 @@ public static class LocalizationService
         [English]            = "Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI, Sans-Serif",
         [Japanese]           = "Segoe UI Variable Text, Segoe UI, Yu Gothic UI, Meiryo UI, Sans-Serif",
         [Korean]             = "Segoe UI Variable Text, Segoe UI, Malgun Gothic, Sans-Serif",
+        // Segoe UI Variable Text has no Arabic glyphs; Segoe UI does, so it leads here.
+        [Arabic]             = "Segoe UI, Tahoma, Sans-Serif",
     };
 
     /// <summary>
@@ -202,6 +207,11 @@ public static class LocalizationService
             || region.Equals("MO", StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static FlowDirection DirectionFor(string language) =>
+        string.Equals(language, Arabic, StringComparison.OrdinalIgnoreCase)
+            ? FlowDirection.RightToLeft
+            : FlowDirection.LeftToRight;
+
     public static void Apply(string language)
     {
         var dicts = Application.Current.Resources.MergedDictionaries;
@@ -226,6 +236,10 @@ public static class LocalizationService
         // whichever font the app started in.
         Application.Current.Resources["AppFont"] = new FontFamily(
             Fonts.TryGetValue(language, out var font) ? font : Fonts[English]);
+
+        // Only interface windows inherit this resource. Screen-space overlays and toolbars
+        // keep physical coordinates, even when their translated content reads right to left.
+        Application.Current.Resources["InterfaceFlowDirection"] = DirectionFor(language);
 
         LanguageChanged?.Invoke(null, EventArgs.Empty);
     }

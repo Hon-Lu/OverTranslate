@@ -92,6 +92,7 @@
         </Style>
 
         <Style x:Key="ParamValueBox" TargetType="TextBox" BasedOn="{StaticResource ModernTextBox}">
+            <Setter Property="NumberSubstitution.Substitution" Value="European"/>
             <Setter Property="Width"  Value="64"/>
             <Setter Property="Height" Value="30"/>
             <Setter Property="Margin" Value="10,0,0,0"/>
@@ -603,7 +604,7 @@
 
                             <!-- The known placeholders in the accent, painted over the box rather
                                  than by it — see PlaceholderLayer. -->
-                            <Grid Margin="0,10,0,0">
+                            <Grid x:Name="TemplateField" Margin="0,10,0,0">
                                 <TextBox x:Name="TemplateBox"
                                          Style="{StaticResource SettingsMultilineTextBox}"
                                          MinHeight="150"

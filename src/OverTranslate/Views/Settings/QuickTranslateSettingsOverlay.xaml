@@ -56,14 +56,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- → between a source and its target, ⇄ between the two languages of 雙語互譯. -->
-        <Style x:Key="PairMark" TargetType="TextBlock">
-            <Setter Property="FontFamily"          Value="{DynamicResource AppFont}"/>
-            <Setter Property="FontSize"            Value="13"/>
-            <Setter Property="Foreground"          Value="{DynamicResource AppTextSecondary}"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment"   Value="Center"/>
-        </Style>
     </UserControl.Resources>
     <!-- 替換翻譯's languages, in a card over the shell the way a service's settings are, rather than
          unfolding inside the shortcut row: they are a second level of setting under one shortcut, and
@@ -143,16 +135,16 @@
                                 <TextBlock Text="{DynamicResource S.Realtime.SourceLanguage}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
                                 <ComboBox Grid.Row="1" x:Name="QuickTranslateSourceBox"
                                           ctl:ComboBoxSearch.IsEnabled="True"
-                                          Style="{StaticResource ModernComboBox}"
-                                          DisplayMemberPath="Display" SelectedValuePath="Code"
+                                          Style="{StaticResource LanguageComboBox}"
+                                          SelectedValuePath="Code"
                                           AutomationProperties.Name="{DynamicResource S.Realtime.SourceLanguage}"
                                           SelectionChanged="QuickTranslateLanguage_Changed"/>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="→" Style="{StaticResource PairMark}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource LanguagePairArrow}"/>
                                 <TextBlock Grid.Column="2" Text="{DynamicResource S.Realtime.TargetLanguage}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
                                 <ComboBox Grid.Row="1" Grid.Column="2" x:Name="QuickTranslateTargetBox"
                                           ctl:ComboBoxSearch.IsEnabled="True"
-                                          Style="{StaticResource ModernComboBox}"
-                                          DisplayMemberPath="Display" SelectedValuePath="Code"
+                                          Style="{StaticResource LanguageComboBox}"
+                                          SelectedValuePath="Code"
                                           AutomationProperties.Name="{DynamicResource S.Realtime.TargetLanguage}"
                                           SelectionChanged="QuickTranslateLanguage_Changed"/>
                             </Grid>
@@ -184,18 +176,18 @@
                                     <TextBlock Text="{DynamicResource S.QuickLookup.BilingualFirst}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
                                     <ComboBox Grid.Row="1" x:Name="QuickTranslateBilingualFirstBox"
                                               ctl:ComboBoxSearch.IsEnabled="True"
-                                              Style="{StaticResource ModernComboBox}"
-                                              DisplayMemberPath="Display" SelectedValuePath="Code"
+                                              Style="{StaticResource LanguageComboBox}"
+                                              SelectedValuePath="Code"
                                               AutomationProperties.Name="{DynamicResource S.QuickLookup.BilingualFirst}"
                                               SelectionChanged="QuickTranslateBilingualPair_Changed"/>
                                     <!-- Punctuation rather than a control, as in 取詞翻譯: the order is the fallback
                                          order, and swapping is picking the other language in either box. -->
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="⇄" Style="{StaticResource PairMark}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="⇄" Style="{StaticResource LanguagePairArrow}"/>
                                     <TextBlock Grid.Column="2" Text="{DynamicResource S.QuickLookup.BilingualSecond}" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
                                     <ComboBox Grid.Row="1" Grid.Column="2" x:Name="QuickTranslateBilingualSecondBox"
                                               ctl:ComboBoxSearch.IsEnabled="True"
-                                              Style="{StaticResource ModernComboBox}"
-                                              DisplayMemberPath="Display" SelectedValuePath="Code"
+                                              Style="{StaticResource LanguageComboBox}"
+                                              SelectedValuePath="Code"
                                               AutomationProperties.Name="{DynamicResource S.QuickLookup.BilingualSecond}"
                                               SelectionChanged="QuickTranslateBilingualPair_Changed"/>
                                 </Grid>

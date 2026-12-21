@@ -473,20 +473,20 @@ public partial class QuickLookupWindow : Window
     /// reading the scale off this window reports the monitor it currently sits on, which before the
     /// first placement is whichever one WPF happened to open it on.
     ///
-    /// The pointer ends up just inside the popup's top-left rather than beside it, so that reaching
-    /// any of the controls is a small movement from where the hand already is. The offsets put it
-    /// over the corner the brand mark occupies, which is the one part of the header nobody clicks.
+    /// Anchor near the leading edge of the header. Keeping a physical left inset in a mirrored
+    /// header would summon the close button under the pointer.
     ///
     /// Nothing about the placement is remembered between summons. This window goes where the pointer
     /// already is, so a stored position would be a worse answer to the same question every time.
     /// Dragging one pins it, and a pinned popup is not re-placed — see <see cref="Refill"/>.
     /// </remarks>
-    private void PositionAtPointer()
+    private void PositionAtPointer() => PositionAt(System.Windows.Forms.Cursor.Position);
+
+    internal void PositionAt(System.Drawing.Point pointer)
     {
         // A fresh placement is a new resting place, and the old one is not somewhere to go back to.
         _restingTop = null;
 
-        var pointer = System.Windows.Forms.Cursor.Position;
         var area = System.Windows.Forms.Screen.FromPoint(pointer).WorkingArea;
         var scale = ScreenGeometry.ScaleAt(pointer.X, pointer.Y);
 
@@ -502,7 +502,9 @@ public partial class QuickLookupWindow : Window
 
         // Measured from the window, which is wider and taller than the card by the shadow margin —
         // so these are the card's own inset plus that margin, and they move together with it.
-        var x = Math.Clamp(pointer.X - 48 * scale, minX, maxX);
+        var inset = 48 * scale;
+        var offset = FlowDirection == System.Windows.FlowDirection.RightToLeft ? w - inset : inset;
+        var x = Math.Clamp(pointer.X - offset, minX, maxX);
         var y = Math.Clamp(pointer.Y - 30 * scale, minY, maxY);
 
         ScreenGeometry.MoveToPhysical(this, (int)Math.Round(x), (int)Math.Round(y));
@@ -967,8 +969,19 @@ public partial class QuickLookupWindow : Window
 
     // ══════════════════════════ Translating ══════════════════════════
 
+    // Keep the clear button on the same side as the input's reserved padding. The empty
+    // field belongs to the interface, a filled field follows the source, like TranslationPage.
+    private void UpdateSourceDirection()
+    {
+        if (SourceTextBox.Text.Length == 0)
+            SourceField.ClearValue(FlowDirectionProperty);
+        else
+            SourceField.FlowDirection = Layout.TextDirection.Of(SourceTextBox.Text, SrcLangBox.SelectedValue as string);
+    }
+
     private void SourceTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        UpdateSourceDirection();
         RenderChrome();
         RequestTranslate();
     }
@@ -1658,13 +1671,29 @@ public partial class QuickLookupWindow : Window
     }
 
     /// <summary>The settings page changed which services are offered; this popup may be open.</summary>
-    private void OnProviderVisibilityChanged(object? sender, EventArgs e)
+    private void OnProviderVisibilityChanged(object? sender, EventArgs e) => RefreshPickers(includeLanguages: false);
+
+    private void RefreshPickers(bool includeLanguages)
     {
+        // A pinned lookup can outlive a language switch. Rebuild the localized labels
+        // without changing the selection, persisting preferences or requesting a translation.
         var wasSuppressed = _suppressAuto;
         _suppressAuto = true;
-        BindProviderBox(ProviderBox.SelectedValue as TranslationProvider?
-            ?? SettingsService.Instance.Current.Provider);
-        _suppressAuto = wasSuppressed;
+        try
+        {
+            if (includeLanguages)
+            {
+                foreach (var picker in new[] { SrcLangBox, TgtLangBox, BilingualFirstBox, BilingualSecondBox })
+                {
+                    var selected = picker.SelectedValue;
+                    LocalizationService.BindLocalizedItems(picker, picker.ItemsSource);
+                    picker.SelectedValue = selected;
+                }
+            }
+            BindProviderBox(ProviderBox.SelectedValue as TranslationProvider?
+                ?? SettingsService.Instance.Current.Provider);
+        }
+        finally { _suppressAuto = wasSuppressed; }
     }
 
     private void AutoCopyToggle_Toggled(object sender, RoutedEventArgs e)
@@ -1899,6 +1928,7 @@ public partial class QuickLookupWindow : Window
 
     private void LangBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (sender == SrcLangBox) UpdateSourceDirection();
         if (_suppressAuto) return;
         ApplyLanguagePair();
     }
@@ -2010,6 +2040,7 @@ public partial class QuickLookupWindow : Window
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        RefreshPickers(includeLanguages: true);
         RenderChrome();
         RenderCopyLabel(copied: false);
         RenderCollapseButton();

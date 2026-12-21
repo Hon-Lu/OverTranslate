@@ -1495,6 +1495,7 @@
     </Style>
 
     <Style x:Key="StepTitle" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="FontFamily"  Value="{DynamicResource AppFont}"/>
         <Setter Property="FontSize"    Value="15"/>
         <Setter Property="FontWeight"  Value="SemiBold"/>
@@ -1650,6 +1651,42 @@
                                 Height="{TemplateBinding Height}"
                                 Fill="{TemplateBinding Background}"/>
                 </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LanguagePairArrow" TargetType="TextBlock">
+        <Setter Property="Text"                Value="→"/>
+        <Setter Property="FontFamily"          Value="{DynamicResource AppFont}"/>
+        <Setter Property="FontSize"            Value="13"/>
+        <Setter Property="Foreground"          Value="{DynamicResource AppTextSecondary}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment"   Value="Center"/>
+        <Style.Triggers>
+            <Trigger Property="FlowDirection" Value="RightToLeft">
+                <Setter Property="Text" Value="←"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Never replace the template when a detached page rejoins the shell. The label
+         itself follows the current direction, and the open list always shows both names. -->
+    <Style x:Key="LanguageComboBox" TargetType="ComboBox" BasedOn="{StaticResource ModernComboBox}">
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock x:Name="Label" Text="{Binding Display}" TextTrimming="CharacterEllipsis"
+                               FontFamily="{DynamicResource AppFont}"/>
+                    <DataTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding FlowDirection, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="RightToLeft"/>
+                                <Condition Binding="{Binding RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="{x:Null}"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Label" Property="Text" Value="{Binding ShortName}"/>
+                        </MultiDataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
             </Setter.Value>
         </Setter>
     </Style>

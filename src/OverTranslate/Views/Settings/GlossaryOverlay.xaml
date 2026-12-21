@@ -91,15 +91,6 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="Arrow" TargetType="TextBlock">
-            <Setter Property="Text"                Value="→"/>
-            <Setter Property="FontFamily"          Value="{DynamicResource AppFont}"/>
-            <Setter Property="FontSize"            Value="13"/>
-            <Setter Property="Foreground"          Value="{DynamicResource AppTextSecondary}"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="VerticalAlignment"   Value="Center"/>
-        </Style>
-
         <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
             <Setter Property="FontSize"     Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -442,7 +433,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{DynamicResource S.Glossary.Source}" Style="{StaticResource Small}" FontSize="12.5"
                                                        VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Style="{StaticResource Arrow}"/>
+                                            <TextBlock Grid.Column="1" Style="{StaticResource LanguagePairArrow}"/>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="7,0,0,0">
                                                 <TextBlock Text="{DynamicResource S.Glossary.Target}" Style="{StaticResource Small}" FontSize="12.5"
                                                            VerticalAlignment="Center"/>
@@ -481,7 +472,7 @@
                                                          AutomationProperties.AutomationId="GlossaryAddSourceBox"
                                                          TextChanged="AddBox_TextChanged"
                                                          PreviewKeyDown="AddSourceBox_PreviewKeyDown"/>
-                                                <TextBlock Grid.Column="1" Style="{StaticResource Arrow}"/>
+                                                <TextBlock Grid.Column="1" Style="{StaticResource LanguagePairArrow}"/>
                                                 <TextBox x:Name="AddTargetBox" Grid.Column="2" Style="{StaticResource HintBox}" Height="32" MaxLength="40"
                                                          AutomationProperties.Name="{DynamicResource S.Glossary.Target}"
                                                          AutomationProperties.AutomationId="GlossaryAddTargetBox"
@@ -520,7 +511,7 @@
                                                         <TextBox Style="{StaticResource CellBox}" Text="{Binding Source, Mode=OneWay}" Tag="0"
                                                                  AutomationProperties.Name="{DynamicResource S.Glossary.Source}"
                                                                  LostKeyboardFocus="Cell_LostKeyboardFocus" PreviewKeyDown="Cell_PreviewKeyDown"/>
-                                                        <TextBlock Grid.Column="1" Style="{StaticResource Arrow}"/>
+                                                        <TextBlock Grid.Column="1" Style="{StaticResource LanguagePairArrow}"/>
                                                         <TextBox Grid.Column="2" Style="{StaticResource CellBox}" Text="{Binding Target, Mode=OneWay}" Tag="1"
                                                                  AutomationProperties.Name="{DynamicResource S.Glossary.Target}"
                                                                  LostKeyboardFocus="Cell_LostKeyboardFocus" PreviewKeyDown="Cell_PreviewKeyDown"/>

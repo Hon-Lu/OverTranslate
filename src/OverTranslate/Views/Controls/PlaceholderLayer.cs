@@ -137,9 +137,14 @@ public sealed class PlaceholderLayer : FrameworkElement
                 dc.DrawRoundedRectangle(Highlight, null,
                     new Rect(stretch.X - 1, stretch.Y + 1, stretch.Width + 2, Math.Max(0, stretch.Height - 2)), 3, 3);
 
-                var glyphs = new FormattedText(text[at..end], CultureInfo.CurrentUICulture, box.FlowDirection,
-                    typeface, box.FontSize, Foreground, pixelsPerDip);
+                // Tokens are Latin code. Undo WPF's mirror only inside the measured token,
+                // leaving the paragraph, caret and selection in the editor's own direction.
+                var mirrored = FlowDirection == System.Windows.FlowDirection.RightToLeft;
+                if (mirrored) dc.PushTransform(new ScaleTransform(-1, 1, stretch.X + stretch.Width / 2, 0));
+                var glyphs = new FormattedText(text[at..end], CultureInfo.CurrentUICulture,
+                    System.Windows.FlowDirection.LeftToRight, typeface, box.FontSize, Foreground, pixelsPerDip);
                 dc.DrawText(glyphs, new Point(stretch.X, stretch.Y + baseline - glyphs.Baseline));
+                if (mirrored) dc.Pop();
                 at = end;
             }
         }
