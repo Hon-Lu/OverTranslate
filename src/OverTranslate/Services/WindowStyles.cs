@@ -20,6 +20,8 @@ internal static class WindowStyles
 {
     private const int GWL_EXSTYLE = -20;
 
+    private const int WS_EX_TOOLWINDOW = 0x80;
+
     /// <summary>Clicks pass through to whatever is underneath.</summary>
     private const int WS_EX_TRANSPARENT = 0x20;
 
@@ -34,6 +36,9 @@ internal static class WindowStyles
 
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
+
+    /// <summary>Keep auxiliary controls out of the OBS window picker in combined mode.</summary>
+    public static void ApplyToolWindow(Window window) => Add(window, WS_EX_TOOLWINDOW);
 
     /// <summary>
     /// Makes the window unable to take focus while staying clickable. For chrome the user operates —

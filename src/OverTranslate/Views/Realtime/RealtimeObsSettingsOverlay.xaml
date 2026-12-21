@@ -1,0 +1,127 @@
+<UserControl x:Class="OverTranslate.Views.Realtime.RealtimeObsSettingsOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="Collapsed" FontFamily="{DynamicResource AppFont}" FontSize="{StaticResource AppFontSize}"
+             Foreground="{DynamicResource AppTextPrimary}" KeyboardNavigation.TabNavigation="Cycle"
+             PreviewKeyDown="Overlay_KeyDown">
+    <UserControl.Resources>
+        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource FieldHint}">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="LineHeight" Value="18"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Note}">
+            <Setter Property="MinWidth" Value="102"/>
+            <Setter Property="MaxWidth" Value="130"/>
+            <Setter Property="Margin" Value="0,0,14,0"/>
+        </Style>
+        <Style x:Key="Box" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource AppCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="13,11"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="#80000000" MouseLeftButtonDown="Scrim_Click">
+        <Grid x:Name="Dialog" Width="500" VerticalAlignment="Center" Margin="12">
+            <!-- A separate shadow keeps the text at native display resolution. -->
+            <Border Background="{DynamicResource AppSurfaceBg}" CornerRadius="11" IsHitTestVisible="False">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.35"/>
+                </Border.Effect>
+            </Border>
+            <Border Padding="18,15" CornerRadius="11" RenderOptions.ClearTypeHint="Enabled"
+                    Background="{DynamicResource AppSurfaceBg}" BorderBrush="{DynamicResource AppInputBorder}"
+                    BorderThickness="1">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}"
+                                Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                Width="26" Height="26" FontSize="11" Margin="8,-2,-4,-2"
+                                AutomationProperties.Name="{DynamicResource S.Common.Close}" Click="Close_Click"/>
+                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Settings}" TextWrapping="Wrap"
+                                   FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer x:Name="Body" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel>
+                            <Border Style="{StaticResource Box}">
+                                <DockPanel>
+                                    <CheckBox x:Name="Merge" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                                              AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Merge}"
+                                              AutomationProperties.HelpText="{DynamicResource S.Realtime.Obs.MergeHint}"
+                                              Margin="16,0,0,0" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Merge}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.MergeHint}" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <TextBlock Text="{DynamicResource S.Realtime.Obs.Title}" FontSize="14"
+                                       FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,15,0,5"/>
+                            <TextBlock Text="{DynamicResource S.Realtime.Obs.Intro}" TextWrapping="Wrap"
+                                       LineHeight="20" Margin="0,0,0,10"/>
+                            <Border Style="{StaticResource Box}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Window}" Style="{StaticResource Label}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="SourceExample" TextWrapping="Wrap" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Left" FlowDirection="LeftToRight"/>
+                                        <TextBlock x:Name="WindowHint" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                    <Border Grid.Row="1" Grid.ColumnSpan="2" Height="1" Margin="0,9"
+                                            Background="{DynamicResource AppBorder}"/>
+                                    <TextBlock Grid.Row="2" Text="{DynamicResource S.Realtime.Obs.Method}" Style="{StaticResource Label}"/>
+                                    <StackPanel Grid.Row="2" Grid.Column="1">
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Wgc}" TextWrapping="Wrap"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource AppAccent}"/>
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.MethodHint}" Style="{StaticResource Note}"/>
+                                    </StackPanel>
+                                    <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1" Margin="0,9"
+                                            Background="{DynamicResource AppBorder}"/>
+                                    <TextBlock Grid.Row="4" Text="{DynamicResource S.Realtime.Obs.Priority}" Style="{StaticResource Label}"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource S.Realtime.Obs.MatchTitle}"
+                                               FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                </Grid>
+                            </Border>
+
+                            <DockPanel Margin="14,15">
+                                <CheckBox x:Name="Compatibility" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                                          AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Compatibility}"
+                                          AutomationProperties.HelpText="{DynamicResource S.Realtime.Obs.Instruction}"
+                                          Margin="16,0,0,0" Checked="Setting_Changed" Unchecked="Setting_Changed"/>
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Compatibility}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{DynamicResource S.Realtime.Obs.Legacy}" Style="{StaticResource Note}"
+                                                   Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Instruction}" Style="{StaticResource Note}"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Height="1" Background="{DynamicResource AppBorder}" Margin="0,0,0,10"/>
+                            <DockPanel>
+                                <TextBlock Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                           Margin="0,3,7,0" Foreground="{DynamicResource AppTextSecondary}"/>
+                                <TextBlock Text="{DynamicResource S.Realtime.Obs.NextStart}" Style="{StaticResource Note}" Margin="0"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -24,6 +24,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">找不到符合的語言</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">即時譯文 · 區塊 {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">即時翻譯 · 控制列</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">即時翻譯 · 箭頭按鈕</sys:String>
@@ -516,17 +517,27 @@
     <sys:String x:Key="S.Realtime.Step2Label">步驟 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">選擇畫面或視窗</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">依照上一步選的方式，指定要擷取的螢幕或視窗。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Help">OBS 擷取不到即時譯文？</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Enabled">OBS 相容模式已開啟</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Settings">OBS 譯文擷取設定</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Summary">合併區塊與相容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merged">已合併區塊</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">相容模式已開啟</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Both">已合併區塊 · 相容模式已開啟</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merge">合併譯文區塊</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergeHint">只需在 OBS 新增一個來源，即可擷取所有區塊的譯文。控制列等輔助視窗也會從擷取清單中隱藏。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Title">在 OBS 中設定</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Intro">先開始即時翻譯，再到 OBS 新增或編輯「視窗擷取」來源。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Window">視窗</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.WindowHint">請選擇對應的區塊編號，此處以區塊 1 為例。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">依區塊編號分別加入來源，即可個別調整位置與大小。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergedWindowHint">透明視窗與螢幕同大，所有區塊會一起移動和縮放。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">擷取方式</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">新版 (WGC)</sys:String>
     <sys:String x:Key="S.Realtime.Obs.MethodHint">使用「自動」或 BitBlt 可能無法顯示譯文。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Instruction">若 OBS 無法正常顯示譯文，請勾選下方選項，並重新啟動即時翻譯。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS 視窗擷取相容模式（舊版 Windows 專用）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Priority">視窗匹配優先度</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MatchTitle">視窗標題必須相符</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">視窗擷取相容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Legacy">（舊版 Windows）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">完成上述設定後，若 OBS 仍無法正常顯示譯文，再開啟此模式。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.NextStart">變更會在下次開始即時翻譯時生效。</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">選擇要擷取的螢幕。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">選擇要擷取的視窗。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">請選擇視窗</sys:String>

@@ -2,6 +2,8 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -77,7 +79,7 @@ internal sealed class UiScenarios(string output)
                 Capture(page.ToString().ToLowerInvariant(), shell);
                 if (page == ShellPage.Realtime)
                 {
-                    HelpPopup(shell);
+                    ObsSettings(shell);
                     Scroll("realtime", Find<ScrollViewer>(Find<RealtimePage>(shell)), shell);
                 }
                 if (page == ShellPage.Settings) Scroll("settings", Find<SettingsPage>(shell).CardsScroll, shell);
@@ -146,20 +148,56 @@ internal sealed class UiScenarios(string output)
         Settle(100);
     }
 
-    private void HelpPopup(ShellWindow shell)
+    private void ObsSettings(ShellWindow shell)
     {
-        var help = Find<RealtimeObsHelp>(shell);
-        help.HelpButton.IsChecked = true;
-        Settle();
-        if (!help.Guide.IsOpen || help.Guide.Child is not FrameworkElement panel)
-            throw new InvalidOperationException("OBS help did not open");
-        var button = Bounds(help.HelpButton);
-        var popup = Bounds(panel);
-        var gap = Direction == FlowDirection.RightToLeft ? popup.Left - button.Left : button.Right - popup.Right;
-        _placements.Add(new { language = _code, obsEdgePixels = gap });
-        Check(Math.Abs(gap) <= 2, $"OBS help edge offset {gap}px");
-        Capture("obs", panel);
-        help.HelpButton.IsChecked = false;
+        var page = Find<RealtimePage>(shell);
+        var panel = shell.ObsSettings;
+        void Click(ButtonBase button)
+        {
+            if (button is CheckBox toggle)
+                ((IToggleProvider)new CheckBoxAutomationPeer(toggle)).Toggle();
+            else
+                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Settle(160);
+        }
+
+        Click(page.ObsSettingsButton);
+        var body = Bounds(panel);
+        var dialog = Bounds(panel.Dialog);
+        var offset = (dialog.Left + dialog.Right - body.Left - body.Right) / 2;
+        Check(body.Contains(dialog) && Math.Abs(offset) <= 2, $"OBS dialog offset {offset}px");
+        Check(panel.Merge.IsChecked == false && panel.Compatibility.IsChecked == false &&
+              panel.SourceExample.Text.EndsWith(LocalizationService.Format("S.Window.RealtimeBlock", 1)), "OBS default source");
+        Capture("obs", shell, panel);
+
+        Click(panel.Merge);
+        Check(panel.SourceExample.Text.EndsWith(LocalizationService.Get("S.Window.RealtimeObs")) &&
+              panel.Compatibility.IsChecked == false, "OBS merged source");
+        Capture("obs-merged", shell, panel);
+        Click(panel.Compatibility);
+        var saved = SettingsService.Parse(File.ReadAllText(SettingsService.FilePath)).Realtime;
+        Check(saved.ObsOverlayEnabled && saved.ObsWindowCaptureCompatibility, "OBS profile not saved");
+        Click(panel.CloseButton);
+        Check(!panel.IsVisible && page.ObsSummary.Text == LocalizationService.Get("S.Realtime.Obs.Both"), "OBS summary");
+        Capture("obs-enabled", shell);
+
+        var size = (shell.Width, shell.Height);
+        (shell.Width, shell.Height) = (shell.MinWidth, shell.MinHeight);
+        Click(page.ObsSettingsButton);
+        Check(panel.Merge.IsChecked == true && panel.Compatibility.IsChecked == true, "OBS settings on reopen");
+        Check(Bounds(panel).Contains(Bounds(panel.Dialog)), "OBS dialog exceeds small window");
+        Capture("obs-small", shell, panel);
+        panel.Body.ScrollToBottom();
+        Settle(80);
+        Check(Bounds(panel.Body).Contains(Bounds(panel.Compatibility)), "OBS compatibility out of reach");
+        Click(panel.Merge);
+        Click(panel.CloseButton);
+        Check(page.ObsSummary.Text == LocalizationService.Get("S.Realtime.Obs.Enabled"), "OBS compatibility summary");
+        Click(page.ObsSettingsButton);
+        Click(panel.Compatibility);
+        Click(panel.CloseButton);
+        Check(page.ObsSummary.Text == LocalizationService.Get("S.Realtime.Obs.Summary"), "OBS default summary");
+        (shell.Width, shell.Height) = size;
         Settle();
     }
 

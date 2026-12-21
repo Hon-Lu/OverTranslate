@@ -145,6 +145,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <StackPanel Grid.Column="0" Margin="0,0,20,0">
@@ -241,6 +242,49 @@
                                            VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
+
+                        <Button x:Name="ObsSettingsButton" Grid.Row="2" Grid.ColumnSpan="2"
+                                Margin="0,12,0,0" Cursor="Hand"
+                                AutomationProperties.Name="{DynamicResource S.Realtime.Obs.Settings}"
+                                AutomationProperties.HelpText="{Binding Text, ElementName=ObsSummary}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Row" Style="{StaticResource ToggleRowBorder}" Margin="0">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource AppButtonPressedBg}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AppAccent}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <DockPanel>
+                                <Path DockPanel.Dock="Right" Data="M1,1 L6,6 L1,11" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource AppTextSecondary}" StrokeThickness="1.3" Margin="10,0,3,0"/>
+                                <Viewbox Width="19" Height="19" Margin="0,0,10,0">
+                                    <Grid Width="24" Height="24">
+                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource AppTextPrimary}"/>
+                                        <Path Stroke="{DynamicResource AppTextPrimary}" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Data="M8,7 A6.4,6.4 0 0 0 8,17 M16,7 A6.4,6.4 0 0 1 16,17
+                                                    M5,4 A10.6,10.6 0 0 0 5,20 M19,4 A10.6,10.6 0 0 1 19,20"/>
+                                    </Grid>
+                                </Viewbox>
+                                <WrapPanel>
+                                    <TextBlock Text="{DynamicResource S.Realtime.Obs.Settings}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource AppTextPrimary}" FontWeight="SemiBold" Margin="0,0,14,0"/>
+                                    <TextBlock x:Name="ObsSummary" VerticalAlignment="Center"
+                                               Style="{StaticResource FieldHint}" Margin="0" FontSize="11.5"/>
+                                </WrapPanel>
+                            </DockPanel>
+                        </Button>
                     </Grid>
                 </Border>
 
@@ -264,15 +308,12 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="1">
-                            <DockPanel>
-                                <local:RealtimeObsHelp DockPanel.Dock="Right" VerticalAlignment="Top"/>
-                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceScreen}"
-                                           Visibility="{Binding Visibility, ElementName=ScreenPanel}"
-                                           Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceWindow}"
-                                           Visibility="{Binding Visibility, ElementName=WindowPickerPanel}"
-                                           Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-                            </DockPanel>
+                            <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceScreen}"
+                                       Visibility="{Binding Visibility, ElementName=ScreenPanel}"
+                                       Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource S.Realtime.CaptureSourceWindow}"
+                                       Visibility="{Binding Visibility, ElementName=WindowPickerPanel}"
+                                       Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
 
                             <!-- One screen per session, chosen here rather than assumed: the primary
                                  monitor is not where the game or the video necessarily is.

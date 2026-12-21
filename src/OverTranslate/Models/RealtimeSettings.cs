@@ -170,6 +170,9 @@ public class RealtimeSettings
     /// <summary>Let OBS capture the translated blocks on older Windows. Independent of the input source.</summary>
     public bool ObsWindowCaptureCompatibility { get; set; }
 
+    /// <summary>Opt in to a single monitor-sized translation layer for OBS window capture.</summary>
+    public bool ObsOverlayEnabled { get; set; }
+
     /// <summary>Which of the two capture sources the user last chose. Step 1 on the page.</summary>
     public RealtimeCaptureMode CaptureMode { get; set; } = RealtimeCaptureMode.Screen;
 

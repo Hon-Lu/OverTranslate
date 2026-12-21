@@ -148,6 +148,12 @@ public partial class ShellWindow : Window
         // opens the service panel more than once.
         ServiceSettings.Closed += (_, _) => _settingsPage.RefreshServiceTiles();
         Glossary.Closed += (_, _) => _settingsPage.RefreshGlossaryRow();
+        _realtimePage.ObsSettingsButton.Click += (_, _) => ObsSettings.Open();
+        ObsSettings.Closed += (_, _) =>
+        {
+            _realtimePage.RefreshObsSummary();
+            _realtimePage.ObsSettingsButton.Focus();
+        };
         // In a wide window the glossary card follows the page's width rather than the window's.
         Glossary.WidthReference = ContentHost;
         DiagnosticNote.Closed += (_, result) => _settingsPage.ReportDiagnosticUpload(result);
