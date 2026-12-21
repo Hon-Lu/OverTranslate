@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using OverTranslate.Controls;
@@ -107,6 +108,7 @@ public partial class RealtimeBlockWindow : Window
     // same, because the two used to be one field and the capture path would otherwise read the
     // picture under the copy: see CaptureUnderlyingRegion.
     private readonly System.Drawing.Rectangle _displayBounds;
+    private FrameworkElement? _sharedViewport;
 
     // How much smaller the copy is than its block — 1.0 over the block itself. The layout ignores it
     // and the whole drawing is scaled once at the root instead: see the constructor.
@@ -297,9 +299,9 @@ public partial class RealtimeBlockWindow : Window
             StopNaturalRefresh();
         };
 
-        Loaded += (_, _) =>
+        Root.Loaded += (_, _) =>
         {
-            if (PresentationSource.FromVisual(this)?.CompositionTarget is { } target)
+            if (PresentationSource.FromVisual(Root)?.CompositionTarget is { } target)
             {
                 _dpiX = target.TransformToDevice.M11;
                 _dpiY = target.TransformToDevice.M22;
@@ -311,6 +313,19 @@ public partial class RealtimeBlockWindow : Window
     }
 
     public int RegionId { get; }
+
+    internal System.Drawing.Rectangle DisplayBounds => _displayBounds;
+    internal bool HasMarker => Marker.Visibility == Visibility.Visible;
+
+    // Called once, before this window has a handle. The translation keeps its original scale
+    // and clipping. Only the mode marker stays in a separate window, outside the OBS source.
+    internal FrameworkElement TakeTranslationLayer()
+    {
+        Root.Children.Remove(Marker);
+        Content = new Grid { RenderTransform = Root.RenderTransform, Children = { Marker } };
+        _sharedViewport = new Border { ClipToBounds = true, Child = Root };
+        return _sharedViewport;
+    }
 
     // Match the block markers in the editor. A capture source keeps its name across
     // pauses, redraws and changes to the translated text.
@@ -355,7 +370,9 @@ public partial class RealtimeBlockWindow : Window
         // Windows 10 and Windows 11 23H2 can reject WGC capture of a WS_EX_NOACTIVATE block.
         // Keep that protection unless explicitly opted out: when the last normal window closes,
         // Windows can otherwise give the block focus. Mouse input still passes through either way.
-        WindowStyles.ApplyClickThrough(this, noActivate: !_obsWindowCaptureCompatibility);
+        // A marker-only window never serves as a capture source.
+        WindowStyles.ApplyClickThrough(this, noActivate: _sharedViewport is not null || !_obsWindowCaptureCompatibility);
+        if (_sharedViewport is not null) WindowStyles.ApplyToolWindow(this);
 
         // Before the DPI is read in Loaded: pinning settles which monitor the window belongs to.
         ScreenGeometry.PinPhysicalBounds(this, _displayBounds);
@@ -391,6 +408,7 @@ public partial class RealtimeBlockWindow : Window
         if (name is null)
         {
             Marker.Visibility = Visibility.Collapsed;
+            if (_sharedViewport is not null && IsVisible) Hide();
             return;
         }
 
@@ -398,6 +416,13 @@ public partial class RealtimeBlockWindow : Window
         Marker.Opacity = selected ? 1 : 0.5;
         Marker.BorderThickness = new Thickness(selected ? 2 : 1);
         Marker.Visibility = Visibility.Visible;
+        if (_sharedViewport is not null && !IsVisible)
+        {
+            // Register the marker for capture exclusion even if its source is currently
+            // covered. UpdateBlockVisibility shows it alongside the source when it returns.
+            if (_sharedViewport.IsVisible) Show();
+            else new WindowInteropHelper(this).EnsureHandle();
+        }
     }
 
     /// <summary>
@@ -471,11 +496,12 @@ public partial class RealtimeBlockWindow : Window
     /// </summary>
     private IReadOnlyList<IReadOnlyList<System.Drawing.Rectangle>> MeasureBoxes()
     {
-        UpdateLayout();
+        var viewport = _sharedViewport ?? this;
+        viewport.UpdateLayout();
         return [.. _boxes.Select(box => (IReadOnlyList<System.Drawing.Rectangle>)[.. box
             .Where(element => element.ActualWidth > 0 && element.ActualHeight > 0)
             .Select(element => ToPhysical(
-                element.TransformToAncestor(this).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight)),
+                element.TransformToAncestor(viewport).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight)),
                 _dpiX, _dpiY, _displayBounds.Location))])];
     }
 

@@ -22,6 +22,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">找不到匹配的语言</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">实时译文 · 区块 {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">实时翻译 · 控制栏</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">实时翻译 · 箭头按钮</sys:String>
@@ -497,17 +498,27 @@
     <sys:String x:Key="S.Realtime.Step2Label">步骤 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">选择画面或窗口</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">按照上一步选的方式，指定要捕获的屏幕或窗口。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Help">OBS 捕获不到实时译文？</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Enabled">已开启 OBS 兼容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Settings">OBS 译文采集设置</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Summary">合并区块与兼容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merged">已合并区块</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">已开启兼容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Both">已合并区块 · 已开启兼容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merge">合并译文区块</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergeHint">只需在 OBS 中添加一个来源，即可采集所有区块的译文。控制栏等辅助窗口也会从采集列表中隐藏。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Title">在 OBS 中设置</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Intro">先启动实时翻译，再到 OBS 中添加或编辑“窗口采集”来源。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Window">窗口</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.WindowHint">请选择对应的区块编号，此处以区块 1 为例。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">按区块编号分别添加来源，即可单独调整各区块的位置和大小。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergedWindowHint">透明窗口与屏幕大小相同，所有区块会一起移动和缩放。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">采集方式</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">新版 (WGC)</sys:String>
     <sys:String x:Key="S.Realtime.Obs.MethodHint">使用“自动”或 BitBlt 可能无法显示译文。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Instruction">若 OBS 无法正常显示译文，请勾选下方选项并重新启动实时翻译。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS 窗口采集兼容模式（仅适用于旧版 Windows）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Priority">窗口匹配优先级</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MatchTitle">窗口标题必须匹配</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">窗口采集兼容模式</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Legacy">（旧版 Windows）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">完成上述设置后，如果 OBS 仍无法正常显示译文，再开启此模式。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.NextStart">更改将在下次启动实时翻译时生效。</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">选择要捕获的屏幕。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">选择要捕获的窗口。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">请选择窗口</sys:String>

@@ -17,7 +17,7 @@ public class RealtimeObsCompatibilityTests
         // An effect on a parent rasterizes all its text, visibly blurring the popup at 125% DPI.
         XNamespace p = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         var guide = XDocument.Load(Path.Combine(StringsParityTests.ProjectDirectory(),
-            "Views", "Realtime", "RealtimeObsHelp.xaml")).Descendants(p + "Popup").Single();
+            "Views", "Realtime", "RealtimeObsSettingsOverlay.xaml")).Root!;
         var labels = guide.Descendants(p + "TextBlock").ToArray();
         Assert.NotEmpty(labels);
         Assert.DoesNotContain(labels.SelectMany(label => label.AncestorsAndSelf()).Distinct(),

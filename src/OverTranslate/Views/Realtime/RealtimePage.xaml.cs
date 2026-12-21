@@ -145,6 +145,7 @@ public partial class RealtimePage : UserControl
         BindPickers();
 
         ApplyPageDefaults();
+        RefreshObsSummary();
         ApplyCaptureMode();
 
         // Attached after the initial value is set, so initialisation does not fire the handler
@@ -332,6 +333,21 @@ public partial class RealtimePage : UserControl
         SrcLangBox.SelectedValue  = source;
         TgtLangBox.SelectedValue  = target;
         ProviderBox.SelectedValue = provider;
+    }
+
+    internal void RefreshObsSummary()
+    {
+        var settings = SettingsService.Instance.Current.Realtime;
+        var state = (settings.ObsOverlayEnabled, settings.ObsWindowCaptureCompatibility);
+        ObsSummary.SetResourceReference(TextBlock.TextProperty, state switch
+        {
+            (true, true) => "S.Realtime.Obs.Both",
+            (true, false) => "S.Realtime.Obs.Merged",
+            (false, true) => "S.Realtime.Obs.Enabled",
+            _ => "S.Realtime.Obs.Summary",
+        });
+        ObsSummary.SetResourceReference(TextBlock.ForegroundProperty,
+            state == (false, false) ? "AppTextSecondary" : "AppAccent");
     }
 
     public void Reload()

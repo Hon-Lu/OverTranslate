@@ -25,6 +25,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">Язык не найден</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">Перевод в реальном времени · Область {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">Перевод в реальном времени · Панель управления</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">Перевод в реальном времени · Кнопка-стрелка</sys:String>
@@ -494,17 +495,27 @@
     <sys:String x:Key="S.Realtime.Step2Label">Шаг 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">Экран или окно</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">Укажите экран или окно в соответствии с выбором выше.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Help">В OBS не видно перевода?</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Enabled">Режим совместимости с OBS включён</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Settings">Настройки захвата перевода в OBS</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Summary">Объединение областей и совместимость</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merged">Области объединены</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">Режим совместимости включён</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Both">Области объединены · Режим совместимости включён</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merge">Объединить области перевода</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergeHint">Для захвата всех переводов достаточно одного источника в OBS. Панель управления и другие вспомогательные окна не появятся в списке окон OBS.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Title">Настройка OBS</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Intro">Запустите перевод в реальном времени. В OBS добавьте источник «Захват окна» или откройте его свойства.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Window">Окно</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.WindowHint">Выберите нужную область по номеру. Здесь показана область 1.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">Добавьте каждую область по номеру как отдельный источник, чтобы менять её положение и размер независимо от других.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergedWindowHint">Прозрачное окно занимает весь экран. Все области перемещаются и масштабируются вместе.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">Способ захвата</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">Современный (WGC)</sys:String>
     <sys:String x:Key="S.Realtime.Obs.MethodHint">В режиме «Автоматический» или BitBlt перевод может не отображаться.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Instruction">Если перевод в OBS отображается некорректно, установите флажок ниже и перезапустите перевод в реальном времени.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Compatibility">Режим совместимости с «Захватом окна» OBS (только для старых версий Windows)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Priority">Приоритет подбора окна</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MatchTitle">Заголовок окна должен совпадать</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">Режим совместимости для захвата окна</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Legacy">(старые версии Windows)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">Включите этот режим, только если после настройки перевод в OBS по-прежнему отображается некорректно.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.NextStart">Изменения вступят в силу при следующем запуске перевода в реальном времени.</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">Выберите экран для считывания.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">Выберите окно для считывания.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">Выберите окно</sys:String>

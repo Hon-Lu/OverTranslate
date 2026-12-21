@@ -23,6 +23,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">該当する言語がありません</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">リアルタイム翻訳 · 訳文ブロック {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">リアルタイム翻訳 · 操作バー</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">リアルタイム翻訳 · 矢印ボタン</sys:String>
@@ -501,17 +502,27 @@
     <sys:String x:Key="S.Realtime.Step2Label">ステップ 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">画面またはウィンドウを選ぶ</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">前の手順で選んだ方法に合わせて、取り込む画面またはウィンドウを指定します。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Help">OBS に訳文が映らない場合</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Enabled">OBS 互換モードがオンです</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Settings">OBS の訳文キャプチャ設定</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Summary">ブロックの一括表示と互換モード</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merged">ブロックを一括表示</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">互換モードがオン</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Both">ブロックを一括表示 · 互換モードがオン</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merge">訳文ブロックをまとめる</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergeHint">OBS のソース 1 つで全ブロックの訳文をキャプチャできます。操作バーなどの補助ウィンドウは OBS のウィンドウ一覧に表示されません。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Title">OBS での設定</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Intro">リアルタイム翻訳を開始し、OBS で「ウィンドウキャプチャ」ソースを追加または編集します。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Window">ウィンドウ</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.WindowHint">対象のブロック番号を選択します。ここではブロック 1 を例にしています。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">ブロック番号ごとにソースを追加すると、位置とサイズを個別に調整できます。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergedWindowHint">透明なウィンドウは画面と同じ大きさです。移動や拡大縮小は全ブロックに反映されます。</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">キャプチャ方法</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">新方式 (WGC)</sys:String>
     <sys:String x:Key="S.Realtime.Obs.MethodHint">「自動」または BitBlt では訳文が表示されない場合があります。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Instruction">OBS に訳文が正しく表示されない場合は、下の項目にチェックを入れ、リアルタイム翻訳を再開してください。</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Compatibility">OBS ウィンドウキャプチャ互換モード（旧バージョンの Windows 専用）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Priority">ウィンドウの一致優先順位</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MatchTitle">ウィンドウのタイトルに一致する必要があります</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">ウィンドウキャプチャ互換モード</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Legacy">（旧バージョンの Windows）</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">上記の設定後も OBS に訳文が正しく表示されない場合のみ、オンにしてください。</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.NextStart">変更は次回のリアルタイム翻訳開始時に反映されます。</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">取り込む画面を選びます。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">取り込むウィンドウを選びます。</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">ウィンドウを選択</sys:String>

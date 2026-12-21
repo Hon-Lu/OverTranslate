@@ -312,6 +312,16 @@ public partial class RealtimeControlWindow : Window
     /// </summary>
     public event EventHandler? AppearanceChanged;
 
+    internal bool ObsOverlayEnabled { get; init; }
+
+    // Like the bar, its companion windows have titles for accessibility. Keep those
+    // titles but omit the windows from the OBS picker when there is one shared source.
+    internal void PrepareCompanion(Window companion)
+    {
+        if (ObsOverlayEnabled)
+            companion.SourceInitialized += (_, _) => WindowStyles.ApplyToolWindow(companion);
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -319,6 +329,7 @@ public partial class RealtimeControlWindow : Window
         // No WDA_EXCLUDEFROMCAPTURE here any more: this bar stays out of what the loop reads because
         // the capture backend leaves it out, not because the bar asked to be invisible (#105).
         WindowStyles.ApplyNoActivate(this);
+        if (ObsOverlayEnabled) WindowStyles.ApplyToolWindow(this);
 
         if (PresentationSource.FromVisual(this) is HwndSource source)
             source.AddHook(OnWindowPosChanging);
@@ -902,6 +913,7 @@ public partial class RealtimeControlWindow : Window
         CloseFramings();
 
         var panel = new RealtimeTranslationPanel(_provider, _sourceCode, _targetCode, PhysicalRect(Chrome), _screenBounds);
+        PrepareCompanion(panel);
         panel.ProviderPicked += (_, provider) => OnProviderPicked(provider);
         panel.LanguagePicked += (_, pick) => OnLanguagePicked(pick.Kind, pick.Code);
         panel.PackDownloadRequested += (_, code) => WatchPackDownload(code);
@@ -1002,6 +1014,7 @@ public partial class RealtimeControlWindow : Window
         CloseFramings();
 
         var panel = new RealtimeAppearancePanel(PhysicalRect(Chrome), _screenBounds);
+        PrepareCompanion(panel);
         panel.AppearanceChanged += (_, _) => AppearanceChanged?.Invoke(this, EventArgs.Empty);
         panel.Closed += (_, _) =>
         {
@@ -1074,6 +1087,7 @@ public partial class RealtimeControlWindow : Window
         {
             var (list, target) = RealtimeSessionController.Instance.FramingList();
             panel = new RealtimeFramingPanel(PhysicalRect(Chrome), _screenBounds, list, target);
+            PrepareCompanion(panel);
             if (Owner is not null) panel.Owner = this;
         }
         catch (Exception ex)
@@ -1234,6 +1248,7 @@ public partial class RealtimeControlWindow : Window
         try
         {
             panel = new RealtimeProfilePanel(PhysicalRect(Chrome), _screenBounds, block ?? _profileBlock);
+            PrepareCompanion(panel);
 
             // While framing, owned by this bar, which the edit layer owns: a window owned is kept
             // above its owner, so the panel is above a layer that covers the whole screen at the top

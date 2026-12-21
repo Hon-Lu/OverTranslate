@@ -28,6 +28,7 @@
     <sys:String x:Key="S.Common.SearchNoMatch">لا توجد لغة مطابقة</sys:String>
 
     <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeObs">OverTranslate OBS</sys:String>
     <sys:String x:Key="S.Window.RealtimeBlock">الترجمة الفورية · المنطقة {0}</sys:String>
     <sys:String x:Key="S.Window.RealtimeControl">الترجمة الفورية · شريط التحكم</sys:String>
     <sys:String x:Key="S.Window.RealtimeDockHandle">الترجمة الفورية · زر السهم</sys:String>
@@ -504,17 +505,27 @@
     <sys:String x:Key="S.Realtime.Step2Label">الخطوة 2</sys:String>
     <sys:String x:Key="S.Realtime.Step2Name">اختيار الشاشة أو النافذة</sys:String>
     <sys:String x:Key="S.Realtime.Step2Desc">حدّد الشاشة أو النافذة المراد قراءتها، بحسب الاختيار أعلاه.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Help">ألا تظهر الترجمة في OBS؟</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Enabled">وضع التوافق مع OBS مفعّل</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Settings">إعدادات التقاط الترجمة في OBS</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Summary">دمج المناطق ووضع التوافق</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merged">تم دمج المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">وضع التوافق مفعّل</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Both">تم دمج المناطق · وضع التوافق مفعّل</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Merge">دمج مناطق الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergeHint">يكفي مصدر واحد في OBS لالتقاط الترجمة من جميع المناطق. ولن يظهر شريط التحكم أو النوافذ المساعدة الأخرى في قائمة نوافذ OBS.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Title">إعداد التقاط النافذة في OBS</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Intro">ابدأ الترجمة الفورية، ثم أضف مصدر التقاط نافذة في OBS أو عدّل مصدرًا موجودًا.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Window">النافذة</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.WindowHint">اختر المنطقة التي تريد التقاطها. نعرض المنطقة 1 هنا كمثال.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">أضف كل منطقة برقمها كمصدر منفصل لضبط موضعها وحجمها بشكل مستقل.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MergedWindowHint">النافذة الشفافة بحجم الشاشة، وتتحرك جميع المناطق ويتغير حجمها معًا.</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Method">طريقة الالتقاط</sys:String>
     <sys:String x:Key="S.Realtime.Obs.Wgc">حديثة (WGC)</sys:String>
     <sys:String x:Key="S.Realtime.Obs.MethodHint">قد لا تظهر الترجمة عند اختيار الوضع التلقائي أو BitBlt.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Instruction">إذا استمرت المشكلة في OBS، فعّل الخيار أدناه ثم أعد تشغيل الترجمة الفورية.</sys:String>
-    <sys:String x:Key="S.Realtime.Obs.Compatibility">وضع التوافق مع التقاط النافذة في OBS (لإصدارات Windows القديمة فقط)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Priority">أولوية النوافذ المختارة</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MatchTitle">يجب أن يتطابق مع عنوان النافذة</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">وضع التوافق لالتقاط النافذة</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Legacy">(إصدارات Windows القديمة)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">فعّل هذا الوضع فقط إذا استمر عرض الترجمة بشكل غير صحيح في OBS بعد إكمال الإعدادات أعلاه.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.NextStart">تسري التغييرات عند بدء الترجمة الفورية في المرة القادمة.</sys:String>
     <sys:String x:Key="S.Realtime.ScreenPrompt">اختر الشاشة المراد قراءتها.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">اختر النافذة المراد قراءتها.</sys:String>
     <sys:String x:Key="S.Realtime.CaptureWindowPrompt">اختر نافذة</sys:String>
