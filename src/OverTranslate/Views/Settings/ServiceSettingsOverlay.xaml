@@ -309,7 +309,7 @@
                                        Style="{StaticResource FieldLabel}"/>
                             <StackPanel Grid.Column="1" Grid.Row="3" Margin="0,12,0,0"
                                         Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Grid Width="120">
+                                <Grid Width="120" NumberSubstitution.Substitution="European">
                                     <TextBox x:Name="OpenAiTimeoutBox"
                                              Style="{StaticResource ModernTextBox}"
                                              MaxLength="4"
@@ -444,6 +444,7 @@
                                                                        TextTrimming="CharacterEllipsis"/>
 
                                                             <TextBlock Text="{Binding Parameters}"
+                                                                       NumberSubstitution.Substitution="European"
                                                                        Visibility="{Binding ParametersVisibility}"
                                                                        FontFamily="{DynamicResource AppFont}"
                                                                        FontSize="12"

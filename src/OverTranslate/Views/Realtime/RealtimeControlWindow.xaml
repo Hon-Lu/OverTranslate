@@ -1,5 +1,6 @@
 <Window x:Class="OverTranslate.Views.Realtime.RealtimeControlWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="LeftToRight"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"

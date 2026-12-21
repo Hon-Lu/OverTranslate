@@ -31,7 +31,7 @@ internal static class AppDataPaths
 {
     internal const string AssetsFolderName = "OverTranslate-assets";
 
-    internal static string Root { get; } = Path.Combine(
+    internal static string Root { get; private set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OverTranslate");
 
     /// <summary>
@@ -48,10 +48,21 @@ internal static class AppDataPaths
     internal static string Diagnostics => Path.Combine(Root, "diagnostics");
 
     /// <summary><c>%LocalAppData%\OverTranslate-assets</c>, wherever the assets were moved to.</summary>
-    internal static string DefaultAssetsRoot { get; } = Path.Combine(
+    internal static string DefaultAssetsRoot { get; private set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AssetsFolderName);
 
     private static string? _assetsRoot;
+
+    // LayoutProbe runs in a fresh process. Redirect both roots before any settings or
+    // assets are loaded. Never accept an existing directory or a path from the caller.
+    internal static DirectoryInfo CreateTemporaryProfile()
+    {
+        var profile = Directory.CreateTempSubdirectory("OverTranslate-");
+        Root = profile.FullName;
+        DefaultAssetsRoot = Path.Combine(Root, AssetsFolderName);
+        UseAssetsRoot(DefaultAssetsRoot);
+        return profile;
+    }
 
     /// <summary>
     /// Where the assets are: what the person chose (<see cref="Models.AppSettings.AssetsLocation"/>),

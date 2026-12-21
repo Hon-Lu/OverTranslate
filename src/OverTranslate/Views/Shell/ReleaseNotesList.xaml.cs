@@ -132,6 +132,7 @@ public partial class ReleaseNotesList : UserControl
         var version = new TextBlock
         {
             Text = item.Entry.Version,
+            FlowDirection = System.Windows.FlowDirection.LeftToRight,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -181,6 +182,7 @@ public partial class ReleaseNotesList : UserControl
         var peek = new TextBlock
         {
             Text = string.Join(separator, titles),
+            FlowDirection = System.Windows.FlowDirection.LeftToRight,
             FontSize = 12,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(20, 2, 0, 0),
@@ -196,6 +198,10 @@ public partial class ReleaseNotesList : UserControl
     private Border BuildPanel(ReleaseEntry entry, IReadOnlyList<NotesSection> sections, bool separated)
     {
         var stack = new StackPanel();
+
+        // All published note languages (including the English fallback) read left to right.
+        // Leave the localized empty-state link in the interface direction.
+        if (sections.Count > 0) stack.FlowDirection = System.Windows.FlowDirection.LeftToRight;
 
         foreach (var section in sections)
         {

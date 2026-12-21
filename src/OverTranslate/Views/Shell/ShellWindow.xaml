@@ -9,6 +9,7 @@
      about 480 between them, and 640 leaves the page a card rather than a strip. -->
 <Window x:Class="OverTranslate.Views.Shell.ShellWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="{DynamicResource InterfaceFlowDirection}"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:OverTranslate.Views.Shell"
         xmlns:settings="clr-namespace:OverTranslate.Views.Settings"

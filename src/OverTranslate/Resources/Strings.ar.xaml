@@ -1,0 +1,1186 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Mirror of Strings.zh-Hant.xaml in Arabic (Modern Standard Arabic). Same keys, same {0}
+         placeholders in the same meaning — StringsParityTests fails the build if the dictionaries
+         drift apart.
+
+         Written as Arabic software rather than as a word-for-word translation of the English:
+         buttons are verbal nouns (حفظ، إغلاق، إلغاء), punctuation is Arabic (، ؛ ؟), quotes are «».
+         Feature names are fixed — التقاط الشاشة، البحث السريع، الترجمة الموضعية، الترجمة الفورية،
+         ترجمة النص، الشريط العائم — and a translation block is «منطقة». The model instruction is
+         «الموجّه»; System Prompt and User Prompt stay in English as in every language.
+
+         Field labels sit in a shared-width column that sizes itself to the longest one: prefer the
+         noun over the sentence. -->
+
+    <!-- ── Shared ── -->
+    <sys:String x:Key="S.Common.Reset">إعادة تعيين</sys:String>
+    <sys:String x:Key="S.Common.Close">إغلاق</sys:String>
+    <sys:String x:Key="S.Common.Cancel">إلغاء</sys:String>
+    <sys:String x:Key="S.Common.Save">حفظ</sys:String>
+    <sys:String x:Key="S.Common.Configure">تهيئة</sys:String>
+    <sys:String x:Key="S.Common.ApiKey">مفتاح API</sys:String>
+    <!-- The search box in a language picker. Typing narrows the list and never changes the
+         selection on its own — the user still picks. -->
+    <sys:String x:Key="S.Common.SearchLanguage">البحث في اللغات</sys:String>
+    <sys:String x:Key="S.Common.SearchNoMatch">لا توجد لغة مطابقة</sys:String>
+
+    <!-- ── Window titles in capture software ── -->
+    <sys:String x:Key="S.Window.RealtimeBlock">الترجمة الفورية · المنطقة {0}</sys:String>
+    <sys:String x:Key="S.Window.RealtimeControl">الترجمة الفورية · شريط التحكم</sys:String>
+    <sys:String x:Key="S.Window.RealtimeDockHandle">الترجمة الفورية · زر السهم</sys:String>
+    <sys:String x:Key="S.Window.RealtimeEdit">الترجمة الفورية · تحديد المناطق</sys:String>
+    <sys:String x:Key="S.Window.RealtimeTranslation">الترجمة الفورية · إعدادات الترجمة</sys:String>
+    <sys:String x:Key="S.Window.RealtimeAppearance">الترجمة الفورية · المظهر</sys:String>
+    <sys:String x:Key="S.Window.RealtimeFraming">الترجمة الفورية · تخطيطات المناطق المحفوظة</sys:String>
+    <sys:String x:Key="S.Window.RealtimeProfile">الترجمة الفورية · الأوضاع</sys:String>
+    <sys:String x:Key="S.Window.ScreenCapture">التقاط الشاشة · تحديد المنطقة</sys:String>
+    <sys:String x:Key="S.Window.Overlay">التقاط الشاشة · طبقة الترجمة</sys:String>
+    <sys:String x:Key="S.Window.Toolbar">التقاط الشاشة · شريط الأدوات</sys:String>
+    <sys:String x:Key="S.Window.AnnotationPanel">التقاط الشاشة · أدوات التعليق التوضيحي</sys:String>
+    <sys:String x:Key="S.Window.AnnotationTextEditor">التقاط الشاشة · محرر نص التعليق التوضيحي</sys:String>
+    <sys:String x:Key="S.Window.QuickLookup">البحث السريع</sys:String>
+    <sys:String x:Key="S.Window.QuickTranslateHint">الترجمة الموضعية · الحالة</sys:String>
+    <sys:String x:Key="S.Window.TrayMenu">قائمة علبة النظام</sys:String>
+
+    <!-- ── Shell window ── -->
+    <sys:String x:Key="S.Shell.About">حول</sys:String>
+    <sys:String x:Key="S.Shell.QuickTools">أدوات سريعة</sys:String>
+    <sys:String x:Key="S.Shell.CaptureTranslate">التقاط الشاشة</sys:String>
+    <sys:String x:Key="S.Shell.QuickLookup">البحث السريع</sys:String>
+    <sys:String x:Key="S.Shell.TextTranslate">ترجمة النص</sys:String>
+    <sys:String x:Key="S.Shell.RealtimeTranslate">الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Shell.Settings">الإعدادات</sys:String>
+    <sys:String x:Key="S.Shell.HideSidebar">إخفاء الشريط الجانبي</sys:String>
+    <sys:String x:Key="S.Shell.ShowSidebar">إظهار الشريط الجانبي</sys:String>
+    <sys:String x:Key="S.Shell.Pin">تثبيت النافذة في المقدمة فوق النوافذ الأخرى</sys:String>
+    <sys:String x:Key="S.Shell.Unpin">إلغاء التثبيت</sys:String>
+    <sys:String x:Key="S.Shell.CaptureBlockedByRealtimeFraming">يجري تحديد مناطق الترجمة الفورية — انقر «بدء» قبل استخدام التقاط الشاشة</sys:String>
+    <sys:String x:Key="S.Shell.QuickLookupBlockedByRealtime">الترجمة الفورية قيد التشغيل — أوقفها قبل استخدام البحث السريع</sys:String>
+    <sys:String x:Key="S.Shell.UpdateAvailable">التحديث إلى {0}</sys:String>
+    <sys:String x:Key="S.Shell.UpdateCard">الإصدار والتحديثات</sys:String>
+    <sys:String x:Key="S.UpdateCard.AutoCheck">التحقق كل ساعة</sys:String>
+    <sys:String x:Key="S.UpdateCard.LastChecked">التحقق كل ساعة · آخر تحقق {0}</sys:String>
+    <sys:String x:Key="S.UpdateCard.DatePattern">d/M</sys:String>
+    <sys:String x:Key="S.UpdateCard.Checking">جارٍ التحقق…</sys:String>
+    <sys:String x:Key="S.UpdateCard.UpToDate">✓ لديك أحدث إصدار</sys:String>
+    <sys:String x:Key="S.UpdateCard.Failed">تعذّر الوصول إلى خادم التحديثات</sys:String>
+    <sys:String x:Key="S.UpdateCard.Found">يتوفر إصدار جديد {0}</sys:String>
+    <sys:String x:Key="S.UpdateCard.Check">التحقق من وجود تحديثات</sys:String>
+
+    <!-- ── Tray menu ── -->
+    <sys:String x:Key="S.Tray.OpenWindow">فتح نافذة الترجمة</sys:String>
+    <sys:String x:Key="S.Tray.RealtimeWindow">نافذة الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Tray.ShowControlBar">إظهار الشريط العائم</sys:String>
+    <sys:String x:Key="S.Tray.Settings">الإعدادات</sys:String>
+    <sys:String x:Key="S.Tray.Exit">خروج</sys:String>
+
+    <!-- ── About ── -->
+    <sys:String x:Key="S.About.Website">زيارة الموقع</sys:String>
+    <sys:String x:Key="S.About.Star">امنحه نجمة ليسهل على الآخرين العثور عليه</sys:String>
+    <sys:String x:Key="S.About.StarTip">الانتقال إلى GitHub</sys:String>
+    <sys:String x:Key="S.About.Sponsor">دعم</sys:String>
+    <sys:String x:Key="S.About.SponsorTip">الدعم عبر Buy Me a Coffee</sys:String>
+    <sys:String x:Key="S.About.Version">الإصدار {0}</sys:String>
+    <sys:String x:Key="S.About.OpenSource">مجاني ومفتوح المصدر.</sys:String>
+
+    <!-- ── Toast ── -->
+    <sys:String x:Key="S.Toast.CopyMessage">نسخ الرسالة</sys:String>
+    <sys:String x:Key="S.Toast.Copied">تم النسخ إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toast.CopyFailed">فشل النسخ. يُرجى المحاولة مرة أخرى لاحقًا.</sys:String>
+
+    <!-- ── Update ── -->
+    <sys:String x:Key="S.Update.WindowTitle">يتوفر تحديث</sys:String>
+    <sys:String x:Key="S.Update.Heading">يتوفر تحديث</sys:String>
+    <sys:String x:Key="S.Update.HeadingDownloading">جارٍ تنزيل التحديث…</sys:String>
+    <sys:String x:Key="S.Update.HeadingInstalling">جارٍ تثبيت التحديث…</sys:String>
+    <sys:String x:Key="S.Update.HistoryHeading">ملاحظات الإصدار</sys:String>
+    <sys:String x:Key="S.Update.HistoryCurrent">الإصدار الحالي {0}</sys:String>
+    <sys:String x:Key="S.Update.IncludesVersions">عدد الإصدارات المشمولة: {0}</sys:String>
+    <sys:String x:Key="S.Update.LatestTag">الأحدث</sys:String>
+    <sys:String x:Key="S.Update.CurrentTag">الحالي</sys:String>
+    <sys:String x:Key="S.Update.EarlierVersions">الإصدارات السابقة: {0}</sys:String>
+    <sys:String x:Key="S.Update.EarlierLink">عرض على GitHub</sys:String>
+    <sys:String x:Key="S.Update.AllVersionsLink">عرض كل الإصدارات على GitHub</sys:String>
+    <sys:String x:Key="S.Update.HistoryUnavailable">يتعذّر تحميل ملاحظات الإصدار حاليًا.</sys:String>
+    <sys:String x:Key="S.Update.PeekSeparator" xml:space="preserve">, </sys:String>
+    <sys:String x:Key="S.Update.Explanation">«تحديث الآن» ينزّل التحديث ويطبّقه، ثم يعيد تشغيل التطبيق.</sys:String>
+    <sys:String x:Key="S.Update.NotesBefore" xml:space="preserve">هل تريد معرفة ما الجديد؟ </sys:String>
+    <sys:String x:Key="S.Update.NotesLink">اطّلع على ملاحظات الإصدار</sys:String>
+    <sys:String x:Key="S.Update.Later">لاحقًا</sys:String>
+    <sys:String x:Key="S.Update.Now">تحديث الآن</sys:String>
+    <sys:String x:Key="S.Update.Skip">تخطي هذا الإصدار وإيقاف التذكير به</sys:String>
+    <sys:String x:Key="S.Update.DownloadingDelta">جارٍ تنزيل التحديث {0}</sys:String>
+    <sys:String x:Key="S.Update.DownloadingFull">جارٍ تنزيل المثبّت الكامل {0}</sys:String>
+    <sys:String x:Key="S.Update.Patching">جارٍ تطبيق التحديث…</sys:String>
+    <sys:String x:Key="S.Update.Preparing">جارٍ التحضير للتثبيت…</sys:String>
+    <sys:String x:Key="S.Update.Applying">جارٍ التثبيت…</sys:String>
+    <sys:String x:Key="S.Update.FellBackToFull">تعذّر تطبيق ملف التحديث — سيُستخدم تحديث كامل</sys:String>
+    <sys:String x:Key="S.Update.SlowBefore" xml:space="preserve">التنزيل بطيء؟ </sys:String>
+    <sys:String x:Key="S.Update.SlowLink">نزّله يدويًا من GitHub</sys:String>
+    <sys:String x:Key="S.Update.Cancel">إلغاء التحديث</sys:String>
+    <sys:String x:Key="S.Update.Cancelling">جارٍ الإلغاء…</sys:String>
+    <sys:String x:Key="S.Update.Retry">إعادة المحاولة</sys:String>
+    <sys:String x:Key="S.Update.Failed">تعذّر تنزيل التحديث: {0}</sys:String>
+    <sys:String x:Key="S.Update.CloseBlocked">التحديث قيد التنفيذ — سيُعاد تشغيل التطبيق تلقائيًا عند انتهائه</sys:String>
+
+    <!-- ── Service errors ── -->
+    <sys:String x:Key="S.Error.OpenAiHttp">أعادت واجهة API المتوافقة مع OpenAI الرمز {0}: {1}</sys:String>
+    <sys:String x:Key="S.Error.OpenAiUnparsable">تعذّر تحليل استجابة واجهة API المتوافقة مع OpenAI.</sys:String>
+    <sys:String x:Key="S.Error.OpenAiNoTranslation">لم تُرجع واجهة API المتوافقة مع OpenAI أي ترجمة.</sys:String>
+    <sys:String x:Key="S.Error.OpenAiTimeout">لم تستجب واجهة API المتوافقة مع OpenAI خلال المهلة المحددة ({0} ث). يمكنك تغيير مهلة الانتظار من إعدادات خدمة الترجمة.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiNoModel">لم يُنزَّل أي نموذج. انتقل إلى «إعداد الخدمات» في صفحة الإعدادات لتنزيل نموذج.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiDownloading">يجري تنزيل النموذج ({0}%). حاول مرة أخرى بعد اكتمال التنزيل.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiStartFailed">تعذّر تشغيل النموذج المحلي. جرّب نموذجًا أصغر.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiNoGpu">لم تُكتشف بطاقة رسومات مخصصة. لا يمكن استخدام ميزة الترجمة هذه.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiTimeout">لم يستجب النموذج المحلي خلال المهلة المحددة ({0} ث). يمكنك تغيير مهلة الانتظار من إعدادات خدمة الترجمة.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiNoTranslation">لم يُرجع النموذج المحلي أي ترجمة.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomStartFailed">تعذّر تشغيل هذا النموذج. ربما تنسيقه غير مدعوم، أو أن ذاكرة VRAM غير كافية.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiCustomMissing">{0} غير موجود في مجلد النماذج المخصصة. انتقل إلى «إعداد الخدمات» في صفحة الإعدادات لاختيار نموذج آخر.</sys:String>
+    <sys:String x:Key="S.Error.LocalAiNoRuntime">بيئة التشغيل غير منزَّلة. انتقل إلى «إعداد الخدمات» في صفحة الإعدادات لتنزيلها.</sys:String>
+    <sys:String x:Key="S.Error.OpenAiBadUrl">يجب أن يكون عنوان واجهة API المتوافقة مع OpenAI عنوان URL صالحًا من نوع HTTP أو HTTPS.</sys:String>
+    <sys:String x:Key="S.Error.OpenAiNoModel">لم يُحدَّد اسم النموذج. أدخل النموذج المراد استخدامه في إعدادات خدمة الترجمة.</sys:String>
+    <sys:String x:Key="S.Error.UnknownError">خطأ غير معروف</sys:String>
+    <sys:String x:Key="S.Error.NoErrorContent">لم تُقدَّم أي تفاصيل عن الخطأ</sys:String>
+    <sys:String x:Key="S.Error.OcrUnsupportedLanguage">يدعم التعرّف على النص (OCR) حاليًا AUTO، EN، ZH، ZH-HANT، JA، KO، DE، ES، FR، IT، PT، RU، UK، TH وAR فقط؛ اللغة «{0}» غير مدعومة بعد.</sys:String>
+    <sys:String x:Key="S.Error.OcrSwapTimeout">انتهت مهلة الانتظار حتى تكتمل عمليات التعرّف الأخرى قبل تبديل نماذج OCR.</sys:String>
+    <sys:String x:Key="S.Error.OcrImageConvert">تعذّر تحويل الصورة إلى تنسيق يستطيع OCR المعتمد على ONNX قراءته.</sys:String>
+    <sys:String x:Key="S.Error.OcrModelMissing">ملف نموذج OCR غير موجود: {0}</sys:String>
+    <sys:String x:Key="S.Error.NotTranslated">غير مترجم</sys:String>
+
+    <!-- ── Text translation page ── -->
+    <sys:String x:Key="S.Translation.Title">ترجمة النص</sys:String>
+    <sys:String x:Key="S.Translation.Subtitle">اكتب نصًا أو الصقه لترجمته. تظهر هنا أيضًا نتائج الالتقاط.</sys:String>
+    <sys:String x:Key="S.Translation.SwapTip">تبديل اللغتين والنصين</sys:String>
+    <sys:String x:Key="S.Translation.ClearSource">مسح النص الأصلي</sys:String>
+    <sys:String x:Key="S.Translation.SpeakSource">قراءة النص الأصلي بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Translation.SpeakSourceOpenAi">مع خدمة الترجمة هذه، اختر اللغة المصدر لقراءة النص الأصلي بصوت عالٍ.</sys:String>
+    <sys:String x:Key="S.Translation.SpeakSourceUnknown">لغة النص الأصلي غير معروفة بعد. يمكن قراءته بصوت عالٍ بعد وصول الترجمة.</sys:String>
+    <!-- The note at the foot of the page and the greyed speaker's tooltip are the same sentence:
+         the note is what is read, the tooltip is for whoever hovers the button instead. -->
+    <sys:String x:Key="S.Translation.Source">النص الأصلي</sys:String>
+    <sys:String x:Key="S.Translation.SpeakResult">قراءة الترجمة بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Translation.Result">الترجمة</sys:String>
+    <sys:String x:Key="S.Translation.Retry">↻ إعادة المحاولة</sys:String>
+    <sys:String x:Key="S.Translation.MissingApiKey">لا يوجد مفتاح API — أدخله أولًا في الإعدادات</sys:String>
+    <sys:String x:Key="S.Translation.ProviderUnavailable">فشلت الترجمة: {0}</sys:String>
+    <sys:String x:Key="S.Translation.Translating">جارٍ الترجمة…</sys:String>
+    <sys:String x:Key="S.Translation.SpeakFailed">تعذّرت القراءة بصوت عالٍ: {0}</sys:String>
+
+    <!-- ── In-place translation ── Only ever seen on the hint card, so each line stays to one: it sits
+         over the window the reader is working in. -->
+    <sys:String x:Key="S.QuickTranslate.Replaced">تمت الترجمة واللصق.</sys:String>
+    <sys:String x:Key="S.QuickTranslate.EmptyResult">عادت الترجمة فارغة؛ وبقي نصك كما هو.</sys:String>
+    <sys:String x:Key="S.QuickTranslate.FocusMoved">انتقلت إلى نافذة أخرى، لذا تعذّر لصق الترجمة.</sys:String>
+    <sys:String x:Key="S.QuickTranslate.ClipboardBusy">الحافظة غير متاحة، لذا لم يُلصق شيء.</sys:String>
+
+    <!-- ── Rich dictionary ── -->
+    <sys:String x:Key="S.Dictionary.Alternatives">ترجمات أخرى</sys:String>
+    <sys:String x:Key="S.Dictionary.NoResult">لم يُعثر على مدخل مطابق لهذا المصطلح في القاموس.</sys:String>
+    <sys:String x:Key="S.Dictionary.Unavailable">لم يُعثر على مدخل مطابق لهذا المصطلح في القاموس.</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">صفة</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Adverb">ظرف</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Article">أداة تعريف</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Conjunction">حرف عطف</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Determiner">محدِّد</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Interjection">أداة تعجب</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.ModalVerb">فعل مساعد</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Noun">اسم</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Other">أخرى</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Phrase">عبارة</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Preposition">حرف جر</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Pronoun">ضمير</sys:String>
+    <sys:String x:Key="S.Dictionary.PartOfSpeech.Verb">فعل</sys:String>
+
+    <!-- ── Quick lookup popup ── -->
+    <sys:String x:Key="S.QuickLookup.Placeholder">اكتب نصًا لترجمته…</sys:String>
+    <sys:String x:Key="S.QuickLookup.Settings">إعدادات البحث السريع</sys:String>
+    <sys:String x:Key="S.QuickLookup.BackToResult">العودة إلى الترجمة</sys:String>
+    <sys:String x:Key="S.QuickLookup.Pin">ثبّت النافذة لمنع إغلاقها تلقائيًا</sys:String>
+    <sys:String x:Key="S.QuickLookup.Unpin">إلغاء التثبيت</sys:String>
+    <sys:String x:Key="S.QuickLookup.Copy">نسخ</sys:String>
+    <sys:String x:Key="S.QuickLookup.Copied">تم النسخ</sys:String>
+    <sys:String x:Key="S.QuickLookup.SpeakSource">قراءة النص الأصلي</sys:String>
+    <sys:String x:Key="S.QuickLookup.SpeakResult">قراءة الترجمة</sys:String>
+    <sys:String x:Key="S.QuickLookup.SpeakSourceTip">قراءة النص الأصلي بصوت عالٍ</sys:String>
+    <!-- Automatic is not switched off here the way it is on the text translation page: once the
+         translation is back the engine has said which language the original was in, so the only
+         gap is before the first result. -->
+    <sys:String x:Key="S.QuickLookup.SpeakSourceOpenAi">مع خدمة الترجمة هذه، اختر اللغة المصدر لقراءة النص الأصلي بصوت عالٍ.</sys:String>
+    <sys:String x:Key="S.QuickLookup.SpeakSourceUnknown">لغة النص الأصلي غير معروفة بعد. يمكن قراءته بصوت عالٍ بعد وصول الترجمة.</sys:String>
+    <sys:String x:Key="S.QuickLookup.Provider">خدمة الترجمة</sys:String>
+    <sys:String x:Key="S.QuickLookup.ProviderHint">مشتركة مع ترجمة لقطة الشاشة وترجمة النص</sys:String>
+    <sys:String x:Key="S.QuickLookup.AutoCopy">نسخ نتائج الترجمة تلقائيًا</sys:String>
+    <sys:String x:Key="S.QuickLookup.AutoCopyHint">ينسخ النتيجة إلى الحافظة تلقائيًا عند انتهاء الترجمة</sys:String>
+    <sys:String x:Key="S.QuickLookup.MultilineInput">إدخال متعدد الأسطر</sys:String>
+    <sys:String x:Key="S.QuickLookup.MultilineInputHint">يحتفظ بفواصل الأسطر في النص المحدد ويسمح بالإدخال متعدد الأسطر</sys:String>
+    <sys:String x:Key="S.QuickLookup.Bilingual">ترجمة ثنائية الاتجاه</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualHint">يكتشف لغة ما تكتبه ويترجم بين اللغتين اللتين تختارهما</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualFallback">أي لغة أخرى تُكتشف تُترجم إلى اللغة الأولى، {0}</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualFirst">اللغة الأولى</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualSecond">اللغة الثانية</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualStatusIdle">ثنائي الاتجاه: جارٍ الاكتشاف</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualStatusPair">ثنائي الاتجاه: {0} ← {1}</sys:String>
+    <sys:String x:Key="S.QuickLookup.BilingualStatusTip">يُحدَّد الاتجاه تلقائيًا بين {0} و{1}. انقر لتغيير اللغتين.</sys:String>
+    <sys:String x:Key="S.QuickLookup.Collapse">طيّ</sys:String>
+    <sys:String x:Key="S.QuickLookup.Expand">توسيع</sys:String>
+    <sys:String x:Key="S.QuickLookup.TranslationCopied">تم النسخ إلى الحافظة</sys:String>
+    <sys:String x:Key="S.QuickLookup.OpenFullSettings">كل الإعدادات</sys:String>
+    <sys:String x:Key="S.QuickLookup.SettingsHint">اضغط {0} لفتحها. تُغلق عند الانتقال إلى نافذة أخرى؛ ثبّتها لإبقائها على الشاشة.</sys:String>
+
+    <!-- ── Capture toolbar ── -->
+    <sys:String x:Key="S.Toolbar.Translate">ترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.Translating">جارٍ الترجمة…</sys:String>
+    <sys:String x:Key="S.Toolbar.Recognising">جارٍ قراءة النص…</sys:String>
+    <sys:String x:Key="S.Toolbar.Retranslate">إعادة الترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.EditSelection">تعديل التحديد</sys:String>
+    <sys:String x:Key="S.Toolbar.EditSelectionHint">العودة إلى التحديد لتغييره</sys:String>
+    <sys:String x:Key="S.Toolbar.ShowSource">إظهار النص الأصلي</sys:String>
+    <sys:String x:Key="S.Toolbar.ShowTranslation">إظهار الترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyText">نسخ النص</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyTranslation">نسخ الترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.HotkeyTaken">الاختصار {0} مستخدم من قِبل برنامج آخر</sys:String>
+    <sys:String x:Key="S.Toolbar.Annotate">تعليق توضيحي</sys:String>
+    <sys:String x:Key="S.Toolbar.AnnotateHint">رسم علامات فوق التحديد</sys:String>
+    <sys:String x:Key="S.Annotate.Pen">قلم</sys:String>
+    <sys:String x:Key="S.Annotate.Highlighter">قلم تمييز</sys:String>
+    <sys:String x:Key="S.Annotate.Line">خط</sys:String>
+    <sys:String x:Key="S.Annotate.Arrow">سهم</sys:String>
+    <sys:String x:Key="S.Annotate.Rectangle">مستطيل</sys:String>
+    <sys:String x:Key="S.Annotate.Ellipse">شكل بيضاوي</sys:String>
+    <sys:String x:Key="S.Annotate.Text">نص</sys:String>
+    <sys:String x:Key="S.Annotate.Bold">غامق</sys:String>
+    <sys:String x:Key="S.Annotate.Italic">مائل</sys:String>
+    <sys:String x:Key="S.Annotate.Underline">تسطير</sys:String>
+    <sys:String x:Key="S.Annotate.Strikethrough">يتوسطه خط</sys:String>
+    <sys:String x:Key="S.Annotate.Eraser">ممحاة</sys:String>
+    <sys:String x:Key="S.Annotate.Undo">تراجع</sys:String>
+    <sys:String x:Key="S.Annotate.Redo">إعادة</sys:String>
+    <sys:String x:Key="S.Annotate.Thickness">الحجم</sys:String>
+    <sys:String x:Key="S.Annotate.Thin">رفيع</sys:String>
+    <sys:String x:Key="S.Annotate.Thick">سميك</sys:String>
+    <sys:String x:Key="S.Annotate.Opacity">العتامة</sys:String>
+    <sys:String x:Key="S.Annotate.Faint">خفيف</sys:String>
+    <sys:String x:Key="S.Annotate.Strong">قوي</sys:String>
+    <sys:String x:Key="S.Annotate.Size">الحجم</sys:String>
+    <sys:String x:Key="S.Annotate.Small">صغير</sys:String>
+    <sys:String x:Key="S.Annotate.Large">كبير</sys:String>
+    <sys:String x:Key="S.Toolbar.Screenshot">لقطة شاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.OpenWindow">نافذة</sys:String>
+    <sys:String x:Key="S.Toolbar.OpenWindowHint">فتح هذه الترجمة في نافذة</sys:String>
+    <sys:String x:Key="S.Toolbar.ShowSourceHint">إخفاء الترجمة مؤقتًا لرؤية التحديد كما كان</sys:String>
+    <sys:String x:Key="S.Toolbar.ShowTranslationHint">إعادة عرض الترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyTextHint">نسخ النص الأصلي الموجود في التحديد إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyTranslationHint">نسخ الترجمة إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotHint">نسخ التحديد بمظهره الحالي إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">نسخ الصورة المترجمة إلى الحافظة.&#x0A;للحصول على الأصل، اختر «{0}» أولاً.</sys:String>
+    <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">نسخ الصورة الأصلية إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.SettingsHint">الترجمة التلقائية، والإغلاق بعد لقطة الشاشة، وحفظ لقطات الشاشة، والمزيد</sys:String>
+    <sys:String x:Key="S.Toolbar.Swap">تبديل اللغة المصدر واللغة الهدف</sys:String>
+    <sys:String x:Key="S.Toolbar.Close">إنهاء ترجمة لقطة الشاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.Direction">اتجاه كتابة النص الأصلي</sys:String>
+    <sys:String x:Key="S.Toolbar.DirectionHorizontal">أفقي</sys:String>
+    <sys:String x:Key="S.Toolbar.DirectionVertical">عمودي</sys:String>
+    <sys:String x:Key="S.Toolbar.DirectionHorizontalHint">يُكتب النص الأصلي من اليسار إلى اليمين.</sys:String>
+    <sys:String x:Key="S.Toolbar.DirectionVerticalHint">مخصص أساسًا للنص العمودي؛ ويترجم أيضًا بعض النص الأفقي (الكتب اليابانية والمانغا).</sys:String>
+    <sys:String x:Key="S.Toolbar.LayoutMode">محتوى التحديد</sys:String>
+    <sys:String x:Key="S.Toolbar.LayoutModeGeneral">عام</sys:String>
+    <sys:String x:Key="S.Toolbar.LayoutModeInterface">واجهة</sys:String>
+    <sys:String x:Key="S.Toolbar.LayoutModeGeneralHint">يرتّب النص بترتيب القراءة ويدمج الأسطر المتجاورة التي تنتمي معًا. يناسب المقالات والقصص المصوّرة والحوارات ومعظم اللقطات العادية.</sys:String>
+    <sys:String x:Key="S.Toolbar.LayoutModeInterfaceHint">يحافظ على الترتيب الأصلي وعلى الفصل بين مواضع النص، ويتشدد أكثر في قرارات الدمج. يناسب واجهات الألعاب والقوائم والواجهات متعددة الأعمدة.</sys:String>
+    <sys:String x:Key="S.Toolbar.Speak">نطق</sys:String>
+    <sys:String x:Key="S.Toolbar.SpeakStopLabel">إيقاف</sys:String>
+    <sys:String x:Key="S.Toolbar.SpeakHint">قراءة النص الأصلي المتعرَّف عليه بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Toolbar.SpeakStop">إيقاف القراءة</sys:String>
+    <sys:String x:Key="S.Toolbar.SpeakAutomatic">لا يمكن القراءة بصوت عالٍ ما دامت اللغة المصدر «تلقائي». اختر اللغة الفعلية أولًا.</sys:String>
+    <sys:String x:Key="S.Toolbar.SpeakNoText">لا يوجد نص متعرَّف عليه للقراءة بعد</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupBadge">⚡احتياطي</sys:String>
+    <sys:String x:Key="S.Toolbar.BackupTooltip">تعذّر على «{0}» ترجمة كل شيء، فأكمل «{1}» الباقي. المستخدَم فعليًا هذه المرة: {2}</sys:String>
+
+    <!-- ── Capture overlay ── -->
+    <sys:String x:Key="S.Capture.CancelTip">إلغاء الالتقاط</sys:String>
+    <sys:String x:Key="S.Capture.DragPrompt">اسحب لتحديد المنطقة المراد ترجمتها</sys:String>
+    <sys:String x:Key="S.Capture.PressPrefix">اضغط</sys:String>
+    <sys:String x:Key="S.Capture.CancelSuffix">للإلغاء</sys:String>
+    <sys:String x:Key="S.Overlay.Recognising">جارٍ القراءة</sys:String>
+
+    <!-- ── Secret box ── -->
+    <sys:String x:Key="S.Secret.Show">إظهار</sys:String>
+    <sys:String x:Key="S.Secret.Hide">إخفاء</sys:String>
+
+    <!-- ── Tray notifications and capture balloons ── -->
+    <sys:String x:Key="S.Main.MinimizedTitle">لا يزال OverTranslate قيد التشغيل</sys:String>
+    <sys:String x:Key="S.Main.MinimizedBody">تم التصغير إلى منطقة الإشعارات. اضغط {0} لبدء ترجمة لقطة الشاشة.</sys:String>
+    <sys:String x:Key="S.Main.DefaultShortcutName">الاختصار الخاص بك</sys:String>
+    <sys:String x:Key="S.Main.RealtimeRunningTitle">الترجمة الفورية قيد التشغيل</sys:String>
+    <sys:String x:Key="S.Main.RealtimeRunningBody">البحث السريع غير متاح أثناء تعديل المناطق.</sys:String>
+    <sys:String x:Key="S.Main.MissingApiKeyTitle">لا يوجد مفتاح API</sys:String>
+    <sys:String x:Key="S.Main.MissingApiKeyBody">أدخل مفتاح API في الإعدادات.</sys:String>
+    <sys:String x:Key="S.Main.RecogniseFailedTitle">فشل التعرّف على النص</sys:String>
+    <sys:String x:Key="S.Main.NoImageBody">الصورة المحددة مفقودة. حدّد المنطقة مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Main.Recognising">جارٍ القراءة</sys:String>
+    <sys:String x:Key="S.Main.NoTextTitle">لم يُعثر على نص</sys:String>
+    <sys:String x:Key="S.Main.NoTextBody">لا يوجد نص قابل للقراءة في المنطقة المحددة.</sys:String>
+    <sys:String x:Key="S.Main.Translating">جارٍ الترجمة</sys:String>
+    <sys:String x:Key="S.Main.TranslateFailedTitle">فشلت الترجمة</sys:String>
+    <sys:String x:Key="S.Main.CopiedTitle">تم النسخ</sys:String>
+    <sys:String x:Key="S.Main.CopiedBody">تم نسخ المنطقة المحددة إلى الحافظة.</sys:String>
+    <sys:String x:Key="S.Main.TextCopiedBody">تم نسخ النص المتعرَّف عليه إلى الحافظة.</sys:String>
+    <sys:String x:Key="S.Main.TranslationCopiedBody">تم نسخ الترجمة إلى الحافظة.</sys:String>
+    <sys:String x:Key="S.Main.CopiedAndSavedBody">تم النسخ إلى الحافظة والحفظ في: {0}</sys:String>
+    <sys:String x:Key="S.Main.CopiedSaveFailedTitle">تم النسخ (دون حفظ)</sys:String>
+    <sys:String x:Key="S.Main.CopiedSaveFailedBody">تم النسخ إلى الحافظة، لكن تعذّر الحفظ: {0}</sys:String>
+    <sys:String x:Key="S.Main.CopyFailedTitle">فشل النسخ</sys:String>
+    <sys:String x:Key="S.Main.CopyFailedBody">تعذّر نسخ لقطة الشاشة: {0}</sys:String>
+    <sys:String x:Key="S.Main.CopyTextFailedBody">الحافظة غير متاحة حاليًا. حاول مرة أخرى بعد قليل.</sys:String>
+    <sys:String x:Key="S.Main.SpeakFailedTitle">تعذّرت القراءة بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Tts.Unreachable">تعذّر الاتصال بخدمة القراءة بصوت عالٍ {0}. يمكن اختيار خدمة أخرى في الإعدادات.</sys:String>
+    <sys:String x:Key="S.Tts.Unsupported">خدمة القراءة بصوت عالٍ {0} لا تدعم {1}. يمكن اختيار خدمة أخرى في الإعدادات.</sys:String>
+    <sys:String x:Key="S.Tts.Unavailable">خدمة القراءة بصوت عالٍ {0} غير متاحة حاليًا. حاول لاحقًا أو اختر خدمة أخرى في الإعدادات.</sys:String>
+
+    <!-- ── Realtime translation ── -->
+    <sys:String x:Key="S.Realtime.Title">الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Realtime.Subtitle">اختر مناطق من الشاشة لتُعاد ترجمتها كلما تغيّر النص — للفيديو والألعاب وكل ما يتحرك باستمرار.</sys:String>
+
+    <sys:String x:Key="S.Realtime.TranslationSettings">الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.SourceLanguage">اللغة المصدر</sys:String>
+    <sys:String x:Key="S.Realtime.SourceLanguagePrompt">اختر اللغة المصدر</sys:String>
+    <sys:String x:Key="S.Realtime.TargetLanguage">اللغة الهدف</sys:String>
+    <sys:String x:Key="S.Realtime.Provider">المزوّد</sys:String>
+
+    <sys:String x:Key="S.Realtime.ScreenHint">تعمل الترجمة الفورية حاليًا على شاشة واحدة في كل مرة.</sys:String>
+    <sys:String x:Key="S.Realtime.BlockCountProgress">المناطق &#x200E;{0} / {1}</sys:String>
+
+    <!-- The 翻譯區域預設 card on the real-time page: the block layouts kept per screen and window.
+         Saved from the floating bar's save button, listed here — where a name can also be given. -->
+    <sys:String x:Key="S.Realtime.Framings">تخطيطات المناطق المحفوظة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingsHint">يُطبَّق التخطيط المحدد عند بدء الترجمة. يمكن لكل شاشة أو نافذة الاحتفاظ بعدة تخطيطات.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingsEmpty">لا توجد تخطيطات محفوظة بعد. أثناء تحديد المناطق، احفظ تخطيطًا من «تخطيطات المناطق المحفوظة» في الشريط العائم.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingOthers">شاشات ونوافذ أخرى</sys:String>
+    <sys:String x:Key="S.Realtime.FramingOthersCount">{0}</sys:String>
+    <sys:String x:Key="S.Realtime.FramingInUse">قيد الاستخدام</sys:String>
+    <sys:String x:Key="S.Realtime.FramingEdit">تعديل</sys:String>
+    <sys:String x:Key="S.Realtime.FramingDelete">حذف</sys:String>
+    <sys:String x:Key="S.Realtime.ShowMoreFramings">إظهار المزيد ({0})</sys:String>
+    <sys:String x:Key="S.Realtime.FramingAutoName">تخطيط {0}</sys:String>
+    <sys:String x:Key="S.Realtime.FramingScreenShort">الشاشة {0}</sys:String>
+    <sys:String x:Key="S.Realtime.FramingDeleteTitle">حذف تخطيط المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.FramingDeleteConfirm">حذف «{0}»؟</sys:String>
+    <sys:String x:Key="S.Realtime.FramingDeleteConfirmTarget">حذف «{0}» الخاص بـ {1}؟</sys:String>
+    <sys:String x:Key="S.Realtime.FramingEditTitle">تعديل تخطيط المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.FramingEditName">الاسم</sys:String>
+    <sys:String x:Key="S.Realtime.FramingEditHint">لتغيير المناطق، حدّث التخطيط من «تخطيطات المناطق المحفوظة» في الشريط العائم أثناء تحديد مناطق الترجمة.</sys:String>
+    <sys:String x:Key="S.Realtime.ShowMoreProfiles">إظهار المزيد ({0})</sys:String>
+    <sys:String x:Key="S.Realtime.ShowFewer">إظهار أقل</sys:String>
+    <!-- LRM keeps dimensions, ratios and Latin units in reading order inside RTL labels. -->
+    <sys:String x:Key="S.Realtime.FramingScreenName">الشاشة · &#x200E;{0}×{1}</sys:String>
+    <sys:String x:Key="S.Realtime.FramingsWindowUnknown">نافذة محفوظة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingScreenChanged">حُفظ التخطيط بدقة &#x200E;{0}×{1}، وهي تختلف عن هذه الشاشة؛ لم يُطبَّق.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingSaved">تم حفظ «{0}» — سيُستخدم في المرة القادمة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingSaveFailed">تعذّر حفظ مناطق الترجمة. حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingApplied">يُستخدم «{0}»</sys:String>
+    <sys:String x:Key="S.Realtime.FramingSwitchHint">بدّل تخطيطات المناطق لهذه الشاشة أو النافذة أو احفظها.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingLimitReached">تم بلوغ الحد الأقصى للتخطيطات المحفوظة ({0}) — احذف واحدًا أولًا.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingWindowChanged">حجم النافذة يختلف عن التخطيط؛ لم يُطبَّق.</sys:String>
+    <sys:String x:Key="S.Realtime.FramingSaveCurrent">حفظ المناطق الحالية</sys:String>
+    <sys:String x:Key="S.Realtime.FramingSameAs">مطابق لـ «{0}»</sys:String>
+    <sys:String x:Key="S.Realtime.FramingModified">معدَّل</sys:String>
+    <sys:String x:Key="S.Realtime.FramingRestore">تراجع</sys:String>
+    <sys:String x:Key="S.Realtime.FramingUpdate">تحديث</sys:String>
+    <sys:String x:Key="S.Realtime.FramingUpdated">تم تحديث «{0}»</sys:String>
+    <sys:String x:Key="S.Realtime.FramingRestored">تمت العودة إلى «{0}»</sys:String>
+    <sys:String x:Key="S.Realtime.FramingNone">بلا</sys:String>
+    <sys:String x:Key="S.Realtime.FramingCleared">تم مسح مناطق الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingClearedDiscarded">تم مسح مناطق الترجمة؛ وتجاهل التغييرات غير المحفوظة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingAppliedDiscarded">يُستخدم «{0}»؛ وتم تجاهل التغييرات غير المحفوظة</sys:String>
+    <sys:String x:Key="S.Realtime.FramingBlocksShort">المناطق: {0}</sys:String>
+    <sys:String x:Key="S.Realtime.FramingScreenSizeDiffers">يختلف عن هذه الشاشة (&#x200E;{0}×{1})</sys:String>
+    <sys:String x:Key="S.Realtime.FramingWindowSizeDiffers">يختلف عن هذه النافذة (&#x200E;{0}×{1})</sys:String>
+    <sys:String x:Key="S.Realtime.FramingOffScreenShort">بعض المناطق تقع على شاشة أخرى</sys:String>
+    <sys:String x:Key="S.Realtime.FramingOffScreen">بعض المناطق تقع على شاشة أخرى؛ لم يُطبَّق.</sys:String>
+
+    <sys:String x:Key="S.Realtime.Appearance">المظهر</sys:String>
+    <sys:String x:Key="S.Realtime.Preview">معاينة</sys:String>
+    <sys:String x:Key="S.Realtime.PreviewText">سيظهر النص على الشاشة هكذا</sys:String>
+    <sys:String x:Key="S.Realtime.TextColor">لون النص</sys:String>
+    <sys:String x:Key="S.Realtime.TextColorHint">يحدد لون النص المترجم. يحافظ الوضع التلقائي على لون النص الأصلي على الشاشة.</sys:String>
+    <sys:String x:Key="S.Realtime.TextColorMode">وضع لون النص</sys:String>
+    <sys:String x:Key="S.Realtime.FontSize">حجم النص</sys:String>
+    <sys:String x:Key="S.Realtime.FontSizeHint">يحدد حجم النص المترجم. يتبع الوضع التلقائي حجم النص الأصلي.</sys:String>
+    <sys:String x:Key="S.Realtime.FontSizeMode">وضع حجم النص</sys:String>
+    <sys:String x:Key="S.Realtime.FontSizeValue">حجم النص (px)</sys:String>
+    <sys:String x:Key="S.Realtime.FontSizeIncrease">تكبير حجم النص</sys:String>
+    <sys:String x:Key="S.Realtime.FontSizeDecrease">تصغير حجم النص</sys:String>
+    <sys:String x:Key="S.Realtime.ScrimColor">لون الخلفية</sys:String>
+    <sys:String x:Key="S.Realtime.ScrimColorHint">يحدد لون الشريط خلف الترجمة. أما الوضع التلقائي فيعيد بناء الخلفية من الصورة المحيطة بدلًا من ذلك.</sys:String>
+    <sys:String x:Key="S.Realtime.ScrimColorMode">وضع لون الخلفية</sys:String>
+    <sys:String x:Key="S.Realtime.ScrimOpacity">عتامة الخلفية</sys:String>
+    <sys:String x:Key="S.Realtime.ScrimOpacityHint">كلما زادت القيمة، قلّت شفافية الخلفية خلف الترجمة.</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacity">عتامة زر السهم</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandle">زر السهم</sys:String>
+    <sys:String x:Key="S.Realtime.DockHandleOpacityHint">زر السهم على حافة الشاشة عندما يكون الشريط العائم مثبّتًا على اليمين. كلما زادت القيمة، قلّت شفافيته.</sys:String>
+    <sys:String x:Key="S.Realtime.ColorAuto">تلقائي</sys:String>
+    <sys:String x:Key="S.Realtime.ColorFixed">ثابت</sys:String>
+    <sys:String x:Key="S.Realtime.Border">الإطار</sys:String>
+    <sys:String x:Key="S.Realtime.BorderHint">يرسم إطارًا حول الترجمة لتتميز عن الصورة.</sys:String>
+    <sys:String x:Key="S.Realtime.BorderMode">وضع لون الإطار</sys:String>
+    <sys:String x:Key="S.Realtime.BorderRandom">عشوائي</sys:String>
+    <sys:String x:Key="S.Realtime.BorderFixed">ثابت</sys:String>
+    <sys:String x:Key="S.Realtime.BorderColor">لون الإطار</sys:String>
+    <sys:String x:Key="S.Realtime.ResetAppearance">إعادة تعيين المظهر إلى الافتراضي</sys:String>
+    <sys:String x:Key="S.ColorPicker.Undo">العودة إلى اللون السابق</sys:String>
+    <sys:String x:Key="S.ColorPicker.Hex">رمز اللون</sys:String>
+    <sys:String x:Key="S.ColorPicker.Square">التشبع والسطوع</sys:String>
+    <sys:String x:Key="S.ColorPicker.Hue">تدرّج اللون</sys:String>
+    <sys:String x:Key="S.Realtime.AutoModeBestFor">لا يناسب لون النص والخلفية اللذان يختارهما الوضع التلقائي كل صورة: فوق بعض مقاطع الفيديو أو الخلفيات المزدحمة قد يصعب قراءة النص وقد تبدو المنطقة الممسوحة غير متناسقة. انتقل إلى الوضع الثابت في تلك المشاهد.</sys:String>
+
+    <sys:String x:Key="S.Realtime.HowItWorks">طريقة العمل</sys:String>
+    <sys:String x:Key="S.Realtime.Step1">1. انقر «تحديد المناطق» واسحب فوق المناطق التي تريد ترجمتها.</sys:String>
+    <sys:String x:Key="S.Realtime.Step2">2. انقر «بدء» في الشريط العائم. تُقرأ كل منطقة من جديد وتُحدَّث كلما تغيّر محتواها.</sys:String>
+    <sys:String x:Key="S.Realtime.Step3">3. لا تعترض المناطق المترجمة النقرات، فتظل الألعاب والتطبيقات الأخرى تعمل. انقر «تعديل» لضبط المناطق.</sys:String>
+    <sys:String x:Key="S.Realtime.Step4">4. أو اضغط {0}: مرة لتحديد المناطق، ومرة أخرى لبدء الترجمة، وأثناء الترجمة للإيقاف المؤقت والاستئناف. يعيد الإيقاف المؤقت النص الأصلي إلى الشاشة.</sys:String>
+
+    <sys:String x:Key="S.Realtime.SelectBlocks">تحديد المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.StopSession">إيقاف</sys:String>
+    <sys:String x:Key="S.Realtime.ActiveHint">قيد التشغيل. استخدم الشريط العائم على الشاشة للضبط أو الإيقاف.</sys:String>
+    <sys:String x:Key="S.Realtime.NoApiKey">لم يُعيَّن مفتاح API. أدخل مفتاحًا في الإعدادات، وإلا فلن تتمكن الترجمة الفورية من جلب الترجمات.</sys:String>
+    <sys:String x:Key="S.Realtime.ScreenItem">الشاشة {0} · &#x200E;{1}×{2}</sys:String>
+    <sys:String x:Key="S.Realtime.ScreenItemPrimary">الشاشة {0} · &#x200E;{1}×{2} (الرئيسية)</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureInProgress">ترجمة لقطة الشاشة قيد التنفيذ. أنهِها قبل بدء الترجمة الفورية.</sys:String>
+    <sys:String x:Key="S.Realtime.ChooseSourceFirst">اختر اللغة المصدر أولًا.</sys:String>
+    <sys:String x:Key="S.Realtime.NoScreens">لم يُعثر على شاشة صالحة للاستخدام. أعد فتح هذه الصفحة.</sys:String>
+
+    <!-- Floating control bar -->
+    <sys:String x:Key="S.Realtime.EditHint">اسحب على الشاشة لإنشاء المناطق التي تريد ترجمتها</sys:String>
+    <sys:String x:Key="S.Realtime.StartTranslating">بدء</sys:String>
+    <sys:String x:Key="S.Realtime.Running">جارٍ الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.Paused">متوقف مؤقتًا</sys:String>
+    <sys:String x:Key="S.Realtime.LoadingModels">جارٍ تحميل النماذج…</sys:String>
+    <sys:String x:Key="S.Realtime.Pause">إيقاف الترجمة الفورية مؤقتًا</sys:String>
+    <sys:String x:Key="S.Realtime.Resume">استئناف الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Realtime.EditBlocks">تعديل المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.CollapseBar">طي الشريط العائم</sys:String>
+    <sys:String x:Key="S.Realtime.ExpandBar">توسيع الشريط العائم</sys:String>
+    <sys:String x:Key="S.Realtime.DockBar">تثبيت على اليمين</sys:String>
+    <sys:String x:Key="S.Realtime.DockOffHint">التثبيت على اليمين: فعّله لتثبيت الشريط العائم على الحافة اليمنى من الشاشة؛ وانقر زر السهم لتوسيعه أو طيّه</sys:String>
+    <sys:String x:Key="S.Realtime.DockOnHint">التثبيت على اليمين: أوقفه لإعادة الشريط العائم إلى موضعه الأصلي</sys:String>
+    <sys:String x:Key="S.Realtime.LanguageNoMatch">لا توجد نتائج لـ «{0}»</sys:String>
+    <sys:String x:Key="S.Realtime.CrosshairOff">إيقاف تحديد المناطق مؤقتًا واستخدام التطبيق الذي تحته</sys:String>
+    <sys:String x:Key="S.Realtime.CrosshairOn">استئناف تحديد المناطق</sys:String>
+    <sys:String x:Key="S.Realtime.CompareDisplay">المقارنة مع النص الأصلي</sys:String>
+    <sys:String x:Key="S.Realtime.ShortcutUnset">لم يُعيَّن اختصار</sys:String>
+    <sys:String x:Key="S.Realtime.CompareHotkeyTaken">اختصار المقارنة {0} مستخدم من قِبل برنامج آخر</sys:String>
+    <sys:String x:Key="S.Realtime.HideTranslation">إخفاء الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.ShowTranslation">إظهار الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.HideHotkeyTaken">اختصار إخفاء الترجمة {0} مستخدم من قِبل برنامج آخر</sys:String>
+    <sys:String x:Key="S.Realtime.CompareDisplayOn">تشغيل</sys:String>
+    <sys:String x:Key="S.Realtime.CompareDisplayOff">إيقاف</sys:String>
+    <sys:String x:Key="S.Realtime.CompareDisplayOnHint">المقارنة مع النص الأصلي: أوقفها لعرض الترجمة مباشرة فوق النص الأصلي</sys:String>
+    <sys:String x:Key="S.Realtime.CompareDisplayOffHint">المقارنة مع النص الأصلي: فعّلها لإبقاء النص الأصلي ظاهرًا وعرض الترجمة في منطقة مقارنة منفصلة</sys:String>
+    <sys:String x:Key="S.Realtime.CompareCopyHint">اسحب لتحريك مربع المقارنة. انقر نقرًا مزدوجًا على هذه التسمية لإعادته تلقائيًا إلى مكانه</sys:String>
+    <sys:String x:Key="S.Realtime.CompareHideBlock">إيقاف المقارنة لهذه المنطقة</sys:String>
+    <sys:String x:Key="S.Realtime.CompareShowBlock">إظهار المقارنة لهذه المنطقة</sys:String>
+    <sys:String x:Key="S.Realtime.CompareCopyCenter">تظهر الترجمة هنا</sys:String>
+    <sys:String x:Key="S.Realtime.CrosshairOffHint">تحديد المناطق متوقف مؤقتًا — التطبيق الذي تحته يستقبل الفأرة</sys:String>
+
+    <!-- Control bar and edit window messages -->
+    <sys:String x:Key="S.Realtime.MovedToFront">تم إحضار نوافذ الترجمة الفورية إلى المقدمة</sys:String>
+    <sys:String x:Key="S.Realtime.TooManyBlocks">الحد الأقصى للمناطق: {0} — احذف واحدة أولًا</sys:String>
+    <sys:String x:Key="S.Realtime.NeedOneBlock">اسحب لإنشاء منطقة واحدة على الأقل أولًا</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureSourceLost">أُغلقت النافذة الجاري ترجمتها — توقفت الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Realtime.ScreenCaptureUnavailable">لا يستطيع هذا النظام قراءة الشاشة بالكامل للترجمة الفورية. انتقل إلى «نافذة واحدة» واختر النافذة التي تريد ترجمتها</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureSourceScreen">الشاشة بالكامل</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureSourceWindow">نافذة واحدة</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureSourceScreenHint">كل ما يظهر على الشاشة.</sys:String>
+    <sys:String x:Key="S.Realtime.ScreenModeUnsupported">لا يدعم هذا النظام حاليًا التقاط الشاشة بالكامل.</sys:String>
+    <sys:String x:Key="S.Realtime.RealtimeUnsupported">إصدار Windows لديك لا يدعم التقاط الشاشة، لذا فالترجمة الفورية غير متاحة.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureComponentMissing">يفتقد إصدار Windows لديك مكوّن التقاط الشاشة، لذا فالترجمة الفورية غير متاحة.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureSourceWindowHint">نافذة واحدة، حتى لو كان شيء ما يغطيها.</sys:String>
+    <sys:String x:Key="S.Realtime.Step1Label">الخطوة 1</sys:String>
+    <sys:String x:Key="S.Realtime.Step1Name">اختيار مصدر الالتقاط</sys:String>
+    <sys:String x:Key="S.Realtime.Step1Desc">اختر نوع المنطقة المراد قراءتها.</sys:String>
+    <sys:String x:Key="S.Realtime.Step2Label">الخطوة 2</sys:String>
+    <sys:String x:Key="S.Realtime.Step2Name">اختيار الشاشة أو النافذة</sys:String>
+    <sys:String x:Key="S.Realtime.Step2Desc">حدّد الشاشة أو النافذة المراد قراءتها، بحسب الاختيار أعلاه.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Help">ألا تظهر الترجمة في OBS؟</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Enabled">وضع التوافق مع OBS مفعّل</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Title">إعداد التقاط النافذة في OBS</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Intro">ابدأ الترجمة الفورية، ثم أضف مصدر التقاط نافذة في OBS أو عدّل مصدرًا موجودًا.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Window">النافذة</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.WindowHint">اختر المنطقة التي تريد التقاطها. نعرض المنطقة 1 هنا كمثال.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Method">طريقة الالتقاط</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Wgc">حديثة (WGC)</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.MethodHint">قد لا تظهر الترجمة عند اختيار الوضع التلقائي أو BitBlt.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Instruction">إذا استمرت المشكلة في OBS، فعّل الخيار أدناه ثم أعد تشغيل الترجمة الفورية.</sys:String>
+    <sys:String x:Key="S.Realtime.Obs.Compatibility">وضع التوافق مع التقاط النافذة في OBS (لإصدارات Windows القديمة فقط)</sys:String>
+    <sys:String x:Key="S.Realtime.ScreenPrompt">اختر الشاشة المراد قراءتها.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowPromptLine">اختر النافذة المراد قراءتها.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowPrompt">اختر نافذة</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowHint">تُحدَّث قائمة النوافذ عند الضغط على «تحديث». إذا كنت قد فتحت تطبيقًا آخر للتو، فحدّث القائمة قبل الاختيار.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowNone">لا توجد نافذة يمكن التقاطها. افتح التطبيق أولًا ثم حدّث القائمة.</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowDetail">من {0}</sys:String>
+    <sys:String x:Key="S.Realtime.CaptureWindowOnScreen">سيتم تحديد المناطق على {0}.</sys:String>
+    <sys:String x:Key="S.Realtime.RefreshWindows">تحديث</sys:String>
+    <sys:String x:Key="S.Realtime.ChooseWindowFirst">اختر النافذة المراد ترجمتها أولًا</sys:String>
+    <sys:String x:Key="S.Realtime.WindowCaptureGone">أُغلقت تلك النافذة أو صُغّرت. اختر نافذة مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Realtime.WindowCaptureFailed">لا يمكن التقاط تلك النافذة. حوّلها إلى وضع نافذة بلا حدود أو وضع النافذة ثم حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Realtime.WindowCaptureFullscreen">لا يمكن الالتقاط في وضع العرض هذا. انتقل إلى وضع نافذة بلا حدود أو وضع النافذة ثم حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Realtime.WindowCaptureNoFrame">تعذّر أخذ صورة من تلك النافذة. حوّلها إلى وضع نافذة بلا حدود أو وضع النافذة ثم حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Realtime.SessionEndedTitle">انتهت الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Realtime.RemoveBlock">إزالة هذه المنطقة</sys:String>
+
+    <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.ProfileMenu">الوضع</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileStandard">قياسي</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSubtitle">الترجمات المصاحبة والقصص المصورة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileInterface">واجهات الألعاب والدردشة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileStandardSummary">يتكيّف تلقائيًا مع الشاشة — يناسب الترجمات المصاحبة والقصص المصورة وواجهات الألعاب</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSubtitleSummary">نص متصل — الترجمات المصاحبة للفيديو، وحوارات القصة، وفقاعات الكلام في القصص المصورة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileInterfaceSummary">نص منفصل — قوائم الألعاب، وأشرطة الحالة، والدردشة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileStandardGuidance">مناسب لمعظم الشاشات. يعتمد دمج الأسطر على محتوى النص وتخطيطه. إذا انقسم الحوار أو اندمجت عناصر القوائم، فجرّب وضعًا آخر.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSubtitleGuidance">للترجمات المصاحبة للفيديو وحوارات الألعاب وفقاعات الكلام في القصص المصورة. تزداد احتمالية دمج الأسطر المتتالية لترجمتها معًا. للشاشات التي تكثر فيها القوائم أو تسميات الواجهة، جرّب وضعًا آخر.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileInterfaceGuidance">لأجزاء النص المنفصلة مثل قوائم الألعاب وأشرطة الحالة والدردشة. إذا انقسم سطر حوار واحد إلى عدة ترجمات، فانتقل إلى «الترجمات المصاحبة والقصص المصورة».</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileBasedOn">مبني على «{0}».</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileBasedOnModified">مبني على «{0}»، وعدد الإعدادات المعدّلة: {1}.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileManage">إعدادات الأوضاع…</sys:String>
+
+    <!-- 模式 card on the 即時翻譯 page: the list of modes and the values of the one selected. -->
+    <sys:String x:Key="S.Realtime.Profiles">الأوضاع</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilesHint">يُختار الوضع بعد تحديد مناطق الترجمة. يمكن لكل منطقة أن تستخدم وضعًا مختلفًا.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilesPreset">الأوضاع المسبقة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilesCustom">الأوضاع المخصصة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilePresetTag">مسبق</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileTemplateOf">القالب: {0}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileTemplateModified">القالب: {0} · تغيّر {1}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAdd">وضع مخصص جديد</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileLimit">الحد الأقصى للأوضاع المخصصة: {0}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileNewTitle">وضع مخصص جديد</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileTemplate">القالب</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileTemplateHint">اختر وضعًا مسبقًا ليكون قالبًا. يمكن ضبط الإعدادات بعد الإنشاء.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileCreate">إنشاء</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileLiveApply">تُطبَّق التغييرات على الترجمة الحالية فورًا</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileNewName">وضع مخصص {0}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilePresetReadOnly">لا يمكن تغيير الأوضاع المسبقة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFork">إنشاء وضع مخصص</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileForkName">{0} (مخصص)</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileForkNameNumbered">{0} (مخصص {1})</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileForkChange">{0}: من {1} إلى {2}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileOn">مفعّل</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileName">الاسم</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileNameTaken">هذا الاسم مستخدم بالفعل. اختر اسمًا آخر.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileResetAll">إعادة تعيين إلى القالب</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDelete">حذف</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDeleteTitle">حذف الوضع المخصص</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDeleteConfirm">هل تريد حذف الوضع «{0}»؟</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileModified">معدَّل</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileRevert">إعادة تعيين إلى قيمة القالب: {0}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAdvanced">متقدم</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAdvancedModified">متقدم (عُدِّل {0})</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHorizontalOnly">للنص الأفقي فقط</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHorizontalOnlyTip">لا تستخدمه المناطق ذات اتجاه النص العمودي.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAuto">تلقائي</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilePerGroup">حسب محتوى النص</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileManual">يدوي</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMerge">دمج الجمل</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeHint">إذا انقسمت جملة واحدة خطأً على عدة أسطر، فزِد مستوى الدمج؛ وإذا كثر دمج نصوص لا علاقة بينها، فخفّضه.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeNone">بلا دمج</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeItems">لكل عنصر</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeAuto">تلقائي</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergePassage">فقرة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeBlock">دمج كامل</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeNoneDesc">يُترجَم كل سطر وحده؛ ولا تُدمج الأسطر أبدًا مع ما فوقها أو تحتها.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeItemsDesc">يُترجَم كل سطر وحده؛ ولا تُدمج الأسطر إلا إذا كانت جملة واحدة بوضوح.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeAutoDesc">يختار طريقة دمج مناسبة حسب تخطيط النص ومحتواه.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergePassageDesc">تُدمج أولًا الأسطر المتشابهة في الحجم والموضع، الواقعة بعضها فوق بعض، في فقرة واحدة.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileMergeBlockDesc">بغض النظر عن حجم النص ومحاذاته، تُدمج كل الأسطر المتقاربة رأسيًا في فقرة واحدة.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAlign">محاذاة الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAlignCenter">توسيط</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAlignLeft">يسار</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileAlignAutoTip">تتبع محاذاة النص الأصلي؛ وعند تعذّر تحديدها، تُوسَّط الفقرات ويُحاذى النص المنفصل إلى اليسار.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterNumbers">تصفية الأرقام والاختصارات</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterNumbersHint">يستبعد المحتوى الذي لا معنى لترجمته أو يسهل أن يُترجَم خطأً. قد تُتخطّى أيضًا بعض الأسماء الإنجليزية القصيرة المكتوبة بأحرف كبيرة كلها.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterTagNumbers">الأرقام فقط</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterTagNumberSymbols">الأرقام مع الرموز</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterTagSymbols">الرموز</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileFilterTagAbbreviations">الاختصارات الإنجليزية</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSettle">القراءة بعد استقرار النص</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSettleHint">إذا كان النص يومض أو غير مستقر، فأطِل مدة الانتظار. سيؤخّر ذلك ظهور الترجمة.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSettleAutoTip">بلا انتظار للفقرات؛ ونحو 0.15 ثانية للنص المنفصل.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSettleNone">بلا انتظار</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSeconds">نحو {0} ث</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileKeep">مسح الترجمة فور اختفاء النص الأصلي</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileKeepHint">تُمسح الترجمة فور اختفاء النص الأصلي. وقد تومض لفترة وجيزة في بعض الحالات.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrolling">إخفاء الترجمة أثناء التمرير</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileHideWhileScrollingHint">تُخفى الترجمة مؤقتًا أثناء تمرير الشاشة، ثم تظهر مجددًا عند توقف التمرير. عند إيقاف هذا الخيار، تتحرك الترجمة مع النص الأصلي، لكنها قد تنزاح عن موضعها لحظيًا بسبب تأخر التحديث.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDetector">دقة التعرّف</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDetectorHint">ارفعها إذا صعُب التعرّف على النص الصغير؛ واخفضها إذا كان استهلاك CPU أو GPU مرتفعًا جدًا.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileDetectorAutoTip">85% للفقرات؛ و68% للنص المنفصل.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfilePercent">{0}%</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileIgnoreSmall">تصفية النص الصغير</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileIgnoreSmallHint">يستبعد النص الأصغر من النسبة المحددة من حجم النص الرئيسي على الشاشة. كلما ارتفعت القيمة استُبعد نص أكثر، بما في ذلك بعض النصوص الصغيرة التي قد تحتاج إلى ترجمة.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileConfidence">حدّ التعرّف على النص القصير</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileConfidenceHint">يُطبَّق فقط على النص الأقل من 10 أحرف. ارفعه لتقليل الأخطاء في القراءة، مع احتمال عدم التعرّف على بعض النصوص القصيرة؛ واخفضه للتعرّف على نص أكثر، مع احتمال زيادة الأخطاء.</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileOff">معطّل</sys:String>
+
+    <!-- Session failures -->
+    <sys:String x:Key="S.Realtime.SessionAborted">توقفت الترجمة الفورية: {0}</sys:String>
+    <sys:String x:Key="S.Realtime.MissingApiKey">لا يوجد مفتاح API. أدخل مفتاحًا في الإعدادات أولًا.</sys:String>
+    <sys:String x:Key="S.Realtime.RetryingAfterFailure">تعذّرت الترجمة حاليًا، وما زالت إعادة المحاولة جارية: {0}</sys:String>
+
+    <!-- ── Translation providers ── -->
+    <sys:String x:Key="S.Provider.Google">Google (قياسي)</sys:String>
+    <sys:String x:Key="S.Provider.GoogleChrome">Google (تجريبي)</sys:String>
+    <sys:String x:Key="S.Provider.GoogleChromeHint">أكثر طبيعية، لكن قد تُعاد صياغة الأسماء أو تُحذف</sys:String>
+    <sys:String x:Key="S.Provider.Bing">Bing</sys:String>
+    <sys:String x:Key="S.Provider.Microsoft">Microsoft</sys:String>
+    <sys:String x:Key="S.Provider.Youdao">Youdao</sys:String>
+    <sys:String x:Key="S.Provider.TranSmart">Tencent</sys:String>
+    <sys:String x:Key="S.Provider.Yandex">Yandex</sys:String>
+    <sys:String x:Key="S.Provider.DeepL">DeepL</sys:String>
+    <sys:String x:Key="S.Provider.DeepLHint">يتطلب مفتاح API رسميًا</sys:String>
+    <sys:String x:Key="S.Provider.LocalAI">ذكاء اصطناعي (محلي)</sys:String>
+    <sys:String x:Key="S.Provider.LocalAIHint">نماذج مدمجة. يعمل دون تثبيت أي شيء آخر.</sys:String>
+    <sys:String x:Key="S.Provider.OpenAI">OpenAI</sys:String>
+    <sys:String x:Key="S.Provider.OpenAIHint">أي API متوافقة مع OpenAI (Ollama، LM Studio، OpenRouter…). يُنصح باستخدام نموذج لغوي محلي (LLM).</sys:String>
+    <sys:String x:Key="S.Provider.OpenAICardHint">أي API متوافقة مع OpenAI (Ollama، LM Studio، OpenRouter…)</sys:String>
+
+    <!-- ── Settings page ── -->
+    <sys:String x:Key="S.Settings.Title">الإعدادات</sys:String>
+    <sys:String x:Key="S.Settings.Subtitle">الاختصارات وخدمات الترجمة والمظهر والخيارات المتقدمة</sys:String>
+
+    <sys:String x:Key="S.Settings.Hotkeys">الاختصارات</sys:String>
+    <!-- The checkbox carries no text, so this is its ToolTip rather than a label -->
+    <sys:String x:Key="S.Settings.HotkeyUnset">غير معيَّن</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyClear">مسح الاختصار</sys:String>
+    <!-- The shortcut box has no label of its own; this is its ToolTip -->
+    <sys:String x:Key="S.Settings.HotkeyRecordTip">انقر لتسجيل اختصار جديد</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuide">المفاتيح المدعومة</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideCombo">تركيبة مفاتيح</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideComboNote">واحد أو أكثر من Ctrl وAlt وShift، مع مفتاح آخر</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideSingle">مفتاح منفرد</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideDouble">ضغطة مزدوجة</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideDoubleNote">اضغط Ctrl مرتين بسرعة، أو اضغط مع الاستمرار على Ctrl واضغط C مرتين</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideMouse">الفأرة</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideMouseMiddle">الزر الأوسط</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideMouseX1">الزر الجانبي 1</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideMouseX2">الزر الجانبي 2</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideGamepad">يد التحكم</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideGamepadNote">أي زر في يد تحكم متوافقة مع Xbox (XInput)</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideExclusive">حصري</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideExclusiveNote">لن تستقبل البرامج الأخرى هذه المفاتيح</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideExclusiveExample">مثلًا: بعد تعيين Ctrl+Alt+A، يتوقف Ctrl+Alt+A عن العمل في أي مكان آخر</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideShared">مشترك</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideSharedNote">تظل المفاتيح تصل إلى البرنامج الحالي، وقد تنفّذ وظيفتها فيه أيضًا</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideSharedExample">مثلًا: قد يعيد الزر الجانبي المتصفح أيضًا إلى الصفحة السابقة</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyGuideSharedDouble">تقتصر الضغطة المزدوجة على الخيارين أعلاه، كي لا تنفّذ البرامج الأمر مرتين</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyElevatedNote">قد لا يعمل في البرامج المشغَّلة بصلاحيات المسؤول</sys:String>
+    <sys:String x:Key="S.Settings.RealtimePauseHotkey">الترجمة الفورية</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeStartPauseHotkey">بدء / إيقاف مؤقت</sys:String>
+    <sys:String x:Key="S.Settings.RealtimePauseHotkeyNote">عندما لا تكون قيد التشغيل، اضغط الاختصار لتحديد المناطق، ثم اضغطه مرة أخرى لبدء الترجمة؛ وأثناء الترجمة، يوقفها مؤقتًا ويستأنفها.</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeCompareHotkey">المقارنة مع الأصل</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeCompareHotkeyNote">يعمل فقط أثناء الترجمة الفورية. يبدّل بين عرض الترجمة فوق النص الأصلي وعرضها في منطقة المقارنة.</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeHideHotkey">إخفاء الترجمة أو إظهارها</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeHideHotkeyNote">يعمل فقط أثناء الترجمة الفورية. يخفي الترجمة لإظهار الشاشة الأصلية؛ وتستمر الترجمة أثناء الإخفاء.</sys:String>
+    <sys:String x:Key="S.Settings.RealtimeHotkeysNote">البدء / الإيقاف المؤقت والمقارنة مع الأصل</sys:String>
+    <sys:String x:Key="S.Settings.QuickLookupHotkey">البحث السريع</sys:String>
+    <sys:String x:Key="S.Settings.QuickLookupHotkeyNote">إذا كان هناك نص محدد، يُنقل ويُترجَم عند فتح النافذة المنبثقة.</sys:String>
+    <sys:String x:Key="S.Settings.QuickTranslateHotkey">الترجمة الموضعية</sys:String>
+    <sys:String x:Key="S.Settings.QuickTranslateHotkeyNote" xml:space="preserve">في الحقول التي تقبل الكتابة فقط؛ لا يمكن لصق أي شيء خارج منطقة الإدخال.</sys:String>
+    <sys:String x:Key="S.Settings.QuickTranslateSettings">إعدادات الترجمة</sys:String>
+    <sys:String x:Key="S.Settings.QuickTranslateLanguageNote">تنطبق هذه اللغات على الترجمة الموضعية فقط، دون التأثير في ترجمة لقطة الشاشة أو ترجمة النص أو الترجمة الفورية.</sys:String>
+    <sys:String x:Key="S.QuickTranslate.Mode">الوضع</sys:String>
+    <sys:String x:Key="S.QuickTranslate.ModeOneWay">باتجاه واحد</sys:String>
+    <sys:String x:Key="S.QuickTranslate.OneWaySummary">{0} ← {1}</sys:String>
+    <sys:String x:Key="S.QuickTranslate.BilingualSummary">{0} ⇄ {1}، حسب لغة النص المحدد</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyNeedsModifier">✗ لا يمكن أن يكون المفتاح المنفرد إلا F1–F24 أو Pause أو Scroll Lock — تحتاج المفاتيح الأخرى إلى Ctrl/Alt/Shift</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyCopyRefused">✗ Ctrl+C مخصص للنسخ ولا يمكن استخدامه اختصارًا — لاستخدام Ctrl+C+C، اضغط مع الاستمرار على Ctrl واضغط C مرتين بسرعة</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyPasteRefused">✗ Ctrl+V مخصص للصق ولا يمكن استخدامه اختصارًا</sys:String>
+
+    <sys:String x:Key="S.Settings.General">عام</sys:String>
+    <sys:String x:Key="S.Settings.Options">الخيارات</sys:String>
+    <sys:String x:Key="S.Settings.CaptureHotkey">الالتقاط</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkey">إظهار الترجمة أو النص الأصلي</sys:String>
+    <sys:String x:Key="S.Settings.CaptureToggleHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. يبدّل بين الترجمة والنص الأصلي.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkey">نسخ الترجمة أو النص الأصلي</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. ينسخ الترجمة أو النص الأصلي المعروض حاليًا.</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">تعديل التحديد</sys:String>
+    <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. يعيد ضبط المنطقة المحددة.</sys:String>
+    <sys:String x:Key="S.Settings.WindowHotkey">فتح النافذة</sys:String>
+    <sys:String x:Key="S.Settings.AutoTranslateCheck">الترجمة فور تحديد منطقة التقاط الشاشة، دون الحاجة إلى أي نقرة إضافية.</sys:String>
+    <sys:String x:Key="S.Settings.Startup">بدء التشغيل</sys:String>
+    <sys:String x:Key="S.Settings.StartupCheck">التشغيل عند بدء تشغيل Windows</sys:String>
+
+    <sys:String x:Key="S.Settings.ServiceSetup">إعداد الخدمات</sys:String>
+    <sys:String x:Key="S.Settings.ProviderMenuKeepOne">أبقِ خدمة واحدة على الأقل</sys:String>
+    <sys:String x:Key="S.LocalAi.DialogTitle">إعدادات الترجمة بالذكاء الاصطناعي</sys:String>
+    <sys:String x:Key="S.LocalAi.Model">النموذج</sys:String>
+    <sys:String x:Key="S.LocalAi.ChooseModel">اختر نموذجًا</sys:String>
+    <sys:String x:Key="S.LocalAi.ModelFile">حالة النموذج</sys:String>
+    <sys:String x:Key="S.LocalAi.ChooseHint">اختر نموذجًا لعرض حجم ملفه وزر تنزيله.</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipNotDownloaded">غير منزَّل</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipDownloading">جارٍ التنزيل</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipPreparing">جارٍ التحضير</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipFailed">فشل التنزيل</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipUnavailable">غير متاح</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipReady">جاهز</sys:String>
+    <sys:String x:Key="S.LocalAi.Download">تنزيل (&#x200E;{0} GB)</sys:String>
+    <sys:String x:Key="S.LocalAi.RuntimeNote">يتضمن بيئة تشغيل بحجم &#x200E;{0} MB تُنزَّل عند أول استخدام.</sys:String>
+    <sys:String x:Key="S.LocalAi.FreeSpace">المساحة الحرة على {0}: &#x200E;{1} GB</sys:String>
+    <sys:String x:Key="S.LocalAi.NoSpace">لا توجد مساحة كافية على {0}: المطلوب &#x200E;{1} GB، والمتاح &#x200E;{2} GB.</sys:String>
+    <sys:String x:Key="S.LocalAi.Progress">{0} من &#x200E;{1} GB ({2}%)</sys:String>
+    <sys:String x:Key="S.LocalAi.Remaining">المتبقي: نحو {0} د</sys:String>
+    <sys:String x:Key="S.LocalAi.RemainingUnderMinute">يتبقى أقل من دقيقة</sys:String>
+    <sys:String x:Key="S.LocalAi.Background">يمكنك إغلاق هذه النافذة؛ سيستمر التنزيل في الخلفية.</sys:String>
+    <sys:String x:Key="S.LocalAi.Verifying">جارٍ التحقق من الملف…</sys:String>
+    <sys:String x:Key="S.LocalAi.NetworkError">تعذّر الوصول إلى خادم التنزيل. تحقق من اتصالك وحاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.LocalAi.Retry">إعادة المحاولة</sys:String>
+    <sys:String x:Key="S.LocalAi.RetryNote">يُحتفَظ بما تم تنزيله، وتستأنف إعادة المحاولة من حيث توقف.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntime">استيراد</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportRuntimeNote">نزّل {0} يدويًا واستورده كما هو، دون الحاجة إلى فك ضغطه.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportWrongFile">هذا ليس الملف الصحيح. اختر {0}.</sys:String>
+    <sys:String x:Key="S.LocalAi.ImportDamaged">الملف غير مكتمل. نزّله مرة أخرى.</sys:String>
+    <sys:String x:Key="S.LocalAi.Running">قيد التشغيل</sys:String>
+    <sys:String x:Key="S.LocalAi.Stopped">لم يبدأ</sys:String>
+    <sys:String x:Key="S.LocalAi.Starting">جارٍ البدء…</sys:String>
+    <sys:String x:Key="S.LocalAi.Restarting">توقف النموذج بشكل غير متوقع. جارٍ إعادة التشغيل…</sys:String>
+    <sys:String x:Key="S.LocalAi.StartFailed">تعذّر بدء تشغيل النموذج.</sys:String>
+    <sys:String x:Key="S.LocalAi.Details">التفاصيل</sys:String>
+    <sys:String x:Key="S.LocalAi.Release">تحرير الآن</sys:String>
+    <sys:String x:Key="S.LocalAi.ReleaseNote">يغلق النموذج لتحرير الذاكرة، ويُعاد تشغيله تلقائيًا عند الترجمة التالية.</sys:String>
+    <sys:String x:Key="S.LocalAi.StoppedNote">يبدأ تشغيل النموذج تلقائيًا عند الترجمة بهذه الخدمة.</sys:String>
+    <sys:String x:Key="S.LocalAi.DeleteModel">حذف النموذج</sys:String>
+    <sys:String x:Key="S.LocalAi.DownloadedTag">منزَّل</sys:String>
+    <sys:String x:Key="S.LocalAi.Delete">حذف</sys:String>
+    <sys:String x:Key="S.LocalAi.DeleteConfirm">حذف «{0}»؟ سيلزم تنزيله مرة أخرى.</sys:String>
+    <sys:String x:Key="S.LocalAi.DeleteFailed">تعذّر حذف ملف النموذج. حاول مرة أخرى لاحقًا.</sys:String>
+    <sys:String x:Key="S.LocalAi.Style">أسلوب الترجمة</sys:String>
+    <sys:String x:Key="S.LocalAi.Optional" xml:space="preserve"> (اختياري)</sys:String>
+    <sys:String x:Key="S.LocalAi.StylePlaceholder">مثال: نبرة عفوية ومريحة</sys:String>
+    <sys:String x:Key="S.LocalAi.Idle">التحرير عند الخمول</sys:String>
+    <sys:String x:Key="S.LocalAi.IdleNote">يغلق النموذج لتحرير الذاكرة إذا لم تُترجَم أي نصوص طوال هذه المدة، ويُعاد تشغيله تلقائيًا عند الترجمة التالية (تستغرق التهيئة بضع ثوانٍ).</sys:String>
+    <sys:String x:Key="S.LocalAi.Minutes">{0} د</sys:String>
+    <sys:String x:Key="S.LocalAi.Recommended">موصى به</sys:String>
+    <sys:String x:Key="S.LocalAi.OtherVersions">إصدارات أخرى</sys:String>
+    <sys:String x:Key="S.LocalAi.ColumnFile">الملف</sys:String>
+    <sys:String x:Key="S.LocalAi.ColumnVram">VRAM</sys:String>
+    <sys:String x:Key="S.LocalAi.NotEnoughVram">ذاكرة VRAM غير كافية</sys:String>
+    <sys:String x:Key="S.LocalAi.CardNoModel">لم يُنزَّل أي نموذج</sys:String>
+    <sys:String x:Key="S.LocalAi.CardDownloading">جارٍ التنزيل {0}%</sys:String>
+    <sys:String x:Key="S.LocalAi.CardReady">{0} · جاهز</sys:String>
+    <sys:String x:Key="S.LocalAi.CardRunning">{0} · قيد التشغيل</sys:String>
+    <sys:String x:Key="S.LocalAi.ModelDescHy7B">نموذج مخصص للترجمة · محسَّن للصينية</sys:String>
+    <sys:String x:Key="S.LocalAi.ModelDescGemmaE4B">نموذج متعدد الأغراض · يدعم أكثر من 140 لغة</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomModels">النماذج المخصصة</sys:String>
+    <sys:String x:Key="S.LocalAi.SourceDefault">النماذج الافتراضية</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomDropTitle">ضع ملفات النماذج بصيغة .gguf في مجلد النماذج المخصصة</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomDropNote">تظهر في القائمة تلقائيًا.</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomUnsupported">ملف غير مدعوم</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipNoRuntime">بيئة التشغيل غير موجودة</sys:String>
+    <sys:String x:Key="S.LocalAi.DownloadRuntime">تنزيل بيئة التشغيل (&#x200E;{0} MB)</sys:String>
+    <sys:String x:Key="S.LocalAi.ChipMissing">الملف غير موجود</sys:String>
+    <sys:String x:Key="S.LocalAi.CustomMissing">{0} غير موجود في مجلد النماذج المخصصة.</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentModel">قيد الاستخدام</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentCustom">{0} (نموذج مخصص)</sys:String>
+    <sys:String x:Key="S.LocalAi.CurrentDefault">{0} (نموذج افتراضي)</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToCustom">اختر نموذجًا هنا للتبديل إلى نموذج مخصص.</sys:String>
+    <sys:String x:Key="S.LocalAi.SwitchToDefault">اختر نموذجًا هنا للتبديل إلى نموذج افتراضي.</sys:String>
+    <sys:String x:Key="S.Settings.ProviderGroupFree">الترجمة العامة</sys:String>
+    <sys:String x:Key="S.Settings.ProviderGroupKeyed">الترجمة بالذكاء الاصطناعي</sys:String>
+    <sys:String x:Key="S.Settings.ProviderGroupAids">أدوات مساعدة للترجمة</sys:String>
+    <sys:String x:Key="S.Settings.SpeechProvider">خدمة القراءة بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Settings.SpeechFollowsProvider">اتباع خدمة الترجمة</sys:String>
+    <sys:String x:Key="S.Settings.SpeechFollowsProviderHint">يستخدم صوت خدمة الترجمة الحالية أولًا، وإن لم يكن لها صوت يستخدم خدمة القراءة بصوت عالٍ المختارة أعلاه.</sys:String>
+    <sys:String x:Key="S.Settings.SpeechInUse">المستخدَم: {0} (تبعًا لخدمة الترجمة)</sys:String>
+    <sys:String x:Key="S.Settings.SpeechInUsePlain">المستخدَم: {0}</sys:String>
+    <sys:String x:Key="S.Settings.ServiceNeedsSetup">يحتاج إلى إعداد</sys:String>
+    <sys:String x:Key="S.Settings.ServiceReady">تم الإعداد</sys:String>
+    <sys:String x:Key="S.Settings.ServiceDefault">يستخدم الإعدادات الافتراضية</sys:String>
+    <sys:String x:Key="S.Settings.ServiceDialogTitle">إعدادات {0}</sys:String>
+    <sys:String x:Key="S.Settings.ApiBaseUrl">عنوان API</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiTimeout">مهلة الانتظار</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiMode">وضع الترجمة</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSegment">كل جزء على حدة</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatch">دفعة واحدة</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSegmentHint">يترجم مناطق النص على الشاشة واحدة تلو الأخرى بالترتيب.</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatchHint">يجمع مناطق النص على الشاشة ويترجمها معًا.</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSegmentPro1">أسرع مع النماذج المحلية</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatchPro1">يرى الشاشة كاملة، فيأتي المعنى أكثر ترابطًا</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatchPro2">طلبات أقل، وأنسب للخدمات السحابية</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSuits">الأنسب لـ</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSegmentTag1">ترجمات الفيديو</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeSegmentTag2">حوارات القصة</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatchTag1">القصص المصورة</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiModeBatchTag2">نوافذ الدردشة</sys:String>
+    <sys:String x:Key="S.Settings.PromptModeSwitchTitle">تبديل وضع الترجمة</sys:String>
+    <sys:String x:Key="S.Settings.PromptModeSwitchToBatch">أنت تستخدم موجّهًا مخصصًا. هل تريد التبديل إلى الموجّه الافتراضي لوضع «دفعة واحدة»؟</sys:String>
+    <sys:String x:Key="S.Settings.PromptModeSwitchToSegment">أنت تستخدم موجّهًا مخصصًا. هل تريد التبديل إلى الموجّه الافتراضي لوضع «كل جزء على حدة»؟</sys:String>
+    <sys:String x:Key="S.Settings.PromptModeUseDefault">استخدام الافتراضي</sys:String>
+    <sys:String x:Key="S.Settings.PromptModeKeep">الإبقاء</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiTimeoutUnit">ثانية</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiTimeoutMin">الحد الأدنى: {0} ث</sys:String>
+    <sys:String x:Key="S.Settings.ModelName">النموذج</sys:String>
+    <sys:String x:Key="S.Settings.ModelRequired">مطلوب</sys:String>
+    <sys:String x:Key="S.Settings.OllamaGuide">دليل إعداد النماذج اللغوية المحلية (LLM)</sys:String>
+    <sys:String x:Key="S.Settings.ModelProfiles">إعدادات النموذج</sys:String>
+    <sys:String x:Key="S.Settings.ProfileAdd">إضافة إعداد (&#x200E;{0}/{1})</sys:String>
+    <sys:String x:Key="S.Settings.ProfileListHint">انقر على الإعداد الذي تريد استخدامه</sys:String>
+    <sys:String x:Key="S.Settings.ProfileBuiltInNote">يتغير الإعداد المدمج مع كل إصدار. للاحتفاظ به كما هو الآن، احفظ نسخة منه بزر النسخ المجاور له.</sys:String>
+    <sys:String x:Key="S.Settings.ProfileCopy">نسخ كإعداد جديد</sys:String>
+    <sys:String x:Key="S.Settings.ProfileTagCustomPrompt">موجّه مخصص</sys:String>
+    <sys:String x:Key="S.Settings.ProfileSnapshotName">مدمج v{0}</sys:String>
+    <sys:String x:Key="S.Settings.PromptDeleteTitle">حذف الإعدادات</sys:String>
+    <sys:String x:Key="S.Settings.PromptDeleteConfirm">حذف «{0}»؟ لا يمكن التراجع عن ذلك.</sys:String>
+    <sys:String x:Key="S.Settings.PromptDefaultName">مدمج</sys:String>
+    <sys:String x:Key="S.Settings.PromptReadOnly">للقراءة فقط</sys:String>
+    <sys:String x:Key="S.Settings.PromptAddTitle">إعدادات جديدة</sys:String>
+    <sys:String x:Key="S.Settings.PromptEditTitle">تعديل الإعدادات</sys:String>
+    <sys:String x:Key="S.Settings.PromptDelete">حذف</sys:String>
+    <sys:String x:Key="S.Settings.PromptName">الاسم</sys:String>
+    <sys:String x:Key="S.Settings.PromptNamePlaceholder">سمِّ هذه الإعدادات</sys:String>
+    <sys:String x:Key="S.Settings.PromptParams">المعاملات المتاحة</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamSourceName">اسم اللغة المصدر</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamSourceCode">رمز اللغة المصدر</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamTargetName">اسم اللغة الهدف</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamTargetCode">رمز اللغة الهدف</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamSourceNameExample">الإنجليزية</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamTargetNameExample">اليابانية</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamsTipAuto">عندما تكون اللغة المصدر «تلقائي»، يُترك {source_name} و{source_code} فارغين.</sys:String>
+    <sys:String x:Key="S.Settings.PromptTemplate">الموجّه</sys:String>
+    <sys:String x:Key="S.Settings.PromptTemplateHint">ما يُرسَل إلى النموذج مع كل ترجمة. تُستبدَل المعاملات الموضوعة بين الأقواس المعقوصة بالنص الفعلي.</sys:String>
+    <sys:String x:Key="S.Settings.PromptTemplateReset">استعادة الافتراضي</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamText">النص الأصلي، ويُرسَل منطقةً واحدة في كل مرة. إن لم يستخدمه القالب، يُضاف {text} إلى نهاية الموجّه.</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamTextBatch">النص الأصلي: تُجمَع مناطق النص على الشاشة وتُرسَل معًا، كلٌّ منها في سطر ومرقّمة، مثل &lt;1&gt;نص...&lt;/1&gt;. إن لم يستخدمه القالب، يُضاف {text} إلى نهاية الموجّه.</sys:String>
+    <sys:String x:Key="S.Settings.PromptParamContext">الترجمات السابقة، ليتابع النموذج السياق والمصطلحات ويحافظ على ترابط المعنى. إذا لم يوجد ما يُرجَع إليه، يُحذف هذا الجزء والأسطر الفارغة الزائدة. إن لم يستخدمه القالب، فلن يتمكن النموذج من الرجوع إلى الترجمات السابقة.</sys:String>
+    <sys:String x:Key="S.Settings.PromptNewName">إعداداتي {0}</sys:String>
+    <sys:String x:Key="S.Settings.OpenAiAdvanced">متقدم</sys:String>
+    <sys:String x:Key="S.Settings.ModelResetTip">استخدام النموذج الموصى به</sys:String>
+    <sys:String x:Key="S.Settings.ThinkingOff">إيقاف التفكير</sys:String>
+    <sys:String x:Key="S.Settings.ThinkingOffDetail">يُرسل reasoning_effort: none</sys:String>
+    <sys:String x:Key="S.Settings.ThinkingOffTip" xml:space="preserve">يطلب من النموذج الإجابة مباشرة دون تفكير مسبق. بعض النماذج متعددة الأغراض تفكر قبل الإجابة افتراضيًا، مما يبطئ الترجمة كثيرًا بل قد يتجاوز مهلة الانتظار؛ أما النماذج المصممة للترجمة فلا تحتاج عادةً إلى هذا الخيار.
+بعض الخدمات لا تتعرّف على هذا المعامل وتُرجع خطأ. في هذه الحالة، ألغِ تحديده.</sys:String>
+    <sys:String x:Key="S.Settings.AdvancedHint">المعاملات غير المحددة لا تُرسَل. تختلف النماذج في المعاملات التي تقبلها وفي نطاقاتها — ارجع إلى توثيق نموذجك.</sys:String>
+    <sys:String x:Key="S.Settings.Temperature">درجة الحرارة</sys:String>
+    <sys:String x:Key="S.Settings.TemperatureRange">النطاق: 0.0 ~ 2.0</sys:String>
+    <sys:String x:Key="S.Settings.TemperatureTip" xml:space="preserve">مدى تفضيل النموذج للصياغة الأرجح. كلما انخفضت القيمة،
+التزم أكثر بالطريقة الأكثر احتمالًا للتعبير؛ وكلما ارتفعت، زادت
+فرصة اختيار صيغ أخرى.</sys:String>
+    <sys:String x:Key="S.Settings.TopP">Top P</sys:String>
+    <sys:String x:Key="S.Settings.TopPRange">النطاق: 0.0 ~ 1.0</sys:String>
+    <sys:String x:Key="S.Settings.TopPTip" xml:space="preserve">عدد الخيارات المرشحة التي يمكن للنموذج الاختيار بينها. كلما انخفضت القيمة، قلّ
+عدد المرشحات الأرجح التي يُبقى عليها؛ وكلما ارتفعت، زادت الخيارات
+المتاحة للاختيار.</sys:String>
+    <sys:String x:Key="S.Settings.Seed">البذرة (Seed)&#x200F;</sys:String>
+    <sys:String x:Key="S.Settings.SeedRange">عدد صحيح</sys:String>
+    <sys:String x:Key="S.Settings.SeedTip" xml:space="preserve">يجعل تكرار النتيجة أسهل. مع النموذج نفسه والموجّهات نفسها
+والإعدادات نفسها، تعطي البذرة نفسها عادةً المخرجات نفسها.</sys:String>
+
+    <sys:String x:Key="S.Settings.SaveScreenshot">حفظ</sys:String>
+    <sys:String x:Key="S.Settings.SaveScreenshotCheck">حفظ نسخة من كل لقطة</sys:String>
+    <sys:String x:Key="S.Settings.SavePath">الموقع</sys:String>
+    <sys:String x:Key="S.Settings.SavePathTip">انقر لاختيار مجلد</sys:String>
+    <sys:String x:Key="S.Settings.OpenFolderTip">فتح المجلد</sys:String>
+    <sys:String x:Key="S.Settings.MangaModels">نماذج النص العمودي للمانغا</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1">مصممة للمانغا اليابانية العمودية: أشمل وأسرع.</sys:String>
+    <sys:String x:Key="S.Settings.NotePrefix" xml:space="preserve">ملاحظة: </sys:String>
+    <sys:String x:Key="S.Settings.ModelsLocationHint">يمكنك تغيير موقع النماذج من قسم «متقدم» في صفحة الإعدادات.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2">تحتاج إلى &#x200E;1 GB من VRAM، ويُوصى بـ &#x200E;2 GB.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Unsupported">لا توجد بطاقة رسومات (GPU) تدعم DirectX 12؛ تعمل على CPU بشكل أبطأ.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc1Cpu">مصممة للمانغا اليابانية العمودية: أشمل.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDesc2Cpu">أبطأ على CPU.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDevice">التشغيل على</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceGpu">GPU</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeviceCpu">CPU</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsFeatureVertical">النص الياباني العمودي</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsFeatureMissed">نصوص مفقودة أقل</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsFeatureFast">أسرع</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDownload">تنزيل (&#x200E;{0} MB)</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsCancel">إلغاء</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDelete">حذف النماذج</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsRetry">إعادة المحاولة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDeleteFailed">تعذّر حذف النماذج: {0}</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsNotDownloaded">غير منزَّلة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDownloading">جارٍ التنزيل</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsReady">جاهزة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsDisabled">معطّلة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsNoGpu">غير متاحة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsFailed">فشل التنزيل</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsOutdated">يتوفر تحديث</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsUpdated">تم تحديث النماذج. يُستخدم النموذج الافتراضي مؤقتًا.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsProgress">{0} من &#x200E;{1} MB · {2}%</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsEnabled">نماذج المانغا مفعّلة</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsSwitchedOff">معطّلة (النموذج الافتراضي)</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsReasonLoadFailed">تعذّر تحميل النماذج على {0}؛ يُستخدم التعرّف القياسي للنص العمودي.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsReasonReadFailed">فشلت القراءة على {0}؛ يُستخدم التعرّف القياسي للنص العمودي.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsErrorNetwork">تعذّر الوصول إلى خادم التنزيل. تحقق من اتصالك وحاول مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsErrorServer">أعاد خادم التنزيل خطأً ({0}).</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsErrorChecksum">أحد الملفات المنزَّلة غير مكتمل أو تالف.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsErrorDisk">تعذّر حفظ النماذج. تأكد من توفر مساحة كافية على القرص.</sys:String>
+    <sys:String x:Key="S.Settings.MangaModelsErrorOther">لم يكتمل التنزيل. يُرجى المحاولة مرة أخرى.</sys:String>
+
+    <sys:String x:Key="S.Settings.Theme">السمة</sys:String>
+    <sys:String x:Key="S.Settings.ThemeLight">فاتحة</sys:String>
+    <sys:String x:Key="S.Settings.ThemeDark">داكنة</sys:String>
+    <sys:String x:Key="S.Settings.UiLanguage">لغة الواجهة</sys:String>
+
+    <sys:String x:Key="S.Settings.Advanced">متقدم</sys:String>
+    <sys:String x:Key="S.Settings.AppLog">سجل التطبيق</sys:String>
+    <sys:String x:Key="S.Settings.AppLogHint">يسجّل السجل المفصّل معلومات أكثر عن التطبيق. لا تستخدمه إلا عند تشخيص المشكلات.</sys:String>
+    <sys:String x:Key="S.Settings.AppLogNormal">عادي</sys:String>
+    <sys:String x:Key="S.Settings.AppLogDetailed">مفصّل</sys:String>
+    <sys:String x:Key="S.Settings.OcrLineBoxes">إطارات OCR</sys:String>
+    <sys:String x:Key="S.Settings.OcrLineBoxesHint">يعرض مواضع النص الأصلي التي اكتشفها التعرّف على النص (OCR).</sys:String>
+    <sys:String x:Key="S.Settings.TextGroupBoxes">إطارات مجموعات النص</sys:String>
+    <sys:String x:Key="S.Settings.TextGroupBoxesHint">يعرض أجزاء النص الأصلي التي تُجمع معًا للترجمة.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsHint">يجمع التصدير ملفات السجل ومعلومات النظام وإعداداتك الحالية في ملف تشخيص يمكنك إرفاقه ببلاغ عن مشكلة. لا يتضمن الملف المعلومات الحساسة مثل مفاتيح API، ولا تُرفع أي بيانات تلقائيًا.</sys:String>
+    <sys:String x:Key="S.Settings.ExportDiagnostics">تصدير التشخيص</sys:String>
+    <sys:String x:Key="S.Settings.OpenDiagnosticsFolder">فتح المجلد</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsUploadHint" xml:space="preserve">يحتوي التشخيص على ملفات السجل ومعلومات النظام وإعداداتك الحالية، مع استبدال البيانات الحساسة.&#x0a;يُحفظ ملف التشخيص على جهازك ويُحذف تلقائيًا بعد 30 يومًا.</sys:String>
+    <sys:String x:Key="S.Settings.UploadBundle">رفع</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsCodeLabel">رمز البلاغ</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsExportedTitle">صُدِّر ولم يُرفع بعد</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsExportedHint">حُفظ الملف على جهازك ولم يُرفع. يرسل زر «رفع» التشخيص إلى المطوّر مع وصفك للمشكلة، ويعرض زر «فتح الملف» محتواه.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsNoEndpointHint">الملف على جهازك ولم يُرسل أي شيء. أبلغ عن المشكلة عبر GitHub أو المنتدى وأرفق الملف. اختر «فتح الملف» للاطلاع على محتواه.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsUploadFailedTitle">صُدِّر التشخيص</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsUploadedHint">رُفع التشخيص. إذا كانت لديك تفاصيل إضافية، فاذكر رمز البلاغ هذا عبر GitHub أو المنتدى. اختر «فتح الملف» للاطلاع على ما صُدِّر هذه المرة.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsNotUploadedHint" xml:space="preserve">صُدِّر التشخيص لكن تعذّر رفعه. يُرجى الإبلاغ عن المشكلة عبر GitHub أو المنتدى وإرفاق الملف. اختر «فتح الملف» للحصول على ما صُدِّر هذه المرة.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsRetention">تُحذف الملفات تلقائيًا بعد 30 يومًا</sys:String>
+    <sys:String x:Key="S.Settings.CopyCode">نسخ</sys:String>
+    <sys:String x:Key="S.Settings.OpenBundle">فتح الملف</sys:String>
+
+    <sys:String x:Key="S.Settings.AutoSaveHint">تُحفظ التغييرات تلقائيًا</sys:String>
+
+    <!-- Settings page, composed in code-behind -->
+    <sys:String x:Key="S.Settings.Saved">✓ تم الحفظ</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyPromptAnyInput">اضغط الاختصار…</sys:String>
+    <sys:String x:Key="S.Settings.MouseMiddle">زر الفأرة الأوسط</sys:String>
+    <sys:String x:Key="S.Settings.MouseX1">زر الفأرة الجانبي 1</sys:String>
+    <sys:String x:Key="S.Settings.MouseX2">زر الفأرة الجانبي 2</sys:String>
+    <sys:String x:Key="S.Settings.GamepadButton">يد التحكم {0}</sys:String>
+    <sys:String x:Key="S.Settings.FolderPickerTitle">اختر مكان حفظ لقطات الشاشة</sys:String>
+    <sys:String x:Key="S.Settings.LoggingEnvOverride">يُحدَّد مستوى السجل حاليًا بمتغير البيئة OVERTRANSLATE_LOGLEVEL، لذا لا أثر لهذا الخيار.</sys:String>
+    <sys:String x:Key="S.Settings.StartupFailed">✗ تعذّر تغيير إعداد بدء التشغيل: {0}</sys:String>
+    <sys:String x:Key="S.Settings.OpenFolderFailed">✗ تعذّر فتح المجلد: {0}</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsExported">✓ صُدِّر التشخيص</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsFailed">✗ تعذّر تصدير التشخيص: {0}</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsExporting">جارٍ جمع التشخيص…</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsUploaded">✓ رُفع — الرمز {0}</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsCodeCopied">✓ نُسخ الرمز</sys:String>
+    <sys:String x:Key="S.Settings.CopyFailed">✗ تعذّر النسخ — اقرأ الرمز من المربع أعلاه.</sys:String>
+    <sys:String x:Key="S.Settings.DiagnosticsUploadFailed">⚠ صُدِّر التشخيص لكن تعذّر رفعه</sys:String>
+
+    <!-- ── Diagnostics note ── -->
+    <sys:String x:Key="S.Settings.NoteTitle">الإبلاغ عن مشكلة</sys:String>
+    <sys:String x:Key="S.Settings.NoteIntro">يُرسل ما تكتبه هنا مع التشخيص، ولا يُستخدم إلا للمساعدة في معرفة سبب الخلل.</sys:String>
+    <sys:String x:Key="S.Settings.NotePlaceholder">اذكر ما كنت تفعله عند ظهور المشكلة، أو أي شيء آخر قد يكون له صلة بها — فهذا يساعد المطوّر على معرفة السبب أسرع. يمكن ترك هذا الحقل فارغًا.</sys:String>
+    <sys:String x:Key="S.Settings.NoteSending">جارٍ الرفع…</sys:String>
+    <sys:String x:Key="S.Settings.NoteUploadFailed">لم يكتمل الرفع. لا يزال الملف على جهازك، لذا يمكنك المحاولة مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Settings.NoteAttachFailed">تعذّرت كتابة رسالتك في الملف، لذا لم يُرسل أي شيء. يُرجى المحاولة مرة أخرى.</sys:String>
+    <sys:String x:Key="S.Settings.NoteReportManually">الإبلاغ عبر GitHub بدلًا من ذلك</sys:String>
+    <sys:String x:Key="S.Settings.HotkeyTaken">✗ {0} معيّن بالفعل لـ«{1}»</sys:String>
+
+    <!-- ── Language names ── -->
+    <!-- The language names in the pickers. The English interface shows LangItem.English
+         instead of these, so they exist here for parity and for anything that asks for a
+         name by key. -->
+    <sys:String x:Key="S.Lang.Automatic">تلقائي</sys:String>
+    <sys:String x:Key="S.Lang.AutomaticOcr">تلقائي (ZH/EN/JA)</sys:String>
+    <sys:String x:Key="S.Lang.English">الإنجليزية</sys:String>
+    <sys:String x:Key="S.Lang.Japanese">اليابانية</sys:String>
+    <sys:String x:Key="S.Lang.Korean">الكورية</sys:String>
+    <sys:String x:Key="S.Lang.TraditionalChinese">الصينية التقليدية</sys:String>
+    <sys:String x:Key="S.Lang.SimplifiedChinese">الصينية المبسطة</sys:String>
+    <sys:String x:Key="S.Lang.Bulgarian">البلغارية</sys:String>
+    <sys:String x:Key="S.Lang.Czech">التشيكية</sys:String>
+    <sys:String x:Key="S.Lang.Danish">الدنماركية</sys:String>
+    <sys:String x:Key="S.Lang.German">الألمانية</sys:String>
+    <sys:String x:Key="S.Lang.Greek">اليونانية</sys:String>
+    <sys:String x:Key="S.Lang.Spanish">الإسبانية</sys:String>
+    <sys:String x:Key="S.Lang.Estonian">الإستونية</sys:String>
+    <sys:String x:Key="S.Lang.Persian">الفارسية</sys:String>
+    <sys:String x:Key="S.Lang.Finnish">الفنلندية</sys:String>
+    <sys:String x:Key="S.Lang.French">الفرنسية</sys:String>
+    <sys:String x:Key="S.Lang.Hungarian">المجرية</sys:String>
+    <sys:String x:Key="S.Lang.Indonesian">الإندونيسية</sys:String>
+    <sys:String x:Key="S.Lang.Italian">الإيطالية</sys:String>
+    <sys:String x:Key="S.Lang.Lithuanian">الليتوانية</sys:String>
+    <sys:String x:Key="S.Lang.Latvian">اللاتفية</sys:String>
+    <sys:String x:Key="S.Lang.Norwegian">النرويجية</sys:String>
+    <sys:String x:Key="S.Lang.Dutch">الهولندية</sys:String>
+    <sys:String x:Key="S.Lang.Polish">البولندية</sys:String>
+    <sys:String x:Key="S.Lang.Portuguese">البرتغالية</sys:String>
+    <sys:String x:Key="S.Lang.Romanian">الرومانية</sys:String>
+    <sys:String x:Key="S.Lang.Russian">الروسية</sys:String>
+    <sys:String x:Key="S.Lang.Arabic">العربية</sys:String>
+    <sys:String x:Key="S.Lang.Slovak">السلوفاكية</sys:String>
+    <sys:String x:Key="S.Lang.Slovenian">السلوفينية</sys:String>
+    <sys:String x:Key="S.Lang.Swedish">السويدية</sys:String>
+    <sys:String x:Key="S.Lang.Thai">التايلاندية</sys:String>
+    <sys:String x:Key="S.Lang.Turkish">التركية</sys:String>
+    <sys:String x:Key="S.Lang.Ukrainian">الأوكرانية</sys:String>
+    <sys:String x:Key="S.Lang.Vietnamese">الفيتنامية</sys:String>
+
+    <sys:String x:Key="S.Toolbar.DebugAssist">أدوات التصحيح</sys:String>
+    <sys:String x:Key="S.Toolbar.DebugAssistOn">{0} مفعّل</sys:String>
+    <sys:String x:Key="S.Toolbar.CloseAfterCopy">الإغلاق بعد لقطة الشاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.CloseAfterCopyTip">ينهي الالتقاط بعد أن ينسخ زر «لقطة الشاشة» اللقطة إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyOnCtrlC">نسخ لقطة الشاشة بـ Ctrl+C</sys:String>
+    <sys:String x:Key="S.Toolbar.CopyOnCtrlCTip">بعد التحديد، اضغط Ctrl+C لأخذ لقطة شاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.MoreTranslation">الترجمة</sys:String>
+    <sys:String x:Key="S.Toolbar.MoreScreenshot">لقطة الشاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.MoreOther">أخرى</sys:String>
+    <sys:String x:Key="S.Toolbar.InfoIcon">مزيد من المعلومات</sys:String>
+    <sys:String x:Key="S.Toolbar.AutoTranslate">الترجمة التلقائية</sys:String>
+    <sys:String x:Key="S.Toolbar.SaveScreenshot">حفظ لقطات الشاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.SavePathInSettings">غيّر المكان من الإعدادات</sys:String>
+    <sys:String x:Key="S.Toolbar.ModelHintSwitch">عرض تلميحات النموذج</sys:String>
+    <sys:String x:Key="S.Toolbar.ModelHintSwitchTip">يعرض سطرًا أسفل اللغة المصدر يوضّح النموذج الذي سيقرأ النص.</sys:String>
+    <sys:String x:Key="S.Toolbar.MangaHintChooseJapanese">النموذج الافتراضي حاليًا؛ اختر اليابانية للتبديل إلى نماذج المانغا</sys:String>
+    <sys:String x:Key="S.Toolbar.MangaHintApplied">تُستخدم نماذج المانغا</sys:String>
+    <sys:String x:Key="S.Toolbar.MangaHintDownloading">جارٍ تنزيل نماذج المانغا</sys:String>
+    <sys:String x:Key="S.Toolbar.MangaHintNotInstalled">نماذج المانغا غير مثبتة؛ راجع الإعدادات</sys:String>
+    <sys:String x:Key="S.Toolbar.MangaHintOutdated">حُدّثت نماذج المانغا؛ يُستخدم النموذج الافتراضي حاليًا، أعد تنزيلها من الإعدادات</sys:String>
+    <sys:String x:Key="S.Realtime.MangaHintApplied">تُستخدم نماذج المانغا (النص الأفقي يستخدم النموذج الافتراضي)</sys:String>
+    <sys:String x:Key="S.Realtime.MangaHintNotInstalled">نماذج المانغا غير مثبتة؛ راجع الإعدادات (النص الأفقي يستخدم النموذج الافتراضي دون حاجة إلى تنزيل)</sys:String>
+    <sys:String x:Key="S.Realtime.MangaHintOutdated">حُدّثت نماذج المانغا؛ يُستخدم النموذج الافتراضي حاليًا، أعد تنزيلها من الإعدادات</sys:String>
+    <sys:String x:Key="S.Debug.DisplayScope">نطاق العرض</sys:String>
+    <sys:String x:Key="S.Debug.BoxDisplayScope">نطاق عرض الإطارات</sys:String>
+    <sys:String x:Key="S.Debug.SourceOnly">الأصل فقط</sys:String>
+    <sys:String x:Key="S.Debug.SourceAndTranslation">الأصل والترجمة</sys:String>
+    <sys:String x:Key="S.Debug.FilteredLegend">المجموعات المستبعدة: {0}</sys:String>
+    <!-- Two lines, one per half of the switch. xml:space is what keeps the break: without it XAML
+         collapses the &#x0A; away and the two sentences run together. -->
+    <sys:String x:Key="S.Debug.ScopeHint" xml:space="preserve">الأصل فقط: تُرسم الإطارات على عرض النص الأصلي فقط.&#x0A;الأصل والترجمة: تُرسم الإطارات على عرض النص الأصلي وعرض الترجمة معًا</sys:String>
+
+    <!-- Recognition languages downloaded on demand: OcrLanguagePackCard, OcrLanguagePacksCard. -->
+    <sys:String x:Key="S.OcrPack.CyrillicLanguages">الروسية والأوكرانية</sys:String>
+    <sys:String x:Key="S.OcrPack.AskTitle">هل تريد تنزيل نموذج التعرّف الخاص بـ{0}؟</sys:String>
+    <sys:String x:Key="S.OcrPack.AskBody">تتطلب قراءة هذه اللغة نموذجًا منفصلًا. تشترك فيه {0}، لذا لن تنزّله إلا مرة واحدة.</sys:String>
+    <sys:String x:Key="S.OcrPack.AskBodySingle">تتطلب قراءة هذه اللغة نموذجًا منفصلًا. لن تنزّله إلا مرة واحدة.</sys:String>
+    <sys:String x:Key="S.OcrPack.Size">نحو &#x200E;{0} MB</sys:String>
+    <sys:String x:Key="S.OcrPack.RowSize">الحجم &#x200E;{0} MB</sys:String>
+    <sys:String x:Key="S.OcrPack.Download">تنزيل</sys:String>
+    <sys:String x:Key="S.OcrPack.Downloading">جارٍ تنزيل نموذج التعرّف الخاص بـ{0}</sys:String>
+    <sys:String x:Key="S.Settings.OcrPacks">لغات التعرّف</sys:String>
+    <sys:String x:Key="S.Settings.OcrPacksGeneral">النموذج العام</sys:String>
+    <sys:String x:Key="S.Settings.OcrPacksDedicated">نماذج خاصة بلغات معيّنة</sys:String>
+    <sys:String x:Key="S.Settings.OcrPacksListSeparator" xml:space="preserve">، </sys:String>
+    <sys:String x:Key="S.Settings.OcrPacksMissing">غير منزّل · {0}</sys:String>
+    <sys:String x:Key="S.Settings.OcrPacksDelete">حذف</sys:String>
+    <sys:String x:Key="S.Settings.Models">نماذج التعرّف</sys:String>
+    <sys:String x:Key="S.Settings.ModelsUsed">منزّل: {0}</sys:String>
+    <sys:String x:Key="S.Settings.ModelsOpenFolder">فتح المجلد</sys:String>
+    <sys:String x:Key="S.Settings.NavServices">خدمات الترجمة</sys:String>
+    <sys:String x:Key="S.Assets.Hint">يحتوي هذا المجلد على النماذج التي يستخدمها التطبيق، ومنها نماذج التعرّف على النص (OCR) ونماذج الترجمة بالذكاء الاصطناعي (LLM).</sys:String>
+    <sys:String x:Key="S.Assets.Title">مكان النماذج</sys:String>
+    <sys:String x:Key="S.Assets.OpenFolder">فتح المجلد</sys:String>
+    <sys:String x:Key="S.Assets.Change">تغيير المكان</sys:String>
+    <sys:String x:Key="S.Assets.ResetDefault">إعادة التعيين إلى الافتراضي</sys:String>
+    <sys:String x:Key="S.Assets.Used">المستخدم &#x200E;{0} GB ・ المساحة الحرة على {1}: &#x200E;{2} GB</sys:String>
+    <sys:String x:Key="S.Assets.Free">المساحة الحرة على {0}: &#x200E;{1} GB</sys:String>
+    <sys:String x:Key="S.Assets.Unreachable">يتعذّر الوصول إلى هذا المكان. أعد توصيل محرك الأقراص، ثم أعد تشغيل OverTranslate.</sys:String>
+    <sys:String x:Key="S.Assets.WaitDownload">يمكنك تغيير المكان بعد انتهاء التنزيل.</sys:String>
+    <sys:String x:Key="S.Assets.Changed">تم تغيير المكان</sys:String>
+    <sys:String x:Key="S.Assets.Moved">نُقلت النماذج إلى المكان الجديد</sys:String>
+    <sys:String x:Key="S.Assets.StoreUnreachable">يتعذّر الوصول إلى مكان النماذج.</sys:String>
+    <sys:String x:Key="S.Assets.ChooseTitle">تغيير مكان النماذج</sys:String>
+    <sys:String x:Key="S.Assets.DefaultOption">المكان الافتراضي</sys:String>
+    <sys:String x:Key="S.Assets.OtherOption">مكان آخر</sys:String>
+    <sys:String x:Key="S.Assets.CurrentTag">الحالي</sys:String>
+    <sys:String x:Key="S.Assets.Browse">استعراض</sys:String>
+    <sys:String x:Key="S.Assets.PickFolder">اختر مجلدًا</sys:String>
+    <sys:String x:Key="S.Assets.Continue">متابعة</sys:String>
+    <sys:String x:Key="S.Assets.WillCreate">سيُنشأ في {0}</sys:String>
+    <sys:String x:Key="S.Assets.Reuse">يحتوي هذا المجلد على نماذج بالفعل؛ ستُستخدم الملفات الموجودة.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.Invalid">المسار غير صالح.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.Network">المواقع الشبكية غير مدعومة.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.Cloud">المجلدات المتزامنة مع السحابة غير مدعومة.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.Fat">محرك الأقراص {0} بتنسيق {1}، ولا يمكنه حفظ ملفات أكبر من &#x200E;4 GB.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.NoSpace">المساحة غير كافية على {0}: المطلوب &#x200E;{1} GB، والمتاح &#x200E;{2} GB.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.NotWritable">لا يمكن الكتابة في هذا المجلد.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.InsideCurrent">لا يمكن أن يكون داخل المكان الحالي.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.InsideInstall">لا يمكن أن يكون داخل مجلد التثبيت.</sys:String>
+    <sys:String x:Key="S.Assets.Problem.InsideProgram">لا يمكن أن يكون داخل مجلد البرنامج.</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmTitle">تغيير المكان</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmFrom">المكان الحالي</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmTo">المكان الجديد</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmMove">ستكون بعض الميزات غير متاحة أثناء نقل &#x200E;{0} GB من الملفات. يُعاد تشغيل OverTranslate عند الانتهاء.</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmEmpty">لم يُنزَّل أي نموذج بعد، لذا لا توجد ملفات لنقلها ويمكن تغيير المكان فورًا.</sys:String>
+    <sys:String x:Key="S.Assets.ConfirmButton">تغيير المكان</sys:String>
+    <sys:String x:Key="S.Assets.MovingTitle">جارٍ نقل النماذج</sys:String>
+    <sys:String x:Key="S.Assets.MovingTo">إلى {0}</sys:String>
+    <sys:String x:Key="S.Assets.MovingProgress">&#x200E;{0} GB من &#x200E;{1} GB</sys:String>
+    <sys:String x:Key="S.Assets.FailedTitle">تعذّر نقل النماذج</sys:String>
+    <sys:String x:Key="S.Assets.FailedBody">حدث خطأ أثناء كتابة {0}. لم يتغيّر مكان النماذج.</sys:String>
+    <sys:String x:Key="S.Assets.Ok">موافق</sys:String>
+    <!-- 即時翻譯：翻譯中調整模式 -->
+    <sys:String x:Key="S.Realtime.ProfilePanelHint">اضبط وضع كل منطقة ترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.BlockNumber">المنطقة {0}</sys:String>
+    <sys:String x:Key="S.Realtime.BlockNumberSeparator" xml:space="preserve">، </sys:String>
+    <sys:String x:Key="S.Realtime.ProfileSharedWith">تستخدمه أيضًا المنطقة {0}</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileResetTitle">إعادة التعيين إلى القالب؟</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileResetConfirm">ستعود الإعدادات التي غيّرتها إلى القيم الافتراضية للقالب «{0}».</sys:String>
+    <sys:String x:Key="S.Realtime.ProfileResetAction">إعادة تعيين</sys:String>
+    <!-- 詞彙表 (#228) -->
+    <sys:String x:Key="S.Glossary.Title">المسرد</sys:String>
+    <sys:String x:Key="S.Glossary.CardHint">تُترجم الأسماء والمصطلحات كما حدّدتها، فتبقى متّسقة</sys:String>
+    <sys:String x:Key="S.Glossary.None">لا شيء</sys:String>
+    <sys:String x:Key="S.Glossary.ListItem">{0} ({1})</sys:String>
+    <sys:String x:Key="S.Glossary.Manage">إدارة</sys:String>
+    <sys:String x:Key="S.Glossary.Scope">تعمل هذه الميزة حاليًا مع «ذكاء اصطناعي (محلي)» وOpenAI فقط.</sys:String>
+    <sys:String x:Key="S.Glossary.New">جديد</sys:String>
+    <sys:String x:Key="S.Glossary.Import">استيراد</sys:String>
+    <sys:String x:Key="S.Glossary.NoLists">لا توجد مسارد بعد</sys:String>
+    <sys:String x:Key="S.Glossary.InUse">قيد الاستخدام</sys:String>
+    <sys:String x:Key="S.Glossary.Count">عدد المدخلات: {0}</sys:String>
+    <sys:String x:Key="S.Glossary.Name">الاسم</sys:String>
+    <sys:String x:Key="S.Glossary.Search">البحث في النص الأصلي أو الترجمة</sys:String>
+    <sys:String x:Key="S.Glossary.PasteMany">إضافة مجمّعة</sys:String>
+    <sys:String x:Key="S.Glossary.Export">تصدير</sys:String>
+    <sys:String x:Key="S.Glossary.Delete">حذف المسرد</sys:String>
+    <sys:String x:Key="S.Glossary.PasteHelp">مدخل واحد في كل سطر، مع الفصل بين النص الأصلي والترجمة بـ«=». يمكن أيضًا لصق الصفوف المنسوخة من Excel أو من جدول آخر مباشرةً.</sys:String>
+    <sys:String x:Key="S.Glossary.PasteLine">السطر</sys:String>
+    <sys:String x:Key="S.Glossary.Source">الأصل</sys:String>
+    <sys:String x:Key="S.Glossary.Target">الترجمة</sys:String>
+    <sys:String x:Key="S.Glossary.PasteAdd">إضافة</sys:String>
+    <sys:String x:Key="S.Glossary.Applies">لا يُطبَّق هذا المسرد إلا عندما تكون اللغة الهدف {0}.</sys:String>
+    <sys:String x:Key="S.Glossary.TargetLanguage">لغة الترجمة</sys:String>
+    <sys:String x:Key="S.Glossary.Empty">لا توجد مدخلات بعد</sys:String>
+    <sys:String x:Key="S.Glossary.DeleteEntry">حذف المدخل</sys:String>
+    <sys:String x:Key="S.Glossary.DeleteTitle">حذف المسرد</sys:String>
+    <sys:String x:Key="S.Glossary.DeleteConfirm">هل تريد حذف المسرد «{0}»؟</sys:String>
+    <sys:String x:Key="S.Glossary.DeleteAction">حذف</sys:String>
+    <sys:String x:Key="S.Glossary.Unnamed">بلا عنوان</sys:String>
+    <sys:String x:Key="S.Glossary.DefaultName">مسرد جديد</sys:String>
+    <sys:String x:Key="S.Glossary.EntryCount">المدخلات: &#x200E;{0} / {1}</sys:String>
+    <sys:String x:Key="S.Glossary.Example">مثال: {0}</sys:String>
+    <sys:String x:Key="S.Glossary.ImportFilter">المسرد (*.tsv;*.csv;*.txt)|*.tsv;*.csv;*.txt|كل الملفات (*.*)|*.*</sys:String>
+    <sys:String x:Key="S.Glossary.ImportFailed">تعذّرت قراءة «{0}».</sys:String>
+    <sys:String x:Key="S.Glossary.ImportNothing">لا يحتوي «{0}» على مدخلات لإضافتها.</sys:String>
+    <sys:String x:Key="S.Glossary.Imported">استُورد «{0}». عدد المدخلات: {1}.</sys:String>
+    <sys:String x:Key="S.Glossary.ExportFilter">المسرد (*.tsv)|*.tsv</sys:String>
+    <sys:String x:Key="S.Glossary.Exported">صُدِّر «{0}».</sys:String>
+    <sys:String x:Key="S.Glossary.ExportFailed">تعذّرت كتابة «{0}».</sys:String>
+    <sys:String x:Key="S.Glossary.ProblemNoSeparator">تنسيق غير صالح: لا توجد «=»</sys:String>
+    <sys:String x:Key="S.Glossary.ProblemEmpty">تنسيق غير صالح: النص الأصلي أو الترجمة فارغ</sys:String>
+    <sys:String x:Key="S.Glossary.ProblemTooLong">تنسيق غير صالح: أطول من 40 حرفًا</sys:String>
+    <sys:String x:Key="S.Glossary.Replaces">يحلّ محلّ «{0}»</sys:String>
+    <sys:String x:Key="S.Glossary.PasteCount">يمكن إضافة {0}</sys:String>
+    <sys:String x:Key="S.Glossary.PasteSeparator" xml:space="preserve">؛ </sys:String>
+    <sys:String x:Key="S.Glossary.PasteBad">أسطر تتعذّر قراءتها: {0}</sys:String>
+    <sys:String x:Key="S.Glossary.EmptyHint">اكتب في الأعلى واضغط Enter للإضافة، أو استخدم «إضافة مجمّعة».</sys:String>
+    <sys:String x:Key="S.Glossary.NoMatch">لا توجد مدخلات تطابق «{0}»</sys:String>
+    <sys:String x:Key="S.Glossary.MatchCount">المطابقات: {0}</sys:String>
+    <sys:String x:Key="S.Glossary.AddEntry">إضافة</sys:String>
+    <sys:String x:Key="S.Glossary.Updated">حُدّث «{0}»</sys:String>
+    <sys:String x:Key="S.Glossary.Added">عدد المدخلات المضافة: {0}</sys:String>
+    <sys:String x:Key="S.Glossary.Full">بلغت الحد الأقصى للمدخلات ({0})</sys:String>
+    <sys:String x:Key="S.Glossary.BatchTarget">الإضافة إلى «{0}»</sys:String>
+    <sys:String x:Key="S.Glossary.BatchPreviewEmpty">اكتب أو الصق لعرض المعاينة هنا.</sys:String>
+    <sys:String x:Key="S.Glossary.NewGlossary">مسرد جديد</sys:String>
+    <sys:String x:Key="S.Glossary.DeleteNamed">حذف «{0}»</sys:String>
+    <sys:String x:Key="S.Glossary.BatchConfirmTitle">بعض الأسطر بتنسيق غير صالح</sys:String>
+    <sys:String x:Key="S.Glossary.BatchConfirmBody">عدد الأسطر التي ستُتخطّى لأن تنسيقها غير صالح: {0}. وعدد المدخلات التي ستُضاف إلى المسرد: {1}.</sys:String>
+    <sys:String x:Key="S.Glossary.BatchConfirmBack">رجوع</sys:String>
+</ResourceDictionary>

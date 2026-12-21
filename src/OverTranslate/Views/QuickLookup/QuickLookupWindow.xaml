@@ -1,5 +1,6 @@
 <Window x:Class="OverTranslate.Views.QuickLookup.QuickLookupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="{DynamicResource InterfaceFlowDirection}"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OverTranslate.Views.Controls"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
@@ -44,6 +45,7 @@
         </ControlTemplate>
 
         <Style x:Key="QuietComboBox" TargetType="ComboBox" BasedOn="{StaticResource ModernComboBox}">
+            <Setter Property="Width"      Value="78"/>
             <Setter Property="Height"     Value="28"/>
             <Setter Property="FontSize"   Value="12"/>
             <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
@@ -138,6 +140,11 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="FlowDirection" Value="RightToLeft">
+                    <Setter Property="Width" Value="118"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="HeaderIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
@@ -292,7 +299,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <!-- The box is what this window is for, so it takes what is left and never
                              gives below a width a sentence can be read in. -->
-                        <ColumnDefinition Width="*" MinWidth="200"/>
+                        <ColumnDefinition Width="*" MinWidth="140"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
@@ -315,7 +322,7 @@
                     <!-- The box, its placeholder and its clear button share one cell, so the prompt
                          sits exactly where the first character will land and the button sits inside
                          the field rather than beside it. -->
-                    <Grid Grid.Column="1">
+                    <Grid x:Name="SourceField" Grid.Column="1">
                         <!-- The right padding is the clear button's room, and it is held whether or
                              not the button is showing: reclaiming it on an empty box would slide
                              every character sideways on the keystroke that empties it. -->
@@ -386,7 +393,6 @@
                             <ComboBox x:Name="SrcLangBox"
                                       Style="{StaticResource QuietComboBox}"
                                       ctl:ComboBoxSearch.IsEnabled="True"
-                                      Width="78"
                                       SelectedValuePath="Code"/>
 
                             <!-- Was a → held at 0.45 opacity, on the reasoning that it was punctuation
@@ -412,7 +418,6 @@
                             <ComboBox x:Name="TgtLangBox"
                                       Style="{StaticResource QuietComboBox}"
                                       ctl:ComboBoxSearch.IsEnabled="True"
-                                      Width="78"
                                       SelectedValuePath="Code"/>
                         </StackPanel>
 

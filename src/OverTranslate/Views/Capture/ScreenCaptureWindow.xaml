@@ -1,5 +1,6 @@
 <Window x:Class="OverTranslate.Views.Capture.ScreenCaptureWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="LeftToRight"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource S.Window.ScreenCapture}"
         WindowStyle="None"

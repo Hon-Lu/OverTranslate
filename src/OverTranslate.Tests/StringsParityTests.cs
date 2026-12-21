@@ -71,6 +71,7 @@ public class StringsParityTests
         "Strings.ja.xaml",
         "Strings.ko.xaml",
         "Strings.ru.xaml",
+        "Strings.ar.xaml",
     ];
 
     /// <summary>The dictionaries held against the authored one, which is every other one.</summary>

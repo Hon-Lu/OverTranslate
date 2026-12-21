@@ -14,8 +14,8 @@ namespace LayoutProbe;
 /// been answered by writing a throwaway WPF executable — twice in one workstream before this was
 /// checked in.</para>
 ///
-/// <para>It reports numbers and takes no position on them. Nothing here prints "pass": what a
-/// correct figure looks like belongs in the report that quotes it, not in the instrument.</para>
+/// <para>The geometry commands report measurements. The ui command also checks layout
+/// invariants across languages and returns a failing exit code on a regression.</para>
 /// </remarks>
 internal static class Program
 {
@@ -28,6 +28,12 @@ internal static class Program
         {
             Console.WriteLine("""
                 LayoutProbe — measures the capture overlay's and toolbar's layout on this machine.
+
+                  LayoutProbe ui [output-directory] [light|dark] [culture]
+                      Checks all interface languages on a private desktop with temporary settings.
+                      Writes PNGs and results.json. A failed check returns a non-zero exit code.
+                      Example: dotnet run --project tools/LayoutProbe -- ui .test-artifacts/ui dark ar-SA
+                      New modal panels can be registered once in UiScenarios.Panels.
 
                   LayoutProbe overlay
                       Drives a real OverlayWindow over three fixtures and prints, for each bubble,
@@ -50,27 +56,15 @@ internal static class Program
                   LayoutProbe debug-panel [output-directory]
                       Renders the debug panel and toolbar offscreen in both themes without changing settings.
 
-                Both read the application's own settings file, so the toolbar opens on whatever mode
+                Overlay and toolbar read the application's own settings file, so the toolbar opens on whatever mode
                 is stored on this machine.
                 """);
             return args.Length == 0 ? 1 : 0;
         }
 
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (args[0] == "ui") return UiProbe.Run(args[1..]);
 
-        // What App.xaml merges at startup. Without them every StaticResource in the two windows
-        // fails at parse time, which is the whole reason this is an executable and not a test.
-        foreach (var uri in new[]
-                 {
-                     "pack://application:,,,/OverTranslate;component/Themes/LightTheme.xaml",
-                     "pack://application:,,,/OverTranslate;component/Themes/SharedStyles.xaml",
-                     "pack://application:,,,/OverTranslate;component/Resources/Strings.zh-Hant.xaml",
-                 })
-        {
-            app.Resources.MergedDictionaries.Add(
-                new ResourceDictionary { Source = new Uri(uri, UriKind.Absolute) });
-        }
-
+        var app = CreateApplication(dark: false);
         try
         {
             switch (args[0])
@@ -109,5 +103,20 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    internal static Application CreateApplication(bool dark)
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        // Mirror App.xaml, loading the dictionaries from the app assembly, not the probe.
+        foreach (string path in new[] { dark ? "Themes/DarkTheme" : "Themes/LightTheme",
+                                       "Themes/SharedStyles", "Resources/Strings.zh-Hant" })
+        {
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri($"pack://application:,,,/OverTranslate;component/{path}.xaml")
+            });
+        }
+        return app;
     }
 }

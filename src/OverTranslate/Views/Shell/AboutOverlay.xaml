@@ -66,13 +66,13 @@
                                Foreground="{DynamicResource AppTextPrimary}"
                                HorizontalAlignment="Center"
                                Margin="0,11,0,0"/>
-                    <TextBlock x:Name="VersionText"
+                    <TextBlock x:Name="VersionText" NumberSubstitution.Substitution="European"
                                FontFamily="{DynamicResource AppFont}"
                                FontSize="14"
                                Foreground="{DynamicResource AppTextSecondary}"
                                HorizontalAlignment="Center"
                                Margin="0,6,0,0"/>
-                    <TextBlock Text="Hon.Lu (Hon-Lu)"
+                    <TextBlock Text="Hon.Lu (Hon-Lu)" FlowDirection="LeftToRight"
                                FontFamily="{DynamicResource AppFont}"
                                FontSize="12.5"
                                Foreground="{DynamicResource AppTextSecondary}"

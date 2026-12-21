@@ -211,6 +211,7 @@ public partial class PromptEditOverlay : UserControl
         var wasDefault = IsDefault(TemplateBox.Text);
         _defaultTemplate = OpenAiCompatibleProvider.DefaultTemplate(_batch);
         if (wasDefault) TemplateBox.Text = _defaultTemplate;
+        UpdateTemplateDirection();
         UpdateChrome();
 
         // Each language has its own font, so the placeholders' baseline is measured again.
@@ -251,12 +252,23 @@ public partial class PromptEditOverlay : UserControl
 
     private void ModelBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateChrome();
 
+    // The editor and its highlight layer must agree on the origin. An English
+    // template keeps its punctuation on the right even in an Arabic interface.
+    private void UpdateTemplateDirection()
+    {
+        if (TemplateBox.Text.Length == 0)
+            TemplateField.ClearValue(FlowDirectionProperty);
+        else
+            TemplateField.FlowDirection = Layout.TextDirection.Of(TemplateBox.Text, LocalizationService.Current);
+    }
+
     private void TemplateBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         // The trim below raises this event again for its own edit.
         if (_trimming) return;
 
         if (!_loading) TrimToLineLimit(TemplateBox);
+        UpdateTemplateDirection();
         UpdateChrome();
     }
 

@@ -1,5 +1,6 @@
 <Window x:Class="OverTranslate.Views.Capture.ToolbarWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        FlowDirection="LeftToRight"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:OverTranslate.Controls"
         xmlns:local="clr-namespace:OverTranslate.Views.Capture"
