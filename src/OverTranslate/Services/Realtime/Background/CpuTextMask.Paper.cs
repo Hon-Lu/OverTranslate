@@ -221,28 +221,41 @@ internal static partial class CpuTextMask
     {
         if (glyph < 12 || box.Width < 18 || box.Height < 28 || box.Height < box.Width * .95 ||
             box.Width > 10 * glyph || box.Height > 25 * glyph || box.Width * (long)box.Height > 350000) return false;
-        int count = 0, paper = 0, black = 0, mist = 0, deep = 0, sum = 0, sum2 = 0;
-        for (int y = box.Top + 1; y < box.Bottom; y += 3)
+        bool negative;
+        byte tone;
+        for (int step = 3; ; step = 1)
         {
-            byte* row = gray.Row<byte>(y);
-            byte* rgb = source.Row<byte>(y);
-            for (int x = box.Left + 1; x < box.Right; x += 3)
+            int count = 0, paper = 0, black = 0, mist = 0, deep = 0, sum = 0, sum2 = 0;
+            for (int y = box.Top + step / 2; y < box.Bottom; y += step)
             {
-                if (!accent.IsEmpty && accent.Contains(x, y)) continue;
-                if (Math.Abs(rgb[3 * x] - rgb[3 * x + 1]) > 8 || Math.Abs(rgb[3 * x + 2] - rgb[3 * x + 1]) > 8) return false;
-                int t = row[x];
-                count++;
-                if (t < 30) { deep++; sum += t; sum2 += t * t; }
-                if (t >= 248) paper++;
-                else if (t < 100) black++;
-                else if (t >= 205) mist++;
+                byte* row = gray.Row<byte>(y);
+                byte* rgb = source.Row<byte>(y);
+                for (int x = box.Left + step / 2; x < box.Right; x += step)
+                {
+                    if (!accent.IsEmpty && accent.Contains(x, y)) continue;
+                    if (Math.Abs(rgb[3 * x] - rgb[3 * x + 1]) > 8 || Math.Abs(rgb[3 * x + 2] - rgb[3 * x + 1]) > 8) return false;
+                    int t = row[x];
+                    count++;
+                    if (t < 30) { deep++; sum += t; sum2 += t * t; }
+                    if (t >= 248) paper++;
+                    else if (t < 100) black++;
+                    else if (t >= 205) mist++;
+                }
             }
+            negative = deep > count * .64 && paper > count * .018 && black - deep < count * .055 &&
+                (long)deep * sum2 - (long)sum * sum <= 9L * deep * deep;
+            if (!negative && (paper < count * .62 || black < count * .015)) return false;
+            if (negative || mist <= count * .115)
+            {
+                tone = negative ? (byte)((sum + deep / 2) / deep) : paperTone;
+                break;
+            }
+            // A one-pixel change in the OCR box can align the 3px grid with the
+            // scan's pale dots. Confirm this veto at full resolution before
+            // handing a white balloon and its contour to the general inpaint.
+            if (step == 1) return false;
         }
-        bool negative = deep > count * .64 && paper > count * .018 && black - deep < count * .055 &&
-            (long)deep * sum2 - (long)sum * sum <= 9L * deep * deep;
-        if (!negative && (paper < count * .62 || black < count * .015 || mist > count * .115)) return false;
         if (!negative && IsLightKeyline(gray, box)) return false;
-        byte tone = negative ? (byte)((sum + deep / 2) / deep) : paperTone;
         int margin = Math.Clamp((int)(glyph * .29), 5, 14);
         Rectangle outer = box;
         outer.Inflate(margin, margin);

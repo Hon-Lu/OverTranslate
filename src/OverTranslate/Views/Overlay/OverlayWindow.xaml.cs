@@ -812,6 +812,22 @@ public partial class OverlayWindow : Window
                 }
             }
 
+            // A centred caption between two columns can spill into the neighbouring
+            // translation. At high DPI even two lines may need a smaller size.
+            if (_currentVerticalText && !wrap && !preferRightExpansion &&
+                BalloonFlow.CrossesColumn(block, blocks, targetBorderW * _dpiX))
+            {
+                for (double size = fontSize; size >= SingleLineEmergencyMinFontSize; size -= 0.5)
+                {
+                    if (MeasureText(block.TranslatedText, typeface, size, innerW).Height + BubbleVerticalPadding > borderH)
+                        continue;
+                    fontSize = size;
+                    targetBorderW = borderW;
+                    wrap = true;
+                    break;
+                }
+            }
+
             // A translation can arrive with a line break already in it: a local model that answered
             // over two lines, an engine echoing a break out of the source. NoWrap does not ignore
             // one — the TextBlock still breaks there — and the bubble was only ever built one line
