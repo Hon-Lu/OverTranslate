@@ -74,6 +74,26 @@ public sealed class AdjacentPaperTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Pale_screen_dots_do_not_change_the_layout_with_the_sampling_origin(int shift)
+    {
+        using var frame = Page();
+        // The vertical screen is faint and sparse, but a 3px sample can count
+        // every stripe or miss them all as the OCR box moves a single pixel.
+        for (int x = 103; x < 200; x += 24)
+        for (int y = 156; y < 305; y++)
+            if (frame.GetPixel(x, y).R == 255) frame.SetPixel(x, y, Color.FromArgb(232, 232, 232));
+
+        var other = Second with { Bounds = new Rect(104 + shift, 155, 94, 150), SourceLineBounds = null };
+        var page = CaptureBubbleBackdrop.Create(frame, [First, other])!;
+        Assert.True(page.HasPaper(Upper));
+        Assert.Equal(other.Bounds, page.Partner(Upper));
+        Assert.Equal(Upper, page.Partner(other.Bounds));
+    }
+
+    [Theory]
     [InlineData(148)]
     [InlineData(110)]
     public void HangingPunctuationNeedsUnreservedPaperBelowThePair(int x)

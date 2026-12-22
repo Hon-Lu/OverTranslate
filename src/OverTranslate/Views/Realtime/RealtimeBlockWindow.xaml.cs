@@ -184,6 +184,9 @@ public partial class RealtimeBlockWindow : Window
     private int _patchGeneration;
 
     private CancellationTokenSource? _naturalRefreshCts;
+    private bool _awaitingSourceFrame;
+    private static readonly TimeSpan SourceGrace = TimeSpan.FromSeconds(1);
+    private readonly DispatcherTimer _sourceTimeout = new() { Interval = SourceGrace };
 
     // What the patches on screen were painted from. Only the refresh loop reads or writes it, except
     // for Rebuild clearing it to say the comparison has to start again.
@@ -293,12 +296,21 @@ public partial class RealtimeBlockWindow : Window
         _scrimBrush = Freeze(new SolidColorBrush(
             RealtimeSubtitleColors.Scrim(scrimColor, scrimOpacity)));
 
+        _sourceTimeout.Tick += (_, _) => ShowFallback();
         Closed += (_, _) =>
         {
             LocalizationService.LanguageChanged -= OnLanguageChanged;
+            _isLoaded = false;
             StopNaturalRefresh();
         };
 
+        // The block can be hidden with its source, including inside the shared OBS viewport.
+        Root.IsVisibleChanged += (_, _) => UpdateNaturalRefreshTimer();
+        Root.Unloaded += (_, _) =>
+        {
+            _isLoaded = false;
+            StopNaturalRefresh();
+        };
         Root.Loaded += (_, _) =>
         {
             if (PresentationSource.FromVisual(Root)?.CompositionTarget is { } target)
@@ -308,7 +320,6 @@ public partial class RealtimeBlockWindow : Window
             }
             _isLoaded = true;
             Rebuild();
-            UpdateNaturalRefreshTimer();
         };
     }
 
@@ -359,7 +370,6 @@ public partial class RealtimeBlockWindow : Window
 
         if (!_isLoaded) return;
         Rebuild();
-        UpdateNaturalRefreshTimer();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -465,11 +475,7 @@ public partial class RealtimeBlockWindow : Window
         if (_isLoaded && LooksIdentical(_lines, lines)) return;
 
         _lines = lines;
-        if (_isLoaded)
-        {
-            DrawLines(Volatile.Read(ref _naturalPatches));
-            UpdateNaturalRefreshTimer();
-        }
+        if (_isLoaded) DrawLines(Volatile.Read(ref _naturalPatches));
     }
 
     /// <summary>
@@ -535,6 +541,8 @@ public partial class RealtimeBlockWindow : Window
             // to draw the others again — unless it is drawn after all (see Rebuild). Where it is
             // still counts: it is the room beside them.
             if (current[i].Hidden != next[i].Hidden) return false;
+            // The same translation on a different page must not accept an in-flight crop.
+            if (_awaitingSourceFrame && current[i].OriginalText != next[i].OriginalText) return false;
             if ((!next[i].Hidden || !_leftOut.Contains(i)) &&
                 !string.Equals(current[i].TranslatedText, next[i].TranslatedText, StringComparison.Ordinal))
                 return false;
@@ -579,25 +587,46 @@ public partial class RealtimeBlockWindow : Window
 
     private void DrawLines(NaturalPatchVisual[] previous)
     {
-        ScrimCanvas.Children.Clear();
-        TextCanvas.Children.Clear();
-
         // Moved on before anything is drawn, so a batch of brushes already in flight for the previous
         // arrangement can be told it has been overtaken.
         Interlocked.Increment(ref _patchGeneration);
+
+        // Rebuilding the windows for 原文對照 invalidates the previous capture. A brush
+        // refresh cannot redo the first layout or sample the ink. With manual ink keep
+        // drawing the band immediately, measuring overhangs if a picture is available.
+        using var frame = _lines.Count == 0 ? null : CaptureUnderlyingRegion();
+        bool wait = frame is null && _sampleTextColor &&
+            _lines.Any(line => !line.Hidden && !string.IsNullOrWhiteSpace(line.TranslatedText) && DrawableBox.Holds(line));
+        if (wait != _awaitingSourceFrame) StopNaturalRefresh();
+        if (!wait)
+        {
+            _awaitingSourceFrame = false;
+            DrawFrame(previous, frame);
+        }
+        else if (!_awaitingSourceFrame)
+        {
+            _awaitingSourceFrame = true;
+            ScrimCanvas.Children.Clear();
+            TextCanvas.Children.Clear();
+            Volatile.Write(ref _naturalPatches, []);
+            _boxes = [];
+            _coverage.Redrawn(0, MeasureBoxes);
+        }
+        // A new sentence does not restart the grace period. After it expires, keep showing
+        // the latest translation even when the source is unavailable for many updates.
+        else if (_boxes.Count > 0) ShowFallback();
+        UpdateNaturalRefreshTimer();
+    }
+
+    private void DrawFrame(NaturalPatchVisual[] previous, System.Drawing.Bitmap? frame)
+    {
+        ScrimCanvas.Children.Clear();
+        TextCanvas.Children.Clear();
         var patches = new List<NaturalPatchVisual>();
 
         // The block's size, not the window's: a shrunk copy is scaled at the root afterwards.
         double canvasWidth = _sourceBounds.Width / _dpiX;
         double canvasHeight = _sourceBounds.Height / _dpiY;
-
-        // Grabbed whatever 進階選項 says. With both switches off the band is still drawn in the two
-        // colours alone — no colour is read off this frame and none of it is pasted anywhere — but it
-        // is what the band is measured against: an edge drawn round a line lies outside the box the
-        // line was read in, and a band sized from the box left it showing (see CoverOverhang). Null
-        // is as ordinary here as anywhere else (see CaptureUnderlyingRegion), and the band is then
-        // sized from the boxes alone, as it always was.
-        using var frame = CaptureUnderlyingRegion();
 
         // 固定 has no use for it: the size is the reader's, and the boxes stay as they were read.
         _layoutLines = _fixedFontSize is null
@@ -894,7 +923,11 @@ public partial class RealtimeBlockWindow : Window
         bool inBalloon = false;
         // Even a single source row can turn into a paragraph. Prefer a
         // measured wrap inside the balloon over a screen-wide subtitle.
-        if (!isGrouped && paper is { Width: > 0, Height: > 0 } room &&
+        var wrapRoom = paper;
+        if (!isGrouped && _orientation == RealtimeTextOrientation.Vertical &&
+            BalloonFlow.CrossesColumn(line, _layoutLines, textWidth * _dpiX))
+            wrapRoom = new System.Drawing.Size((int)line.Bounds.Width, (int)line.Bounds.Height);
+        if (!isGrouped && wrapRoom is { Width: > 0, Height: > 0 } room &&
             textWidth > room.Width / _dpiX && alignment != SourceAlignment.Left)
         {
             double height = Math.Min(maxTextHeight, room.Height / _dpiY);
@@ -1583,8 +1616,12 @@ public partial class RealtimeBlockWindow : Window
         }
 
         var page = _naturalBackground && !_border && _sampleTextColor ? backdrop.Value : null;
+        // A fixed-resolution page has the same room at every Windows scale.
+        // Only a confirmed balloon can trade the usual 8.5 DIP floor for a
+        // clean fit at high DPI. Retain at least 13 pixels at 150–200%.
+        double floor = page?.HasPaper(line.Bounds) == true ? Math.Clamp(13 / _dpiY, 6.5, MinFontSize) : MinFontSize;
         var fit = balloons.Place(line, _layoutLines, page, typeface, _dpiX, _dpiY,
-            _fixedFontSize is null ? MinFontSize : double.PositiveInfinity, limit, _targetLanguage, MeasureGroup);
+            _fixedFontSize is null ? floor : double.PositiveInfinity, limit, _targetLanguage, MeasureGroup);
 
         double textLeft = left + fit.Left;
         double textTop = top + fit.Top;
@@ -2334,29 +2371,68 @@ public partial class RealtimeBlockWindow : Window
 
     private void UpdateNaturalRefreshTimer()
     {
-        // A fixed band can retain its ink but must never repaint the picture underneath.
-        // Nor while hidden — see SetTranslationHidden.
-        if (!_naturalBackground || !_isLoaded || _translationHidden ||
-            Volatile.Read(ref _naturalPatches).Length == 0)
-            StopNaturalRefresh();
-        else
-            StartNaturalRefresh();
+        // A fixed band with sampled text only needs the first frame.
+        bool hidden = _translationHidden || Root.IsLoaded && !Root.IsVisible;
+        bool needed = _awaitingSourceFrame || _naturalBackground && Volatile.Read(ref _naturalPatches).Length > 0;
+        if (_isLoaded && !hidden && needed) StartNaturalRefresh();
+        else StopNaturalRefresh();
     }
 
     private void StartNaturalRefresh()
     {
         if (_naturalRefreshCts is not null) return;
 
-        var cts = new CancellationTokenSource();
-        _naturalRefreshCts = cts;
-        _ = Task.Run(() => RefreshNaturalBackgroundsAsync(cts.Token), cts.Token);
+        _naturalRefreshCts = new CancellationTokenSource();
+        var token = _naturalRefreshCts.Token;
+        bool recover = _awaitingSourceFrame;
+        if (recover && _boxes.Count == 0) _sourceTimeout.Start();
+        _ = Task.Run(() => RefreshNaturalBackgroundsAsync(recover, token), token);
     }
 
     private void StopNaturalRefresh()
     {
+        _sourceTimeout.Stop();
         _naturalRefreshCts?.Cancel();
         _naturalRefreshCts?.Dispose();
         _naturalRefreshCts = null;
+    }
+
+    // A missing frame already selects the user's fixed text, band and opacity.
+    // Keep the pending capture alive so a static page can still regain automatic ink.
+    private void ShowFallback()
+    {
+        _sourceTimeout.Stop();
+        DrawFrame([], null);
+    }
+
+    // Start promptly after an exclusion change. A static page may never send another SetLines,
+    // so keep looking at low cost after the band appears, without laying it out again.
+    private async Task RecoverSourceFrameAsync(CancellationToken token)
+    {
+        var started = Stopwatch.GetTimestamp();
+        for (int i = 0; ; i++)
+        {
+            var delay = Stopwatch.GetElapsedTime(started) >= SourceGrace ? TimeSpan.FromSeconds(1)
+                : i < 3 ? TimeSpan.FromMilliseconds(20) : RealtimeBackgroundCadence.TargetInterval;
+            await Task.Delay(delay, token);
+            token.ThrowIfCancellationRequested();
+            int generation = Volatile.Read(ref _patchGeneration);
+            using var frame = CaptureUnderlyingRegion();
+            if (frame is null) continue;
+
+            bool accepted = await Dispatcher.InvokeAsync(() =>
+            {
+                // The same worker can span several pages. Only use a crop taken for these
+                // lines, and use it directly: a second grab can already be empty again.
+                if (token.IsCancellationRequested || generation != _patchGeneration) return false;
+                _sourceTimeout.Stop();
+                _awaitingSourceFrame = false;
+                DrawFrame([], frame);
+                UpdateNaturalRefreshTimer();
+                return true;
+            }, DispatcherPriority.Loaded, token);
+            if (accepted) return;
+        }
     }
 
     /// <summary>
@@ -2372,10 +2448,16 @@ public partial class RealtimeBlockWindow : Window
     /// case for the content this mode suits best — a dialogue panel, a menu, a paused scene — and the
     /// patch on screen is still correct for it, so there is nothing to pay for.
     /// </remarks>
-    private async Task RefreshNaturalBackgroundsAsync(CancellationToken token)
+    private async Task RefreshNaturalBackgroundsAsync(bool recover, CancellationToken token)
     {
         try
         {
+            if (recover)
+            {
+                await RecoverSourceFrameAsync(token);
+                if (token.IsCancellationRequested) return;
+            }
+
             var rest = RealtimeBackgroundCadence.TargetInterval;
             while (true)
             {
@@ -2478,8 +2560,8 @@ public partial class RealtimeBlockWindow : Window
     ///
     /// Null is ordinary and means only "not this tick": the backend is between frames, the exclusion
     /// list has just changed and the frame composed under the old one was dropped, or this block does
-    /// not lie over the captured window at all. Every caller falls back to the band, which is the
-    /// same thing they did when the grab failed on a protected surface.
+    /// not lie over the captured window at all. Manual ink can use the boxes alone. Automatic
+    /// ink waits briefly for the first isolated picture before falling back to a band.
     /// </remarks>
     private System.Drawing.Bitmap? CaptureUnderlyingRegion()
     {

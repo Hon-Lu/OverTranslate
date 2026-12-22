@@ -13,6 +13,11 @@ namespace OverTranslate.Layout;
 /// </summary>
 internal static class BalloonLayout
 {
+    // Keep the ordinary move, rewrap and 6% adjustment first. Smaller automatic
+    // sizes are useful only if they actually clear the edge, not to reduce its score.
+    private static readonly double[] RescueScales = [.90, .86, .82, .78, .74, .70, .66];
+    private const int OrdinaryPasses = 3;
+
     internal readonly record struct Run(Rect Bounds, AcrossInColumnsFit Fit, string Text, FlowDirection Direction);
 
     internal static bool TryPair(
@@ -27,9 +32,10 @@ internal static class BalloonLayout
         if (paper == null || paper.Blocked) return false;
         var a = new Search(first, face, dpiX, dpiY, paper);
         var b = new Search(second, face, dpiX, dpiY, paper);
-        if (a.Original == null || b.Original == null) return false;
-        var origin = new Pair(a.Original.Value, b.Original.Value);
-        if (origin.Clear && origin.Separate()) return false;
+        if (!a.Measured || !b.Measured) return false;
+        Pair? origin = a.Original is { } firstChoice && b.Original is { } secondChoice
+            ? new Pair(firstChoice, secondChoice) : null;
+        if (origin is { Clear: true } start && start.Separate()) return false;
 
         // A changed width is centred on the existing fit. Projecting both offsets onto
         // the line between centres keeps the two paragraphs in their original order.
@@ -38,11 +44,19 @@ internal static class BalloonLayout
         double dy = second.Bounds.Y - first.Bounds.Y + dpiY *
             (second.Fit.Top - first.Fit.Top + (second.Fit.Height - first.Fit.Height) / 2);
 
-        Pair? best = null;
-        for (int pass = 0; pass < 3; pass++)
+        Pair? best = null, fallback = null;
+        for (int pass = 0; pass < OrdinaryPasses + RescueScales.Length; pass++)
         {
-            a.Expand(pass, minSize);
-            b.Expand(pass, minSize);
+            bool expandedA = a.Expand(pass, minSize);
+            bool expandedB = b.Expand(pass, minSize);
+            if (!expandedA && !expandedB) break;
+            // From here on require two fully clear paragraphs. Keep the
+            // original best effort if even the smallest readable pair fails.
+            if (pass == OrdinaryPasses)
+            {
+                fallback = best;
+                best = null;
+            }
             foreach (var optionA in a.Options)
             {
                 if (best.HasValue && optionA.Cost >= best.Value.Cost) break;
@@ -60,9 +74,9 @@ internal static class BalloonLayout
             }
             if (best is { Clear: true }) break;
         }
-        if (best is not { } found) return false;
-        // Avoid trading type size for a merely proportional reduction in dark pixels.
-        if (origin.Separate() && (found.Cost >= origin.Cost || found.Dark > origin.Dark * .8)) return false;
+        if ((best ?? fallback) is not { } found) return false;
+        if (!found.Clear && origin is { } initial && initial.Separate() &&
+            (found.Cost >= initial.Cost || found.Dark > initial.Dark * .8)) return false;
         fit1 = found.A.Move(dpiX, dpiY);
         fit2 = found.B.Move(dpiX, dpiY);
         return fit1 != first.Fit || fit2 != second.Fit;
@@ -75,18 +89,20 @@ internal static class BalloonLayout
         fit = line.Fit;
         if (!Valid(line) || !ValidScale(dpiX, dpiY)) return false;
         using var paper = Paper.Create(SearchArea(line, dpiX, dpiY), limit, isPaper);
-        if (paper == null || paper.Blocked || paper.Clear) return false;
+        if (paper == null || paper.Blocked) return false;
         var search = new Search(line, face, dpiX, dpiY, paper);
-        if (search.Original is not { } original || original.Dark == 0) return false;
-        var best = original;
-        for (int pass = 0; pass < 3; pass++)
+        if (!search.Measured || search.Original is { Dark: 0 }) return false;
+        Choice? best = null;
+        for (int pass = 0; pass < OrdinaryPasses + RescueScales.Length; pass++)
         {
-            search.Expand(pass, minSize);
+            if (!search.Expand(pass, minSize)) break;
+            if (search.Options.Count == 0) continue;
             best = search.Options[0];
-            if (best.Dark == 0) break;
+            if (best.Value.Dark == 0) break;
         }
-        if (best.Dark > original.Dark * .8) return false;
-        fit = best.Move(dpiX, dpiY);
+        if (best is not { } found ||
+            search.Original is { } original && found.Dark > original.Dark * .8) return false;
+        fit = found.Move(dpiX, dpiY);
         return fit != line.Fit;
     }
 
@@ -145,6 +161,7 @@ internal static class BalloonLayout
         private readonly double _dpiX, _dpiY;
         private readonly Paper _paper;
         private readonly Band[]? _initial;
+        public bool Measured => _initial != null;
         public Choice? Original { get; }
         public List<Choice> Options { get; } = [];
 
@@ -172,14 +189,13 @@ internal static class BalloonLayout
             Original = Evaluate(new Shape(line.Fit, _initial), 0, 0, 0);
         }
 
-        // Exhaust moves at the given size, then try rewrapping. A final six percent
-        // reduction is reserved for automatic type. Fixed type passes an infinite floor.
-        public void Expand(int pass, double minSize)
+        public bool Expand(int pass, double minSize)
         {
             var f = _line.Fit;
+            if (pass == OrdinaryPasses) Options.RemoveAll(static option => option.Dark != 0);
             if (pass == 0)
             {
-                Options.Add(Original!.Value);
+                if (Original is { } origin) Options.Add(origin);
                 Add(f, _initial!, 0);
             }
             else if (pass == 1)
@@ -187,14 +203,29 @@ internal static class BalloonLayout
                 Variant(f.FontSize, f.Width * 1.05, 3);
                 if (double.IsPositiveInfinity(minSize)) Variant(f.FontSize, f.Width * 1.15, 9);
             }
-            else if (minSize < f.FontSize)
+            else if (minSize >= f.FontSize) return false;
+            else if (pass == 2)
             {
                 double size = Math.Max(minSize, f.FontSize * .94);
                 Variant(size, f.Width, 60);
                 Variant(size, f.Width * 1.05, 72);
             }
-            else return;
+            else
+            {
+                int index = pass - OrdinaryPasses;
+                if (minSize >= f.FontSize * (index == 0 ? .94 : RescueScales[index - 1])) return false;
+                double size = Math.Max(minSize, f.FontSize * RescueScales[index]);
+                // Start by keeping the existing breaks. A wider measure can
+                // turn a paragraph into fewer rows, but costs another WPF
+                // layout. Reserve it for paragraphs still in trouble.
+                double width = Math.Min(f.Width, f.Width * size / f.FontSize + 1);
+                Variant(size, width, 90 + index * 30);
+                if (index > 0 && _initial!.Length > 2 && width < f.Width)
+                    Variant(size, f.Width, 93 + index * 30);
+                Options.RemoveAll(static option => option.Dark != 0);
+            }
             Options.Sort(static (a, b) => a.Cost.CompareTo(b.Cost));
+            return true;
 
             void Variant(double size, double width, double penalty)
             {
@@ -328,7 +359,6 @@ internal static class BalloonLayout
         }
 
         private int Obstacles => _sum[_stride * (Bottom - Top + 1) - 1];
-        public bool Clear => Obstacles == 0;
         public bool Blocked => Obstacles == (Bottom - Top) * (Right - Left);
 
         public int Count(int l, int t, int r, int b)
