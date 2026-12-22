@@ -5,36 +5,20 @@
         FlowDirection="LeftToRight"
         WindowStyle="None"
         ResizeMode="NoResize"
-        SizeToContent="WidthAndHeight"
         Topmost="True"
         ShowInTaskbar="False"
         ShowActivated="False"
         AllowsTransparency="True"
         Background="Transparent"
+        UseLayoutRounding="True"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseMove="Window_MouseMove"
+        MouseRightButtonUp="Window_MouseRightButtonUp"
         MouseWheel="Window_MouseWheel"
         KeyDown="Window_KeyDown">
-
-    <!-- 貼圖: the selection's picture put back on the desktop as a window of its own, so it can sit
-         beside the work it belongs to. Topmost and borderless, with no chrome of its own: the
-         picture is the whole of what it has to say. -->
-    <Window.ContextMenu>
-        <ContextMenu>
-            <MenuItem Header="{DynamicResource S.Pin.CopyImage}" Click="CopyImage_Click"/>
-            <MenuItem Header="{DynamicResource S.Pin.ResetSize}" Click="ResetSize_Click"/>
-            <Separator/>
-            <MenuItem Header="{DynamicResource S.Pin.Close}" Click="Close_Click"/>
-        </ContextMenu>
-    </Window.ContextMenu>
-
-    <!-- The frame is the toolbar's own pair, so a pin and the bar it came from read as the same
-         surface. One pixel rather than a thick border: the picture should be what stands out. -->
-    <Border BorderBrush="{DynamicResource ToolbarBorder}"
-            BorderThickness="1"
-            Background="{DynamicResource ToolbarBg}">
-        <Image x:Name="PinImage"
-               Stretch="Fill"
-               RenderOptions.BitmapScalingMode="HighQuality"
-               SnapsToDevicePixels="True"/>
+    <Border x:Name="Frame" BorderBrush="{DynamicResource ToolbarBorder}"
+            BorderThickness="1" Background="{DynamicResource ToolbarBg}">
+        <Image x:Name="PinImage" Stretch="Fill" SnapsToDevicePixels="True"/>
     </Border>
 </Window>

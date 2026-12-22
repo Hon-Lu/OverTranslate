@@ -2067,6 +2067,13 @@ public partial class SettingsPage : UserControl
         }
 
         var settings = SettingsService.Instance.Current;
+        if (settings.Capture.CopyOnCtrlC && HotkeyBindings.UsesCaptureCopy(recording.Action, trigger))
+        {
+            ShowError(LocalizationService.Get("S.Settings.CaptureCopyConflict"));
+            StopRecording();
+            return;
+        }
+
         var enabled = HotkeyBindings.Resolve(settings)
             .Where(binding => binding.Enabled)
             .Select(binding => binding.Action)

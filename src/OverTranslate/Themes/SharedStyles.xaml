@@ -2026,6 +2026,13 @@
         <Setter Property="VerticalAlignment"   Value="Center"/>
     </Style>
 
+    <!-- Shared at the same 18 DIP size on the capture and desktop picture bars. -->
+    <Geometry x:Key="CompareFrame">M3.6,3 H14.4 A1.6,1.6 0 0 1 16,4.6 V13.4 A1.6,1.6 0 0 1 14.4,15 H3.6 A1.6,1.6 0 0 1 2,13.4 V4.6 A1.6,1.6 0 0 1 3.6,3 Z</Geometry>
+    <Geometry x:Key="CompareHalf">M9,3 H3.6 A1.6,1.6 0 0 0 2,4.6 V13.4 A1.6,1.6 0 0 0 3.6,15 H9 Z</Geometry>
+    <Geometry x:Key="CompareLine">M9,1.2 V16.8</Geometry>
+    <Geometry x:Key="CameraBody">M3.2,5.5 H5.2 L6.5,3.2 H11.5 L12.8,5.5 H14.8 A1.6,1.6 0 0 1 16.4,7.1 V13.8 A1.6,1.6 0 0 1 14.8,15.4 H3.2 A1.6,1.6 0 0 1 1.6,13.8 V7.1 A1.6,1.6 0 0 1 3.2,5.5 Z</Geometry>
+    <Geometry x:Key="CameraLens">M12,10.2 A3,3 0 1 1 6,10.2 A3,3 0 1 1 12,10.2 Z</Geometry>
+
     <!-- The one pen every one of those icons is drawn with. Outlines rather than solids, and one
          weight across the row: five marks at one thickness read as one family, and the accent is
          carried by the strokes alone so the labels under them can stay plain text. -->

@@ -62,16 +62,19 @@ internal static class WindowScreenPresence
             for (int i = 0; i < windows.Count; i++) windows[i].Hide();
 
             if (Array.Exists(handles, h => h != nint.Zero))
-            {
-                int hr = DwmFlush();
-                if (hr < 0)
-                    Log.Warn("DwmFlush failed (0x{0:X8}); the capture may catch the window mid-hide", hr);
-            }
+                WaitForScreen();
         }
         finally
         {
             foreach (var hwnd in handles) SetTransitionsEnabled(hwnd, enabled: true);
         }
+    }
+
+    public static void WaitForScreen()
+    {
+        int hr = DwmFlush();
+        if (hr < 0)
+            Log.Warn("DwmFlush failed (0x{0:X8}); the capture may catch the window mid-hide", hr);
     }
 
     /// <summary>

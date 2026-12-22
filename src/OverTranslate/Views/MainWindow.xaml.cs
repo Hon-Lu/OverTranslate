@@ -52,9 +52,7 @@ public partial class MainWindow : Window
     private ToolbarWindow? _toolbarWindow;
     private AnnotationPanelWindow? _annotationPanel; // only while 標記 is on
     private AnnotationShortcutHook? _annotationKeys;  // likewise
-    // 貼圖 windows on the desktop, kept so each can take itself out of the list when the user
-    // closes it. They outlive the capture session they came from — that is the point of them.
-    private readonly List<PinWindow> _pinWindows = [];
+    private readonly PinBoard _pins = new();
 
     // Which tool 標記 has in hand. Reset by every new capture and kept nowhere else: what it is for
     // is closing the panel and reopening it inside one capture without putting the tool down. The
@@ -875,6 +873,7 @@ public partial class MainWindow : Window
         System.Drawing.Rectangle screenBounds;
         try
         {
+            _pins.SetCapturing(true);
             screenBounds = ScreenGeometry.VirtualDesktopBounds();
             screenshot = new Bitmap(screenBounds.Width, screenBounds.Height);
             using var g = Graphics.FromImage(screenshot);
@@ -883,6 +882,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _pins.SetCapturing(false);
             Log.Error(ex, "Screen capture failed — aborting selection");
             return;
         }
@@ -899,6 +899,7 @@ public partial class MainWindow : Window
             Log.Info("Capture session starting, origin={Origin}, bounds={Bounds}", origin, screenBounds);
             var captureWindow = new ScreenCaptureWindow(screenshot, screenBounds);
             _captureWindow = captureWindow;
+            captureWindow.Closed += (_, _) => _pins.SetCapturing(false);
 
             // The box stays adjustable until translation starts, so the toolbar anchored to it has to
             // keep up. Only the toolbar: the overlay carries no bubbles yet at this stage, and the
@@ -982,6 +983,7 @@ public partial class MainWindow : Window
         {
             Log.Error(ex, "Capture session setup failed — tearing down overlay windows");
             CloseAll("setup failed");
+            _pins.SetCapturing(false);
             screenshot.Dispose();
         }
     }
@@ -1832,43 +1834,20 @@ public partial class MainWindow : Window
             NoticeKind.Success);
     }
 
-    // The picture 截圖 copies and 貼圖 pins: what the user actually sees in the selection —
-    // WITHOUT OverTranslate's own editing chrome. The background is the clean original capture
-    // (so the selection border/handles are never included), and the translation bubbles (when
-    // present) are rendered on top. The loading indicator is excluded because the bubble layers
-    // are empty while processing, so RenderBubblesForSelection returns null then. Null when there
-    // is no selection to take the picture of.
-    private System.Windows.Media.Imaging.BitmapSource? BuildSelectionScreenshot()
+    private SelectionSnapshot? BuildSelectionScreenshot(bool keepBoth)
     {
         var background = _captureWindow?.CreateSelectionImage();
-        if (background is null) return null;
+        if (background == null) return null;
 
-        int w = background.PixelWidth;
-        int h = background.PixelHeight;
-
-        var bubbles = _overlayWindow?.RenderOverlayForSelection(
-            _lastSelPhysLeft, _lastSelPhysTop, w, h);
-        if (bubbles is null) return background;
-
-        var dv = new System.Windows.Media.DrawingVisual();
-        using (var dc = dv.RenderOpen())
-        {
-            var bounds = new System.Windows.Rect(0, 0, w, h);
-            dc.DrawImage(background, bounds);
-            dc.DrawImage(bubbles, bounds);
-        }
-        var composed = new System.Windows.Media.Imaging.RenderTargetBitmap(
-            w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-        composed.Render(dv);
-        composed.Freeze();
-        return composed;
+        var selection = CurrentSelectionRect();
+        return SelectionSnapshot.Create(background, _overlayWindow, selection.Left, selection.Top, keepBoth);
     }
 
     private void OnCopyScreenshotRequested(object? sender, EventArgs e)
     {
         try
         {
-            var result = BuildSelectionScreenshot();
+            var result = BuildSelectionScreenshot(keepBoth: false)?.Current;
             if (result is null)
             {
                 ShowNotice(
@@ -1940,27 +1919,29 @@ public partial class MainWindow : Window
     {
         try
         {
-            var image = BuildSelectionScreenshot();
-            if (image is null)
+            // Check before rendering. A refusal must leave both the editor and selection intact.
+            var area = CurrentSelectionRect();
+            var limit = _pins.CheckLimit(area, _overlayWindow?.HasTranslationLayer == true);
+            if (limit != null)
             {
-                ShowNotice(
-                    LocalizationService.Get("S.Main.CopyFailedTitle"),
-                    LocalizationService.Get("S.Main.NoImageBody"));
+                ShowNotice(LocalizationService.Get("S.Pin.Failed"), LocalizationService.Get(limit));
                 return;
             }
 
-            var pin = new PinWindow(image, CurrentSelectionRect());
-            _pinWindows.Add(pin);
-            pin.Closed += (_, _) => _pinWindows.Remove(pin);
-            pin.Show();
+            var images = BuildSelectionScreenshot(keepBoth: true);
+            if (images == null)
+            {
+                ShowNotice(LocalizationService.Get("S.Pin.Failed"), LocalizationService.Get("S.Main.NoImageBody"));
+                return;
+            }
+
+            _pins.Show(images, area);
             CloseAll("pin screenshot");
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Pin screenshot failed");
-            ShowNotice(
-                LocalizationService.Get("S.Main.CopyFailedTitle"),
-                LocalizationService.Format("S.Main.CopyFailedBody", ex.Message));
+            ShowNotice(LocalizationService.Get("S.Pin.Failed"), LocalizationService.Get("S.Pin.Retry"));
         }
     }
 
@@ -2422,6 +2403,7 @@ public partial class MainWindow : Window
         _captureToggleHotkey?.Dispose();
         _captureCopyTextHotkey?.Dispose();
         _captureEditSelectionHotkey?.Dispose();
+        _pins.CloseAll();
         _capturePinHotkey?.Dispose();
         _auxiliaryHotkeys?.Dispose();
         _auxiliaryHotkeys = null;

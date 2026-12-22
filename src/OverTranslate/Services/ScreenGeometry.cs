@@ -117,6 +117,10 @@ internal static class ScreenGeometry
             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    /// <summary>Resize a movable per-monitor window without pinning its DPI or activating it.</summary>
+    public static void SetPhysicalBounds(Window window, Rectangle bounds) =>
+        Apply(new WindowInteropHelper(window).Handle, bounds);
+
     private static void Apply(IntPtr hwnd, Rectangle bounds)
     {
         if (hwnd == IntPtr.Zero) return;

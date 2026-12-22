@@ -147,7 +147,7 @@ public partial class ToolbarLabel : Popup
     }
 
     /// <summary>Has the button just pressed say that it worked, in the card, for a moment.</summary>
-    public void Flash(FrameworkElement element, string message)
+    public void Flash(FrameworkElement element, string message, bool success = true)
     {
         var target = _targets.FirstOrDefault(t => t.Element == element);
         if (target is null) return;
@@ -156,7 +156,7 @@ public partial class ToolbarLabel : Popup
         _suppressed = target;
         _hideTimer?.Stop();
         _showTimer?.Stop();
-        Place(target, slide: _visible, flash: message);
+        Place(target, slide: _visible, flash: message, success: success);
 
         _flashTimer ??= NewOneShotTimer(FlashMs, () =>
         {
@@ -244,14 +244,14 @@ public partial class ToolbarLabel : Popup
         if (!_flashing) Hide(animate: false);
     }
 
-    private void Place(Target target, bool slide, string? flash = null)
+    private void Place(Target target, bool slide, string? flash = null, bool success = true)
     {
         if (PresentationSource.FromVisual(_bar) is null) return;
 
         var description = flash is null ? target.Description() : null;
         LabelName.Text = flash ?? target.Name();
-        LabelName.SetResourceReference(TextBlock.ForegroundProperty, flash is null ? "TooltipFg" : "AppSuccess");
-        LabelTick.Visibility = flash is null ? Visibility.Collapsed : Visibility.Visible;
+        LabelName.SetResourceReference(TextBlock.ForegroundProperty, flash is null || !success ? "TooltipFg" : "AppSuccess");
+        LabelTick.Visibility = flash is null || !success ? Visibility.Collapsed : Visibility.Visible;
         LabelDescription.Text = description ?? "";
         LabelDescription.Visibility = description is null ? Visibility.Collapsed : Visibility.Visible;
         FillShortcut(flash is null ? target.Shortcut?.Invoke() : null);

@@ -193,6 +193,9 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         if (IsLoaded) PositionNearSelection();
     }
 
+    // Two 12-DIP shadow margins and two 4-DIP work area margins sit outside the scaled bar.
+    internal static double MaxBarWidth(double workWidth) => Math.Max(1, workWidth - 32);
+
     private void PositionNearSelection()
     {
         UpdateLayout();
@@ -211,18 +214,26 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         // low), and moving it to avoid that would move the row the user is pressing.
         double footer = MangaFooter.Visibility == Visibility.Visible
             ? 0 : MangaFooter.Height + MangaFooter.Margin.Top;
-        double tbW = (ActualWidth  > 0 ? ActualWidth  : 1090) * scale;
-        double tbH = ((ActualHeight > 0 ? ActualHeight : 88) + footer) * scale;
-
         var wa = System.Windows.Forms.Screen
             .FromPoint(new System.Drawing.Point(centreX, centreY)).WorkingArea;
         double margin = 4 * scale;
+
+        // The row can grow again after translation (the split button). Let the Viewbox
+        // fit each frame of that transition, leaving normal-size controls at 1:1.
+        BarHost.MaxWidth = MaxBarWidth(wa.Width / scale);
+        UpdateLayout();
+        double factor = Math.Min(1, BarHost.MaxWidth / Math.Max(1, BarSurface.DesiredSize.Width));
+        double tbW = (ActualWidth  > 0 ? ActualWidth  : 1090) * scale;
+        double tbH = ((ActualHeight > 0 ? ActualHeight : 88) + footer * factor) * scale;
         double gap    = 6 * scale;
 
         // Math.Clamp throws when the toolbar is wider than the monitor it must fit on.
         double minLeft = wa.Left + margin;
         double maxLeft = Math.Max(minLeft, wa.Right - tbW - margin);
         double left = Math.Clamp(_selPhysLeft + (_selPhysWidth - tbW) / 2, minLeft, maxLeft);
+
+        // The left edge stays put as the row grows. Reserve the right margin, too.
+        BarHost.MaxWidth = MaxBarWidth((wa.Right - left + margin) / scale);
 
         double yBelow = _selPhysTop + _selPhysHeight + gap;
         double yAbove = _selPhysTop - tbH - gap;
@@ -454,14 +465,14 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         double scale = ScreenGeometry.ScaleAt(
             (int)(_selPhysLeft + _selPhysWidth / 2), (int)(_selPhysTop + _selPhysHeight / 2));
 
-        var topLeft = BarSurface.TranslatePoint(new System.Windows.Point(0, 0), this);
-        var bounds  = ScreenGeometry.PhysicalBounds(this);
+        var surface = BarSurface.TransformToAncestor(this).TransformBounds(new Rect(BarSurface.RenderSize));
+        var bounds = ScreenGeometry.PhysicalBounds(this);
 
         return (new Rect(
-                    bounds.Left + topLeft.X * scale,
-                    bounds.Top  + topLeft.Y * scale,
-                    BarSurface.ActualWidth  * scale,
-                    BarSurface.ActualHeight * scale),
+                    bounds.Left + surface.X * scale,
+                    bounds.Top  + surface.Y * scale,
+                    surface.Width * scale,
+                    surface.Height * scale),
                 scale);
     }
 
@@ -862,7 +873,20 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     // The key itself is put on and taken off by MainWindow, which hears the same change.
     private void CopyOnCtrlCSwitch_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_syncingCapture) SettingsService.Instance.UpdateCaptureOptions(copyOnCtrlC: CopyOnCtrlCSwitch.IsChecked == true);
+        if (_syncingCapture) return;
+        bool enable = CopyOnCtrlCSwitch.IsChecked == true;
+        if (enable && HotkeyBindings.Active(SettingsService.Instance.Current)
+            .Any(binding => HotkeyBindings.UsesCaptureCopy(binding.Action, binding.Trigger)))
+        {
+            _syncingCapture = true;
+            CopyOnCtrlCSwitch.IsChecked = false;
+            _syncingCapture = false;
+            MorePopup.IsOpen = false;
+            ShowNotice(LocalizationService.Get("S.Toolbar.CopyOnCtrlC"),
+                LocalizationService.Get("S.Settings.CaptureCopyConflict"), NoticeKind.Error);
+            return;
+        }
+        SettingsService.Instance.UpdateCaptureOptions(copyOnCtrlC: enable);
     }
 
     private void MoreBtn_Click(object sender, RoutedEventArgs e)
