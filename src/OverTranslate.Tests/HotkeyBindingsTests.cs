@@ -168,7 +168,8 @@ public class HotkeyBindingsTests
             // clash with.
             resolved.Where(b => b.Action is not
                 (HotkeyAction.Capture or HotkeyAction.RealtimeCompare or HotkeyAction.RealtimeHide or
-                 HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection)),
+                 HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection or
+                 HotkeyAction.CapturePin)),
             binding => Assert.True(binding.IsActive));
     }
 

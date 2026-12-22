@@ -19,6 +19,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     public event EventHandler? OpenWindowRequested;
     public event EventHandler<CopyTextRequest>? CopyTextRequested;
     public event EventHandler? CopyScreenshotRequested;
+    public event EventHandler? PinScreenshotRequested;
     public event EventHandler? CloseAllRequested;
     public event EventHandler<bool>? BubblesVisibilityChanged;
 
@@ -407,6 +408,9 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     private void CopyShotBtn_Click(object sender, RoutedEventArgs e)
         => CopyScreenshotRequested?.Invoke(this, EventArgs.Empty);
 
+    private void PinShotBtn_Click(object sender, RoutedEventArgs e)
+        => PinScreenshotRequested?.Invoke(this, EventArgs.Empty);
+
     /// <summary>
     /// Ctrl+C 複製截圖 (#445): presses 截圖 if it can be pressed, and does nothing when it cannot —
     /// the key is the button, not a second way round it.
@@ -642,6 +646,13 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     {
         if (!CanPress(EditSelectionBtn)) return;
         EditSelectionBtn_Click(EditSelectionBtn, new RoutedEventArgs());
+    }
+
+    /// <summary>The 貼圖 shortcut, on the terms of <see cref="RequestToggleBubbles"/>.</summary>
+    public void RequestPinScreenshot()
+    {
+        if (!CanPress(PinShotBtn)) return;
+        PinShotBtn_Click(PinShotBtn, new RoutedEventArgs());
     }
 
     private bool CanPress(UIElement button) => IsVisible && button.IsVisible && button.IsEnabled;

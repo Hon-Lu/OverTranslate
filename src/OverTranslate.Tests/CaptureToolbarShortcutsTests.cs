@@ -5,7 +5,7 @@ using Xunit;
 namespace OverTranslate.Tests;
 
 /// <summary>
-/// The capture toolbar's three shortcuts (#475): 顯示譯文 / 原文, 複製譯文 / 原文 and 編輯框選範圍.
+/// The capture toolbar's shortcuts (#475): 顯示譯文 / 原文, 複製譯文 / 原文, 編輯框選範圍 and 貼圖.
 /// They follow the rules 原文對照 and 隱藏譯文 do — unset by default, the same refusals, the same
 /// priority — and each presses its own button.
 /// </summary>
@@ -18,6 +18,7 @@ public class CaptureToolbarShortcutsTests
         HotkeyAction.CaptureToggle,
         HotkeyAction.CaptureCopyText,
         HotkeyAction.CaptureEditSelection,
+        HotkeyAction.CapturePin,
     };
 
     private static void Set(AppSettings s, HotkeyAction action, uint modifiers, uint key, string display)
@@ -42,6 +43,12 @@ public class CaptureToolbarShortcutsTests
                 s.CaptureEditSelectionHotkeyVirtualKey = key;
                 s.CaptureEditSelectionHotkeyDisplay = display;
                 break;
+            case HotkeyAction.CapturePin:
+                s.CapturePinHotkeyEnabled = true;
+                s.CapturePinHotkeyModifiers = modifiers;
+                s.CapturePinHotkeyVirtualKey = key;
+                s.CapturePinHotkeyDisplay = display;
+                break;
         }
     }
 
@@ -65,7 +72,7 @@ public class CaptureToolbarShortcutsTests
     {
         Assert.DoesNotContain(
             HotkeyBindings.Active(new AppSettings()),
-            b => b.Action is HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection);
+            b => b.Action is HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection or HotkeyAction.CapturePin);
     }
 
     [Theory]
@@ -168,9 +175,11 @@ public class CaptureToolbarShortcutsTests
         Assert.False(settings.CaptureToggleHotkeyEnabled);
         Assert.False(settings.CaptureCopyTextHotkeyEnabled);
         Assert.False(settings.CaptureEditSelectionHotkeyEnabled);
+        Assert.False(settings.CapturePinHotkeyEnabled);
         Assert.Equal("", settings.CaptureToggleHotkeyDisplay);
         Assert.Equal("", settings.CaptureCopyTextHotkeyDisplay);
         Assert.Equal("", settings.CaptureEditSelectionHotkeyDisplay);
+        Assert.Equal("", settings.CapturePinHotkeyDisplay);
     }
 
     [Fact]
@@ -196,12 +205,14 @@ public class CaptureToolbarShortcutsTests
         public void RequestToggleBubbles() => Pressed.Add("toggle");
         public void RequestCopyText() => Pressed.Add("copy");
         public void RequestEditSelection() => Pressed.Add("edit");
+        public void RequestPinScreenshot() => Pressed.Add("pin");
     }
 
     [Theory]
     [InlineData(HotkeyAction.CaptureToggle, "toggle")]
     [InlineData(HotkeyAction.CaptureCopyText, "copy")]
     [InlineData(HotkeyAction.CaptureEditSelection, "edit")]
+    [InlineData(HotkeyAction.CapturePin, "pin")]
     public void EachShortcutPressesItsOwnButton(HotkeyAction action, string button)
     {
         var toolbar = new FakeToolbar();

@@ -34,6 +34,7 @@
     <sys:String x:Key="S.Window.ScreenCapture">截图翻译 · 区域框选</sys:String>
     <sys:String x:Key="S.Window.Overlay">截图翻译 · 译文</sys:String>
     <sys:String x:Key="S.Window.Toolbar">截图翻译 · 工具栏</sys:String>
+    <sys:String x:Key="S.Window.Pin">截图翻译 · 贴图</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">截图翻译 · 标记工具</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">截图翻译 · 标记文字编辑</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">取词翻译</sys:String>
@@ -263,6 +264,7 @@
     <sys:String x:Key="S.Annotate.Small">小</sys:String>
     <sys:String x:Key="S.Annotate.Large">大</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">截图</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">贴图</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">翻译窗口</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">在窗口中打开这次的翻译结果</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">暂时移除译文，查看框选范围原本的画面</sys:String>
@@ -272,6 +274,10 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">将框选画面复制到剪贴板</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">将包含译文的画面复制到剪贴板。&#x0A;如需截取原图，请先点击“{0}”。</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">将原文画面复制到剪贴板</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">把框选范围的画面贴到桌面上，可拖动、滚轮缩放、Esc 关闭</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">复制图片</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">还原大小</sys:String>
+    <sys:String x:Key="S.Pin.Close">关闭贴图</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">自动翻译、截图后自动关闭、保存截图等设置</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">互换原文与译文语言</sys:String>
     <sys:String x:Key="S.Toolbar.Close">结束截图翻译</sys:String>
@@ -711,6 +717,8 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">仅在截图翻译结果显示时有效，复制当前显示的译文或原文。</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">编辑框选范围</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">仅在截图翻译结果显示时有效，重新调整框选范围。</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">贴图</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">仅在截图翻译结果显示时有效，把框选范围贴到桌面上。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">打开翻译窗口</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">截图翻译框选完成时立即翻译，不需要再手动点击。</sys:String>
     <sys:String x:Key="S.Settings.Startup">开机启动</sys:String>

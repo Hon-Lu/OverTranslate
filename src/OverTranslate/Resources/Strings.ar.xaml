@@ -40,6 +40,7 @@
     <sys:String x:Key="S.Window.ScreenCapture">التقاط الشاشة · تحديد المنطقة</sys:String>
     <sys:String x:Key="S.Window.Overlay">التقاط الشاشة · طبقة الترجمة</sys:String>
     <sys:String x:Key="S.Window.Toolbar">التقاط الشاشة · شريط الأدوات</sys:String>
+    <sys:String x:Key="S.Window.Pin">التقاط الشاشة · تثبيت الصورة</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">التقاط الشاشة · أدوات التعليق التوضيحي</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">التقاط الشاشة · محرر نص التعليق التوضيحي</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">البحث السريع</sys:String>
@@ -269,6 +270,7 @@
     <sys:String x:Key="S.Annotate.Small">صغير</sys:String>
     <sys:String x:Key="S.Annotate.Large">كبير</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">لقطة شاشة</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">تثبيت</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">نافذة</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">فتح هذه الترجمة في نافذة</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">إخفاء الترجمة مؤقتًا لرؤية التحديد كما كان</sys:String>
@@ -278,6 +280,10 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">نسخ التحديد بمظهره الحالي إلى الحافظة</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">نسخ الصورة المترجمة إلى الحافظة.&#x0A;للحصول على الأصل، اختر «{0}» أولاً.</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">نسخ الصورة الأصلية إلى الحافظة</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">تثبيت التحديد على سطح المكتب؛ اسحبه للتحريك، ومرّر العجلة لتغيير الحجم، وEsc للإغلاق</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">نسخ الصورة</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">إعادة الحجم</sys:String>
+    <sys:String x:Key="S.Pin.Close">إغلاق</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">الترجمة التلقائية، والإغلاق بعد لقطة الشاشة، وحفظ لقطات الشاشة، والمزيد</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">تبديل اللغة المصدر واللغة الهدف</sys:String>
     <sys:String x:Key="S.Toolbar.Close">إنهاء ترجمة لقطة الشاشة</sys:String>
@@ -718,6 +724,8 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. ينسخ الترجمة أو النص الأصلي المعروض حاليًا.</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">تعديل التحديد</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. يعيد ضبط المنطقة المحددة.</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">تثبيت</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">يعمل فقط أثناء عرض نتيجة الالتقاط. يثبّت المنطقة المحددة على سطح المكتب.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">فتح النافذة</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">الترجمة فور تحديد منطقة التقاط الشاشة، دون الحاجة إلى أي نقرة إضافية.</sys:String>
     <sys:String x:Key="S.Settings.Startup">بدء التشغيل</sys:String>

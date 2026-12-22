@@ -37,6 +37,7 @@
     <sys:String x:Key="S.Window.ScreenCapture">Перевод снимка экрана · Выбор области</sys:String>
     <sys:String x:Key="S.Window.Overlay">Перевод снимка экрана · Текст перевода</sys:String>
     <sys:String x:Key="S.Window.Toolbar">Перевод снимка экрана · Панель инструментов</sys:String>
+    <sys:String x:Key="S.Window.Pin">Перевод снимка экрана · Закрепление</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">Перевод снимка экрана · Инструменты разметки</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">Перевод снимка экрана · Редактор текста разметки</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">Всплывающий перевод</sys:String>
@@ -260,6 +261,7 @@
     <sys:String x:Key="S.Annotate.Small">Мелко</sys:String>
     <sys:String x:Key="S.Annotate.Large">Крупно</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">Снимок</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">Закрепить</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">Окно</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">Открыть этот перевод в окне</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">Временно убрать перевод и увидеть исходное изображение</sys:String>
@@ -269,6 +271,10 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">Скопировать выделенную область в буфер обмена</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint">Скопировать снимок с переводом в буфер обмена. Для снимка без перевода сначала нажмите «{0}».</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">Скопировать исходное изображение в буфер обмена</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">Закрепить выделенную область поверх всех окон: перетаскивайте мышью, колесо меняет размер, Esc закрывает</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">Копировать изображение</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">Исходный размер</sys:String>
+    <sys:String x:Key="S.Pin.Close">Закрыть</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">Автоперевод, закрытие после снимка, сохранение снимков и другое</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">Поменять местами исходный и целевой языки</sys:String>
     <sys:String x:Key="S.Toolbar.Close">Завершить перевод снимка экрана</sys:String>
@@ -706,6 +712,8 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">Работает только при показанном результате перевода снимка. Копирует показанный сейчас перевод или оригинал.</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">Изменить выделение</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">Работает только при показанном результате перевода снимка. Позволяет заново настроить выделенную область.</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">Закрепить</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">Работает только при показанном результате перевода снимка. Закрепляет выделенную область на рабочем столе.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">Открыть окно</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">Переводить сразу после выделения области снимка, без лишних нажатий.</sys:String>
     <sys:String x:Key="S.Settings.Startup">Автозапуск</sys:String>

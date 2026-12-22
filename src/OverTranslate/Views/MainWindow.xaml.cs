@@ -10,6 +10,7 @@ using OverTranslate.Services;
 using OverTranslate.Services.Ocr;
 using OverTranslate.Views.Capture;
 using OverTranslate.Views.Overlay;
+using OverTranslate.Views.Pin;
 using OverTranslate.Views.Realtime;
 using OverTranslate.Views.Settings;
 using OverTranslate.Views.Shell;
@@ -43,12 +44,17 @@ public partial class MainWindow : Window
     private bool _captureCopyTextHotkeyTried;
     private GlobalHotkey? _captureEditSelectionHotkey;
     private bool _captureEditSelectionHotkeyTried;
+    private GlobalHotkey? _capturePinHotkey;
+    private bool _capturePinHotkeyTried;
     private GlobalAuxiliaryHotkeys? _auxiliaryHotkeys;
     private OverlayWindow? _overlayWindow;
     private ScreenCaptureWindow? _captureWindow;
     private ToolbarWindow? _toolbarWindow;
     private AnnotationPanelWindow? _annotationPanel; // only while 標記 is on
     private AnnotationShortcutHook? _annotationKeys;  // likewise
+    // 貼圖 windows on the desktop, kept so each can take itself out of the list when the user
+    // closes it. They outlive the capture session they came from — that is the point of them.
+    private readonly List<PinWindow> _pinWindows = [];
 
     // Which tool 標記 has in hand. Reset by every new capture and kept nowhere else: what it is for
     // is closing the panel and reopening it inside one capture without putting the tool down. The
@@ -236,6 +242,8 @@ public partial class MainWindow : Window
         _captureCopyTextHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CaptureCopyText);
         _captureEditSelectionHotkey = new GlobalHotkey(GlobalHotkey.CaptureEditSelectionId);
         _captureEditSelectionHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CaptureEditSelection);
+        _capturePinHotkey = new GlobalHotkey(GlobalHotkey.CapturePinId);
+        _capturePinHotkey.HotkeyPressed += (_, _) => OnCaptureToolbarShortcut(HotkeyAction.CapturePin);
 
         var hooks = new Dictionary<HotkeyAction, GlobalHotkey>
         {
@@ -340,6 +348,8 @@ public partial class MainWindow : Window
             ref _captureCopyTextHotkeyTried, "S.Settings.CaptureCopyTextHotkey");
         SyncCaptureToolbarHotkey(_captureEditSelectionHotkey, HotkeyAction.CaptureEditSelection,
             ref _captureEditSelectionHotkeyTried, "S.Settings.CaptureEditSelectionHotkey");
+        SyncCaptureToolbarHotkey(_capturePinHotkey, HotkeyAction.CapturePin,
+            ref _capturePinHotkeyTried, "S.Settings.CapturePinHotkey");
     }
 
     private void SyncCaptureToolbarHotkey(GlobalHotkey? hotkey, HotkeyAction action, ref bool tried, string nameKey)
@@ -443,6 +453,7 @@ public partial class MainWindow : Window
             case HotkeyAction.CaptureToggle:
             case HotkeyAction.CaptureCopyText:
             case HotkeyAction.CaptureEditSelection:
+            case HotkeyAction.CapturePin:
                 OnCaptureToolbarShortcut(action);
                 break;
         }
@@ -500,6 +511,7 @@ public partial class MainWindow : Window
         _captureToggleHotkey?.Unregister();
         _captureCopyTextHotkey?.Unregister();
         _captureEditSelectionHotkey?.Unregister();
+        _capturePinHotkey?.Unregister();
         _auxiliaryHotkeys?.Dispose();
         _auxiliaryHotkeys = null;
         RegisterHotkey();
@@ -1027,6 +1039,7 @@ public partial class MainWindow : Window
         toolbar.OpenWindowRequested     += OnOpenWindowRequested;
         toolbar.CopyTextRequested       += OnCopyTextRequested;
         toolbar.CopyScreenshotRequested += OnCopyScreenshotRequested;
+        toolbar.PinScreenshotRequested  += OnPinScreenshotRequested;
         toolbar.CloseAllRequested       += (_, _) => CloseAll("toolbar close");
         toolbar.BubblesVisibilityChanged += (_, visible) => _overlayWindow?.SetBubblesVisible(visible);
         toolbar.FilterNumbersChanged    += (_, _) => ApplyCaptureFilter();
@@ -1819,45 +1832,49 @@ public partial class MainWindow : Window
             NoticeKind.Success);
     }
 
-    // Builds the "copy screenshot" image by compositing what the user actually sees in the
-    // selection — WITHOUT OverTranslate's own editing chrome. The background is the clean original
-    // capture (so the selection border/handles are never included), and the translation bubbles
-    // (when present) are rendered on top. The loading indicator is excluded because the bubble
-    // layers are empty while processing, so RenderBubblesForSelection returns null then.
+    // The picture 截圖 copies and 貼圖 pins: what the user actually sees in the selection —
+    // WITHOUT OverTranslate's own editing chrome. The background is the clean original capture
+    // (so the selection border/handles are never included), and the translation bubbles (when
+    // present) are rendered on top. The loading indicator is excluded because the bubble layers
+    // are empty while processing, so RenderBubblesForSelection returns null then. Null when there
+    // is no selection to take the picture of.
+    private System.Windows.Media.Imaging.BitmapSource? BuildSelectionScreenshot()
+    {
+        var background = _captureWindow?.CreateSelectionImage();
+        if (background is null) return null;
+
+        int w = background.PixelWidth;
+        int h = background.PixelHeight;
+
+        var bubbles = _overlayWindow?.RenderOverlayForSelection(
+            _lastSelPhysLeft, _lastSelPhysTop, w, h);
+        if (bubbles is null) return background;
+
+        var dv = new System.Windows.Media.DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            var bounds = new System.Windows.Rect(0, 0, w, h);
+            dc.DrawImage(background, bounds);
+            dc.DrawImage(bubbles, bounds);
+        }
+        var composed = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        composed.Render(dv);
+        composed.Freeze();
+        return composed;
+    }
+
     private void OnCopyScreenshotRequested(object? sender, EventArgs e)
     {
         try
         {
-            var background = _captureWindow?.CreateSelectionImage();
-            if (background is null)
+            var result = BuildSelectionScreenshot();
+            if (result is null)
             {
                 ShowNotice(
                     LocalizationService.Get("S.Main.CopyFailedTitle"),
                     LocalizationService.Get("S.Main.NoImageBody"));
                 return;
-            }
-
-            int w = background.PixelWidth;
-            int h = background.PixelHeight;
-
-            var bubbles = _overlayWindow?.RenderOverlayForSelection(
-                _lastSelPhysLeft, _lastSelPhysTop, w, h);
-
-            System.Windows.Media.Imaging.BitmapSource result = background;
-            if (bubbles is not null)
-            {
-                var dv = new System.Windows.Media.DrawingVisual();
-                using (var dc = dv.RenderOpen())
-                {
-                    var bounds = new System.Windows.Rect(0, 0, w, h);
-                    dc.DrawImage(background, bounds);
-                    dc.DrawImage(bubbles, bounds);
-                }
-                var composed = new System.Windows.Media.Imaging.RenderTargetBitmap(
-                    w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-                composed.Render(dv);
-                composed.Freeze();
-                result = composed;
             }
 
             ClipboardWriter.SetImage(result);
@@ -1908,6 +1925,39 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error(ex, "Copy screenshot failed");
+            ShowNotice(
+                LocalizationService.Get("S.Main.CopyFailedTitle"),
+                LocalizationService.Format("S.Main.CopyFailedBody", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// 貼圖: leaves the selection's picture on the desktop as a window of its own that stays above
+    /// the rest and can be dragged around, then ends the capture session — the picture is there to
+    /// work against, and the dim layer over the desktop would be in the way of that work.
+    /// </summary>
+    private void OnPinScreenshotRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            var image = BuildSelectionScreenshot();
+            if (image is null)
+            {
+                ShowNotice(
+                    LocalizationService.Get("S.Main.CopyFailedTitle"),
+                    LocalizationService.Get("S.Main.NoImageBody"));
+                return;
+            }
+
+            var pin = new PinWindow(image, CurrentSelectionRect());
+            _pinWindows.Add(pin);
+            pin.Closed += (_, _) => _pinWindows.Remove(pin);
+            pin.Show();
+            CloseAll("pin screenshot");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Pin screenshot failed");
             ShowNotice(
                 LocalizationService.Get("S.Main.CopyFailedTitle"),
                 LocalizationService.Format("S.Main.CopyFailedBody", ex.Message));
@@ -2372,6 +2422,7 @@ public partial class MainWindow : Window
         _captureToggleHotkey?.Dispose();
         _captureCopyTextHotkey?.Dispose();
         _captureEditSelectionHotkey?.Dispose();
+        _capturePinHotkey?.Dispose();
         _auxiliaryHotkeys?.Dispose();
         _auxiliaryHotkeys = null;
         if (_notifyIcon != null)

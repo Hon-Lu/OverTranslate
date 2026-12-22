@@ -565,6 +565,20 @@
                                 </Grid>
                         </Button>
 
+                        <!-- Pin the selection on the desktop: the same picture 截圖 copies, put back
+                             on screen as a window of its own that stays above the rest — for working
+                             against what was captured. A typed pin glyph, as the gear is: the action
+                             row's drawn set carries meanings that are all "do something to the
+                             capture", and this one puts the capture back out on the desktop. -->
+                        <Button x:Name="PinShotBtn"
+                                Style="{StaticResource ToolbarIconActionButton}"
+                                AutomationProperties.Name="{DynamicResource S.Toolbar.PinScreenshot}"
+                                Click="PinShotBtn_Click">
+                            <Grid Style="{StaticResource ToolbarActionIcon}" Margin="0">
+                                <TextBlock Style="{StaticResource ToolbarActionGlyph}" Text="&#xE718;"/>
+                            </Grid>
+                        </Button>
+
                         <!-- Open translation window. Named for what it opens rather than for the opening:
                              every button on this bar does something when pressed, so 開啟 was a word spent
                              on the one thing the user already knows, and it cost the bar the width of two

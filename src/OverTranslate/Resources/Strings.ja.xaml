@@ -35,6 +35,7 @@
     <sys:String x:Key="S.Window.ScreenCapture">キャプチャ翻訳 · 範囲選択</sys:String>
     <sys:String x:Key="S.Window.Overlay">キャプチャ翻訳 · 訳文</sys:String>
     <sys:String x:Key="S.Window.Toolbar">キャプチャ翻訳 · ツールバー</sys:String>
+    <sys:String x:Key="S.Window.Pin">キャプチャ翻訳 · ピン留め</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">キャプチャ翻訳 · 注釈ツール</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">キャプチャ翻訳 · 注釈テキストの編集</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">ポップアップ翻訳</sys:String>
@@ -264,6 +265,7 @@
     <sys:String x:Key="S.Annotate.Small">小</sys:String>
     <sys:String x:Key="S.Annotate.Large">大</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">スクリーンショット</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">ピン留め</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">ウィンドウ</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">この翻訳結果をウィンドウで開く</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">訳文を一時的に外して、選択範囲の元の画面を見る</sys:String>
@@ -273,6 +275,10 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">選択範囲の画像をクリップボードにコピー</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">訳文を含む画像をクリップボードにコピー。&#x0A;元の画像を撮るには、先に「{0}」を選択。</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">原文の画像をクリップボードにコピー</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">選択範囲の画面をデスクトップに貼り付けて表示（ドラッグで移動、ホイールで拡大縮小、Esc で閉じる）</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">画像をコピー</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">元のサイズに戻す</sys:String>
+    <sys:String x:Key="S.Pin.Close">閉じる</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">自動翻訳、スクリーンショット後に閉じる、スクリーンショットを保存などの設定</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">原文と訳文の言語を入れ替える</sys:String>
     <sys:String x:Key="S.Toolbar.Close">キャプチャ翻訳を終了</sys:String>
@@ -715,6 +721,8 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。表示中の訳文または原文をコピーします。</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">選択範囲を編集</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。選択範囲を調整し直します。</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">ピン留め</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">キャプチャ翻訳の結果表示中のみ有効です。選択範囲をデスクトップに貼り付けます。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">翻訳ウィンドウを開く</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">キャプチャ翻訳で範囲を選び終えた時点ですぐ翻訳し、クリックの手間をなくします。</sys:String>
     <sys:String x:Key="S.Settings.Startup">スタートアップ</sys:String>

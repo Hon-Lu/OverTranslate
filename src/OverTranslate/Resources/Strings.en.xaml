@@ -34,6 +34,7 @@
     <sys:String x:Key="S.Window.ScreenCapture">Screen capture · Region selection</sys:String>
     <sys:String x:Key="S.Window.Overlay">Screen capture · Translation overlay</sys:String>
     <sys:String x:Key="S.Window.Toolbar">Screen capture · Toolbar</sys:String>
+    <sys:String x:Key="S.Window.Pin">Screen capture · Pin</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">Screen capture · Annotation tools</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">Screen capture · Annotation text editor</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">Quick lookup</sys:String>
@@ -263,6 +264,7 @@
     <sys:String x:Key="S.Annotate.Small">Small</sys:String>
     <sys:String x:Key="S.Annotate.Large">Large</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">Screenshot</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">Pin</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">Window</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">Open this translation in a window</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">Take the translation away for now and see the selection as it was</sys:String>
@@ -272,6 +274,10 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">Copy the selected area to the clipboard</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">Copy the translated image to the clipboard.&#x0A;For the original, select “{0}” first.</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">Copy the original image to the clipboard</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">Pin the selection on the desktop; drag to move, scroll to resize, Esc to close</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">Copy image</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">Reset size</sys:String>
+    <sys:String x:Key="S.Pin.Close">Close</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">Auto-translate, Close after screenshot, Save screenshots and more</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">Swap source and target languages</sys:String>
     <sys:String x:Key="S.Toolbar.Close">End screenshot translation</sys:String>
@@ -711,6 +717,8 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">Works only while a capture result is shown. Copies the translation or source currently shown.</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">Edit selection</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">Works only while a capture result is shown. Adjusts the selected area again.</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">Pin</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">Works only while a capture result is shown. Pins the selected area on the desktop.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">Open window</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">Translate as soon as a screen capture region is selected, with nothing left to click.</sys:String>
     <sys:String x:Key="S.Settings.Startup">Startup</sys:String>

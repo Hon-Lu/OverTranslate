@@ -260,6 +260,23 @@ public class AppSettings
     /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
     public bool CaptureEditSelectionHotkeyEnabled { get; set; }
 
+    /// <summary>
+    /// Presses the capture toolbar's 貼圖. Not set by default.
+    /// </summary>
+    /// <remarks>Held on the terms of <see cref="CaptureToggleHotkeyModifiers"/>.</remarks>
+    public uint CapturePinHotkeyModifiers { get; set; }
+
+    /// <inheritdoc cref="CapturePinHotkeyModifiers"/>
+    public uint CapturePinHotkeyVirtualKey { get; set; }
+
+    /// <inheritdoc cref="CapturePinHotkeyModifiers"/>
+    public string CapturePinHotkeyDisplay { get; set; } = "";
+    public ShortcutInputKind CapturePinHotkeyInputKind { get; set; } = ShortcutInputKind.Keyboard;
+    public GamepadShortcutButton CapturePinHotkeyGamepadButton { get; set; } = GamepadShortcutButton.None;
+
+    /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
+    public bool CapturePinHotkeyEnabled { get; set; }
+
     public string SourceLanguage { get; set; } = LanguageData.DefaultOcrSourceLanguage;
     public string TargetLanguage { get; set; } = "ZH-HANT";
     public TranslationProvider Provider { get; set; } = TranslationProvider.Microsoft;

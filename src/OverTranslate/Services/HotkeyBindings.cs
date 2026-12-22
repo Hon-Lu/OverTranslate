@@ -15,6 +15,7 @@ public enum HotkeyAction
     CaptureToggle,
     CaptureCopyText,
     CaptureEditSelection,
+    CapturePin,
 }
 
 /// <summary>
@@ -173,6 +174,11 @@ public static class HotkeyBindings
             settings.CaptureEditSelectionHotkeyModifiers,
             settings.CaptureEditSelectionHotkeyVirtualKey,
             settings.CaptureEditSelectionHotkeyGamepadButton),
+        HotkeyAction.CapturePin => BuildTrigger(
+            settings.CapturePinHotkeyInputKind,
+            settings.CapturePinHotkeyModifiers,
+            settings.CapturePinHotkeyVirtualKey,
+            settings.CapturePinHotkeyGamepadButton),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -189,6 +195,7 @@ public static class HotkeyBindings
         HotkeyAction.CaptureToggle => settings.CaptureToggleHotkeyDisplay,
         HotkeyAction.CaptureCopyText => settings.CaptureCopyTextHotkeyDisplay,
         HotkeyAction.CaptureEditSelection => settings.CaptureEditSelectionHotkeyDisplay,
+        HotkeyAction.CapturePin => settings.CapturePinHotkeyDisplay,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -339,6 +346,9 @@ public static class HotkeyBindings
             (HotkeyAction.CaptureEditSelection,
                 TriggerFor(settings, HotkeyAction.CaptureEditSelection),
                 settings.CaptureEditSelectionHotkeyEnabled),
+            (HotkeyAction.CapturePin,
+                TriggerFor(settings, HotkeyAction.CapturePin),
+                settings.CapturePinHotkeyEnabled),
         };
 
         var claimed = new Dictionary<ShortcutTrigger, HotkeyAction>();
