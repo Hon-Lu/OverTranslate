@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private AnnotationPanelWindow? _annotationPanel; // only while 標記 is on
     private AnnotationShortcutHook? _annotationKeys;  // likewise
     private readonly PinBoard _pins = new();
+    internal PinBoard Pins => _pins;
 
     // Which tool 標記 has in hand. Reset by every new capture and kept nowhere else: what it is for
     // is closing the panel and reopening it inside one capture without putting the tool down. The
@@ -1921,6 +1922,13 @@ public partial class MainWindow : Window
         {
             // Check before rendering. A refusal must leave both the editor and selection intact.
             var area = CurrentSelectionRect();
+            if (PinWindow.RequiredSelectionSide(area) is { } minimum)
+            {
+                ShowNotice(LocalizationService.Get("S.Pin.Failed"),
+                    LocalizationService.Format("S.Pin.TooSmall", minimum, minimum));
+                return;
+            }
+
             var limit = _pins.CheckLimit(area, _overlayWindow?.HasTranslationLayer == true);
             if (limit != null)
             {

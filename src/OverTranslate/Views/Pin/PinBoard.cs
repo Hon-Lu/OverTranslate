@@ -14,6 +14,10 @@ internal sealed class PinBoard
     internal const long PixelBudget = 384L * 1024 * 1024 / 4;
     private readonly List<PinWindow> _windows = [];
     private readonly DispatcherTimer _pointer = new() { Interval = TimeSpan.FromMilliseconds(60) };
+    internal IReadOnlyList<PinWindow> Pictures => _windows;
+    internal event Action? CountChanged;
+    internal event Action? CaptureStarting;
+
     private PinWindow? _active;
     private bool _capturing;
     private long _lastOver;
@@ -31,13 +35,23 @@ internal sealed class PinBoard
 
     public void Show(SelectionSnapshot snapshot, Rect area)
     {
-        var pin = new PinWindow(snapshot, area);
+        // Keep each open picture's number stable even when a different one is removed.
+        int number = Enumerable.Range(1, Capacity).First(n => _windows.All(w => w.Number != n));
+        var pin = new PinWindow(snapshot, area) { Number = number };
         pin.MouseEnter += (_, _) => TrackPointer();
+        // A keyboard request can arrive after the pointer has left this picture.
+        pin.MenuRequested += () =>
+        {
+            if (_capturing) return;
+            Activate(pin);
+            pin.OpenMenu();
+        };
         pin.Closed += (_, _) =>
         {
-            _windows.Remove(pin);
+            if (!_windows.Remove(pin)) return;
             if (_active == pin) _active = null;
             UpdatePolling();
+            CountChanged?.Invoke();
         };
         _windows.Add(pin);
         try
@@ -50,6 +64,7 @@ internal sealed class PinBoard
             pin.Close();
             throw;
         }
+        CountChanged?.Invoke();
     }
 
     public void CloseAll()
@@ -67,6 +82,7 @@ internal sealed class PinBoard
             return;
         }
 
+        CaptureStarting?.Invoke();
         // Only pay for one compositor frame when a bar is actually showing.
         _active?.HideTools(beforeScreenshot: true);
         _active = null;

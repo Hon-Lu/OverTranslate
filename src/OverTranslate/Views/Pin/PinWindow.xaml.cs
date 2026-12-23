@@ -23,11 +23,12 @@ public partial class PinWindow : Window
     private readonly PinWheel _wheel = new();
     private PinToolbarWindow? _tools;
     private bool _translated;
-    private bool _autoDim;
     private bool _refitPending;
     private Point _grabOffset;
     private bool _closed;
 
+    internal int Number { get; init; }
+    internal event Action? PreviewChanged;
     internal Rectangle Bounds { get; private set; }
     internal IntPtr Handle => new WindowInteropHelper(this).Handle;
     internal long Pixels => (long)_size.Width * _size.Height * (HasTranslation ? 2 : 1);
@@ -40,6 +41,7 @@ public partial class PinWindow : Window
     internal bool HoldingTools => IsMouseCaptured || _tools?.Busy == true;
     internal bool ToolsUnderMouse => _tools?.IsMouseOver == true;
     internal PinCloseGuard Guard { get; } = new();
+    internal event Action? MenuRequested;
 
     internal PinWindow(SelectionSnapshot images, Rect area)
     {
@@ -51,8 +53,7 @@ public partial class PinWindow : Window
 
         // The selection is already in physical pixels. Never multiply the old monitor's
         // DIP size by the destination's scale when opening on a second display.
-        var origin = new Point((int)Math.Round(area.Left), (int)Math.Round(area.Top));
-        var screen = Screen.FromPoint(new Point(origin.X + _size.Width / 2, origin.Y + _size.Height / 2));
+        var (origin, screen) = InitialPlacement(area, _size);
         SourceInitialized += (_, _) =>
         {
             HwndSource.FromHwnd(Handle)?.AddHook(WindowMessage);
@@ -64,13 +65,32 @@ public partial class PinWindow : Window
         ContentRendered += (_, _) => AlwaysOnTop.Reassert(this);
     }
 
+    private static (Point Origin, Screen Screen) InitialPlacement(Rect area, Size pixels)
+    {
+        var origin = new Point((int)Math.Round(area.Left), (int)Math.Round(area.Top));
+        return (origin, Screen.FromPoint(PinLayout.Centre(new Rectangle(origin, pixels))));
+    }
+
+    private static double MonitorScale(Rectangle work)
+    {
+        var centre = PinLayout.Centre(work);
+        return ScreenGeometry.ScaleAt(centre.X, centre.Y);
+    }
+
+    internal static int? RequiredSelectionSide(Rect area)
+    {
+        var pixels = new Size((int)area.Width, (int)area.Height);
+        var (_, screen) = InitialPlacement(area, pixels);
+        var work = screen.WorkingArea;
+        return PinLayout.RequiredSelectionSide(pixels, work, MonitorScale(work));
+    }
+
     private void Place(Screen screen, Point origin, double requested, Point? anchor = null)
     {
         var work = screen.WorkingArea;
         if (work.Width < 8 || work.Height < 8) return;
-        var centre = PinLayout.Centre(work);
-        double dpi = ScreenGeometry.ScaleAt(centre.X, centre.Y);
-        int border = Math.Max(1, (int)Math.Round(dpi));
+        double dpi = MonitorScale(work);
+        int border = PinLayout.FrameWidth(dpi);
         MaxScale = PinLayout.Fit(_size, work, border);
         Scale = PinLayout.ClampScale(requested, MaxScale);
         var rect = PinLayout.Place(_size, work, border, Scale, origin);
@@ -96,6 +116,11 @@ public partial class PinWindow : Window
 
     private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        // Alt+F4 sends a system command, unlike an explicit close from the list or app shutdown.
+        const int WM_SYSCOMMAND = 0x0112, SC_CLOSE = 0xf060;
+        if (message == WM_SYSCOMMAND && ((long)wParam & 0xfff0) == SC_CLOSE && Guard.Enabled)
+            handled = true;
+
         const int WM_DISPLAYCHANGE = 0x007e, WM_SETTINGCHANGE = 0x001a, SPI_SETWORKAREA = 47;
         if (message == WM_DISPLAYCHANGE || (message == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA))
             RequestRefit();
@@ -122,6 +147,7 @@ public partial class PinWindow : Window
     }
 
     internal void HideTools(bool beforeScreenshot = false) => _tools?.Dismiss(beforeScreenshot);
+    internal void OpenMenu() => _tools?.OpenMenu();
 
     internal void Swap()
     {
@@ -129,14 +155,19 @@ public partial class PinWindow : Window
         _translated = !_translated;
         PinImage.Source = Picture;
         _tools?.Refresh();
+        PreviewChanged?.Invoke();
     }
 
-    internal void Zoom(double scale, Point? anchor = null) =>
+    internal void Zoom(double scale, Point? anchor = null)
+    {
+        if (anchor is { } pointer) _tools?.BeforeWheelZoom(pointer);
         Place(Screen.FromPoint(PinLayout.Centre(Bounds)), Bounds.Location, scale, anchor ?? PinLayout.Centre(Bounds));
+        // A drag can span a wheel notch. Its next move must start at the newly zoomed origin.
+        if (anchor is { } cursor) _grabOffset = new Point(cursor.X - Bounds.Left, cursor.Y - Bounds.Top);
+    }
 
     internal void SetOpacity(double opacity)
     {
-        _autoDim = false;
         Opacity = PinLayout.ClampOpacity(opacity);
         _tools?.Refresh();
     }
@@ -146,17 +177,14 @@ public partial class PinWindow : Window
         if (PassThrough == enabled) return;
         WindowStyles.SetClickThrough(this, enabled);
         PassThrough = enabled;
-        if (enabled && Opacity == 1)
-        {
-            _autoDim = true;
-            Opacity = .5;
-        }
-        else if (!enabled && _autoDim)
-        {
-            _autoDim = false;
-            Opacity = 1;
-        }
         _tools?.Refresh();
+        PreviewChanged?.Invoke();
+    }
+
+    internal void SetProtection(bool enabled)
+    {
+        Guard.Enabled = enabled;
+        PreviewChanged?.Invoke();
     }
 
     internal void ResetPosition()
@@ -205,8 +233,7 @@ public partial class PinWindow : Window
 
     private void Window_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        ShowTools();
-        _tools?.OpenMenu();
+        MenuRequested?.Invoke();
         e.Handled = true;
     }
 
@@ -223,6 +250,12 @@ public partial class PinWindow : Window
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Apps || (e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
+        {
+            MenuRequested?.Invoke();
+            e.Handled = true;
+            return;
+        }
         if (e.Key != Key.Escape) return;
         e.Handled = true;
         if (_tools?.CloseMenu() == true) return;

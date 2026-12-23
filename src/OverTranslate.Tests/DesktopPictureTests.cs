@@ -36,6 +36,56 @@ public class DesktopPictureTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public void PictureListStaysWithinWorkAreaOnEitherSideOfTheScreen(double dpi)
+    {
+        var work = new Rectangle(-1600, -300, 1600, 880);
+        int Px(int n) => (int)Math.Ceiling(n * dpi);
+        foreach (bool rtl in new[] { true, false })
+        foreach (int n in Enumerable.Range(1, PinBoard.Capacity))
+        {
+            var size = new Size(Px(274), Px(50 + 54 * n));
+            foreach (var a in new[] { work.Location, new Point(work.Right - 10, work.Bottom + 4), new Point(-810, 40) })
+            {
+                var entry = new Rectangle(a, new Size(60, 30));
+                var list = new Rectangle(PinListWindow.Place(entry, size, work, rtl, Px(4)), size);
+                Assert.True(work.Contains(list));
+                if (a.X == -810)
+                    Assert.Equal(rtl ? entry.Left - Px(4) : entry.Right + Px(4), rtl ? list.Right : list.Left);
+            }
+        }
+    }
+
+    [Fact]
+    public void ADoublePressUsesDownTimeAndPositionAcrossTheClockRollover()
+    {
+        var first = new Point(900, 400);
+        var button = new Rectangle(884, 384, 32, 32);
+        var neighbour = new Point(900, 470);
+        int time = int.MaxValue - 10;
+        int next = unchecked(time + 25);
+        Assert.True(PinListWindow.IsRepeatPress(time, first, button, next, first));
+        Assert.False(PinListWindow.IsRepeatPress(time, first, button, next, neighbour));
+        Assert.False(PinListWindow.IsRepeatPress(time, first, button,
+            unchecked(time + System.Windows.Forms.SystemInformation.DoubleClickTime + 1), first));
+    }
+
+    [Theory]
+    [InlineData(1097, 892, true)]  // press
+    [InlineData(1105, 892, true)]  // release after sliding eight pixels
+    [InlineData(1078, 873, true)]  // another point on the same button
+    [InlineData(1097, 825, false)] // deliberately click on a different row
+    public void ARowMovingIntoThePreviousButtonDoesNotReceiveASecondClick(int x, int y, bool suppress)
+    {
+        var previous = new Rectangle(1077, 872, 40, 40);
+        var down = new Point(1097, 892);
+        Assert.Equal(suppress, PinListWindow.IsRepeatPress(20, down, previous, 45, new Point(x, y)));
+    }
+
     [Fact]
     public void AOneToOneImageKeepsPhysicalCoordinatesWhenOnlyTheBorderDpiChanges()
     {
@@ -46,6 +96,43 @@ public class DesktopPictureTests
         var cursor = new Point(2501, 236);
         var zoom = PinLayout.KeepAnchor(placed, new Size(1608, 1208), cursor);
         Assert.Equal(new Point(2099, -66), zoom);
+    }
+
+    [Theory]
+    [InlineData(1, 42)]
+    [InlineData(1.25, 53)]
+    [InlineData(1.5, 63)]
+    [InlineData(1.75, 74)]
+    [InlineData(2, 84)]
+    public void PinningNeedsBothSidesToFitTheCompactToolbar(double dpi, int minimum)
+    {
+        var work = new Rectangle(-1920, 0, 1920, 1040);
+        int? Required(int w, int h) => PinLayout.RequiredSelectionSide(new Size(w, h), work, dpi);
+        Assert.Equal(minimum, Required(minimum - 1, 240));
+        Assert.Equal(minimum, Required(240, minimum - 1));
+        Assert.Equal(minimum, Required(minimum - 1, minimum - 1));
+        Assert.Null(Required(minimum, minimum));
+        Assert.Null(Required(115, 90));
+        Assert.Null(Required(640, 360));
+
+        var bounds = PinLayout.Place(new Size(minimum, minimum), work, PinLayout.FrameWidth(dpi), 1, work.Location);
+        var bar = PinLayout.Toolbar(bounds.Size, dpi, true);
+        Assert.False(bar.Full);
+        Assert.False(bar.Close);
+        Assert.Equal(3, bar.Edge);
+        Assert.Equal(1, bar.Scale);
+    }
+
+    [Theory]
+    [InlineData(1, 83)]
+    [InlineData(1.25, 106)]
+    public void ALongSelectionUsesTheRoundedSizeAfterFittingTheWorkArea(double dpi, int minimum)
+    {
+        var work = new Rectangle(0, 0, 1002, 1002);
+        Assert.Equal(minimum, PinLayout.RequiredSelectionSide(new Size(2000, minimum - 1), work, dpi));
+        Assert.Equal(minimum, PinLayout.RequiredSelectionSide(new Size(minimum - 1, 2000), work, dpi));
+        Assert.Null(PinLayout.RequiredSelectionSide(new Size(2000, minimum), work, dpi));
+        Assert.Null(PinLayout.RequiredSelectionSide(new Size(minimum, 2000), work, dpi));
     }
 
     [Theory]
@@ -65,6 +152,26 @@ public class DesktopPictureTests
         int width = full ? translated ? 122 : 94 : close ? 66 : 36;
         Assert.True(Math.Round((width * bar.Scale + bar.Edge) * dpi) <= w);
         Assert.True(Math.Round((36 * bar.Scale + bar.Edge) * dpi) <= h);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1920, 1040, 800, 25, 1, 246, 169, 676, 66)]
+    [InlineData(0, 0, 1920, 1040, 0, 1004, 1, 246, 200, 0, 799)]
+    [InlineData(-1920, -160, 1920, 1040, -1920, -160, 1.5, 369, 300, -1920, -98)]
+    [InlineData(1920, 0, 1920, 1080, 3500, 970, 2, 768, 448, 2976, 512)]
+    [InlineData(0, 0, 800, 300, 600, 130, 1, 246, 200, 349, 100)]
+    [InlineData(0, 0, 800, 300, 0, 130, 1, 246, 200, 127, 100)]
+    public void MenuStaysOnTheOpeningMonitorAndAvoidsTheBar(
+        int x, int y, int width, int height, int left, int top, double dpi,
+        int menuWidth, int menuHeight, int expectedLeft, int expectedTop)
+    {
+        var work = new Rectangle(x, y, width, height);
+        var bar = new Rectangle(left, top, (int)(122 * dpi), (int)(36 * dpi));
+        var size = new Size(menuWidth, menuHeight);
+        var menu = new Rectangle(PinLayout.Menu(bar, work, size, dpi), size);
+        Assert.Equal(new Point(expectedLeft, expectedTop), menu.Location);
+        Assert.True(work.Contains(menu));
+        Assert.False(menu.IntersectsWith(bar));
     }
 
     [Theory]

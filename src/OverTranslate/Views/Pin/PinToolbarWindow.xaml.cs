@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -11,6 +12,7 @@ using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using FormsCursor = System.Windows.Forms.Cursor;
 using Point = System.Drawing.Point;
 using Rectangle = System.Drawing.Rectangle;
+using Screen = System.Windows.Forms.Screen;
 
 namespace OverTranslate.Views.Pin;
 
@@ -23,7 +25,9 @@ public partial class PinToolbarWindow : Window
     private bool _syncing;
     private bool _cloaked;
     private bool _ignoreMore;
+    private bool _deferCloseButton;
     private Point? _down;
+    private Rectangle _menuAnchor;
 
     internal bool Busy => Options.IsOpen || IsMouseCaptureWithin;
 
@@ -31,6 +35,8 @@ public partial class PinToolbarWindow : Window
     {
         _pin = pin;
         InitializeComponent();
+        Options.CustomPopupPlacementCallback = PlaceMenu;
+        ZoomLevel.IsMouseCaptureWithinChanged += (_, _) => UpdateMenuActions();
         OpacityLevel.Minimum = PinLayout.MinOpacity * 100;
         SourceInitialized += (_, _) => WindowStyles.ApplyNoActivate(this);
         Loaded += (_, _) => Follow();
@@ -44,6 +50,14 @@ public partial class PinToolbarWindow : Window
         Labels.Add(More, () => Text("S.Pin.More"));
         Labels.Add(CloseButton, () => Text(CloseKey(PinCloseSource.Toolbar)));
         More.MouseLeave += (_, _) => _ignoreMore = false;
+        MouseLeave += (_, _) =>
+        {
+            if (!_deferCloseButton) return;
+            _deferCloseButton = false;
+            Follow();
+        };
+        CloseButton.PreviewKeyDown += IgnoreRepeatedClose;
+        MenuClose.PreviewKeyDown += IgnoreRepeatedClose;
     }
 
     private static string Text(string key) => LocalizationService.Get(key);
@@ -79,6 +93,7 @@ public partial class PinToolbarWindow : Window
         }
         CloseMenu();
         CancelConfirmation();
+        _deferCloseButton = false;
         Labels.Hide();
 
         // Remain in the realtime session's exclusion list. Adding/removing an HWND invalidates
@@ -95,6 +110,18 @@ public partial class PinToolbarWindow : Window
         }
     }
 
+    private static void IgnoreRepeatedClose(object sender, KeyEventArgs e)
+    {
+        if (e.IsRepeat && e.Key is Key.Enter or Key.Space) e.Handled = true;
+    }
+
+    // Growing the compact bar under a stationary pointer must not replace More with Close.
+    internal void BeforeWheelZoom(Point pointer)
+    {
+        if (!CloseButton.IsVisible && Opacity > 0 && ScreenGeometry.PhysicalBounds(this).Contains(pointer))
+            _deferCloseButton = true;
+    }
+
     internal void Follow()
     {
         if (!IsVisible) return;
@@ -105,10 +132,11 @@ public partial class PinToolbarWindow : Window
 
         Compare.Visibility = VisibleIf(full && _pin.HasTranslation);
         Copy.Visibility = VisibleIf(full);
-        CloseButton.Visibility = VisibleIf(close);
-        MenuCompare.Visibility = VisibleIf(!full && _pin.HasTranslation);
-        MenuCopy.Visibility = VisibleIf(!full);
+        CloseButton.Visibility = VisibleIf(close && !_deferCloseButton);
+        UpdateMenuActions();
 
+        // Visibility changes invalidate the inner panel before they reach the outer border.
+        if (!Bar.Child.IsMeasureValid) Bar.InvalidateMeasure();
         Bar.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         int width = Math.Min(image.Width, (int)Math.Round(Bar.DesiredSize.Width * dpi * scale));
         int height = Math.Min(image.Height, (int)Math.Round(Bar.DesiredSize.Height * dpi * scale));
@@ -117,6 +145,15 @@ public partial class PinToolbarWindow : Window
         int top = Math.Min(image.Bottom - height, image.Top + gap);
         ScreenGeometry.SetPhysicalBounds(this, new Rectangle(left, top, width, height));
         Refresh();
+    }
+
+    private void UpdateMenuActions()
+    {
+        // Changing the height above a bottom-aligned edge would move the slider during a drag.
+        if (ZoomLevel.IsMouseCaptureWithin) return;
+        bool compact = Copy.Visibility == Visibility.Collapsed;
+        MenuCompare.Visibility = VisibleIf(compact && _pin.HasTranslation);
+        MenuCopy.Visibility = VisibleIf(compact);
     }
 
     private static Visibility VisibleIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -137,9 +174,7 @@ public partial class PinToolbarWindow : Window
             ZoomLevel.Minimum = Math.Min(PinLayout.MinScale, _pin.MaxScale) * 100;
             ZoomLevel.Maximum = _pin.MaxScale * 100;
             ZoomLevel.Value = _pin.Scale * 100;
-            Percent.Content = SizeText;
-            Minus.IsEnabled = ZoomLevel.Value > ZoomLevel.Minimum;
-            Plus.IsEnabled = ZoomLevel.Value < ZoomLevel.Maximum;
+            ZoomText.Text = SizeText;
             OpacityLevel.Value = _pin.Opacity * 100;
             OpacityText.Text = AlphaText;
         }
@@ -185,10 +220,34 @@ public partial class PinToolbarWindow : Window
         CancelConfirmation();
         Labels.Hide();
         Refresh();
-        Panel.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-        Options.HorizontalOffset = Bar.ActualWidth - Panel.DesiredSize.Width;
+        _menuAnchor = ScreenGeometry.PhysicalBounds(this);
+        // Let wrapped labels and the extra row scroll on short, high-DPI displays.
+        var centre = PinLayout.Centre(_menuAnchor);
+        var work = Screen.FromPoint(centre).WorkingArea;
+        double dpi = ScreenGeometry.ScaleAt(centre.X, centre.Y);
+        Options.MaxWidth = Math.Floor(work.Width / dpi);
+        Options.MaxHeight = Math.Floor(work.Height / dpi);
+        MenuScroll.ScrollToTop();
+        // Hovering over a pass-through picture leaves the application underneath active.
+        // Only an explicit request for the menu should transfer keyboard input to the picture.
+        if (!_pin.IsActive) _pin.Activate();
         Options.IsOpen = true;
     }
+
+    private CustomPopupPlacement[] PlaceMenu(System.Windows.Size popup, System.Windows.Size target, System.Windows.Point offset)
+    {
+        // Popup supplies the transformed sizes in screen pixels. The target is the unscaled
+        // host, so even a picture smaller than its toolbar gets a full-size menu.
+        var centre = PinLayout.Centre(_menuAnchor);
+        var work = Screen.FromPoint(centre).WorkingArea;
+        var size = new System.Drawing.Size((int)Math.Ceiling(popup.Width), (int)Math.Ceiling(popup.Height));
+        var origin = PinLayout.Menu(_menuAnchor, work, size, ScreenGeometry.ScaleAt(centre.X, centre.Y));
+        var bar = ScreenGeometry.PhysicalBounds(this);
+        return [new CustomPopupPlacement(new System.Windows.Point(origin.X - bar.Left, origin.Y - bar.Top),
+            PopupPrimaryAxis.None)];
+    }
+
+    private void Options_Opened(object? sender, EventArgs e) => ZoomLevel.Focus();
 
     internal bool CloseMenu()
     {
@@ -205,7 +264,17 @@ public partial class PinToolbarWindow : Window
 
     private void Panel_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) e.Handled = CloseMenu();
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = CloseMenu();
+            More.Focus();
+        }
+        else if (ZoomLevel.IsKeyboardFocused && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift
+                 && e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus)
+        {
+            _pin.Zoom(e.Key is Key.Add or Key.OemPlus ? _pin.Scale * 1.1 : _pin.Scale / 1.1);
+            e.Handled = true;
+        }
     }
 
     private void ZoomLevel_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -217,9 +286,6 @@ public partial class PinToolbarWindow : Window
     {
         if (!_syncing && IsLoaded) _pin.SetOpacity(e.NewValue / 100);
     }
-
-    private void Smaller_Click(object sender, RoutedEventArgs e) => _pin.Zoom(_pin.Scale / 1.1);
-    private void Larger_Click(object sender, RoutedEventArgs e) => _pin.Zoom(_pin.Scale * 1.1);
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
@@ -233,15 +299,12 @@ public partial class PinToolbarWindow : Window
         _pin.ResetPosition();
     }
 
-    private void Pass_Click(object sender, RoutedEventArgs e)
-    {
+    private void Pass_Click(object sender, RoutedEventArgs e) =>
         _pin.SetPassThrough(Pass.IsChecked == true);
-        CloseMenu();
-    }
 
     private void Protect_Click(object sender, RoutedEventArgs e)
     {
-        _pin.Guard.Enabled = Protect.IsChecked == true;
+        _pin.SetProtection(Protect.IsChecked == true);
         CancelConfirmation();
     }
 
@@ -272,7 +335,10 @@ public partial class PinToolbarWindow : Window
         CloseButton.SetResourceReference(ForegroundProperty,
             pending == PinCloseSource.Toolbar ? "AppError" : "AppTextSecondary");
         MenuClose.SetResourceReference(ContentControl.ContentProperty, CloseKey(PinCloseSource.Menu));
-        MenuClose.SetResourceReference(ForegroundProperty, "AppError");
+        bool confirming = pending == PinCloseSource.Menu;
+        MenuClose.SetResourceReference(ForegroundProperty, confirming ? "AppAccentFg" : "AppError");
+        if (confirming) MenuClose.SetResourceReference(BackgroundProperty, "AppError");
+        else MenuClose.ClearValue(BackgroundProperty);
         MenuClose.SetResourceReference(ToolTipProperty, _pin.Guard.Enabled ? "S.Pin.ProtectHint" : "S.Pin.CloseHint");
     }
 

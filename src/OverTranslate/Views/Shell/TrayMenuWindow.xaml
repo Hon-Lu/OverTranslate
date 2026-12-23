@@ -97,6 +97,24 @@
                     </StackPanel>
                 </Button>
 
+                <Button x:Name="ClosePinsBtn"
+                        Style="{StaticResource TrayMenuItem}" Visibility="Collapsed"
+                        AutomationProperties.Name="{DynamicResource S.Pin.ClosePictures}">
+                    <DockPanel VerticalAlignment="Center">
+                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   Text="&#xEB9F;" FontSize="14" Width="22" VerticalAlignment="Center"/>
+                        <Path DockPanel.Dock="Right" Data="M 0,0 L 4,4 0,8" StrokeThickness="1.25"
+                              Stroke="{DynamicResource AppTextSecondary}" Margin="9,0,1,0" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" CornerRadius="5" MinWidth="20" Height="20"
+                                Background="{DynamicResource AppAccentSubtle}">
+                            <TextBlock x:Name="PinCount" Foreground="{DynamicResource AppAccent}" FontSize="12"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource S.Pin.ClosePictures}" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    </DockPanel>
+                </Button>
+
                 <!-- 設定 -->
                 <Button x:Name="SettingsBtn"
                         Style="{StaticResource TrayMenuItem}"
