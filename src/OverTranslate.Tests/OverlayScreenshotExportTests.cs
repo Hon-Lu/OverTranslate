@@ -3,6 +3,8 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OverTranslate.Views.Capture;
 using OverTranslate.Views.Overlay;
 using Xunit;
 
@@ -49,6 +51,37 @@ public class OverlayScreenshotExportTests
             Assert.Equal(new byte[] { 0, 255, 0, 255 }, pixels.Skip((15 * 100 + 45) * 4).Take(4).ToArray());
             Assert.Equal(Visibility.Visible, debug.Visibility);
             Assert.Single(debug.Children.Cast<UIElement>());
+
+            var background = new RenderTargetBitmap(100, 100, 96, 96, PixelFormats.Pbgra32);
+            background.Freeze();
+            byte[] Pixel(BitmapSource image, int x)
+            {
+                var value = new byte[4];
+                image.CopyPixels(new Int32Rect(x, 15, 1, 1), value, 4, 0);
+                return value;
+            }
+
+            foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed })
+            {
+                Layer("BubbleBackgroundCanvas").Visibility = Layer("BubbleTextCanvas").Visibility = visibility;
+                var pair = SelectionSnapshot.Create(background, window, screen.Left, screen.Top, keepBoth: true);
+                Assert.NotNull(pair.Translation);
+                Assert.True(pair.Original.IsFrozen && pair.Translation.IsFrozen);
+                Assert.Equal(visibility == Visibility.Visible, pair.ShowTranslation);
+                Assert.Equal(new byte[4], Pixel(pair.Original, 15));
+                Assert.Equal(new byte[] { 0, 0, 255, 255 }, Pixel(pair.Translation, 15));
+                Assert.Equal(new byte[] { 0, 255, 0, 255 }, Pixel(pair.Original, 45));
+                Assert.Equal(Pixel(pair.Original, 45), Pixel(pair.Translation, 45));
+                Assert.Equal(visibility, Layer("BubbleBackgroundCanvas").Visibility);
+                Assert.Equal(visibility, Layer("BubbleTextCanvas").Visibility);
+                var copy = SelectionSnapshot.Create(background, window, screen.Left, screen.Top, keepBoth: false);
+                Assert.Null(copy.Translation);
+                Assert.Equal(Pixel(pair.Current, 15), Pixel(copy.Current, 15));
+            }
+
+            var plain = SelectionSnapshot.Create(background, null, screen.Left, screen.Top, keepBoth: true);
+            Assert.Same(background, plain.Current);
+            Assert.Null(plain.Translation);
         }
         finally { window.Close(); }
     });

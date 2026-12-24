@@ -164,6 +164,18 @@ public partial class SettingsPage : UserControl
                 s => s.CaptureEditSelectionHotkeyEnabled,
                 (s, on) => s.CaptureEditSelectionHotkeyEnabled = on),
             new HotkeyField(
+                HotkeyAction.CapturePin,
+                "S.Settings.CapturePinHotkey",
+                CapturePinHotkeyBox,
+                CapturePinElevatedNote,
+                s => s.CapturePinHotkeyDisplay,
+                s => HotkeyBindings.TriggerFor(s, HotkeyAction.CapturePin),
+                ApplyCapturePinTrigger,
+                AdvertisedInShell: false,
+                CapturePinHotkeyClearBtn,
+                s => s.CapturePinHotkeyEnabled,
+                (s, on) => s.CapturePinHotkeyEnabled = on),
+            new HotkeyField(
                 HotkeyAction.QuickLookup,
                 "S.Settings.QuickLookupHotkey",
                 QuickLookupHotkeyBox,
@@ -1571,6 +1583,22 @@ public partial class SettingsPage : UserControl
         }
     }
 
+    private static void ApplyCapturePinTrigger(AppSettings s, ShortcutTrigger trigger, string display)
+    {
+        s.CapturePinHotkeyInputKind = trigger.Kind;
+        s.CapturePinHotkeyDisplay = display;
+        if (trigger.Kind == ShortcutInputKind.Keyboard)
+        {
+            s.CapturePinHotkeyModifiers = trigger.Modifiers;
+            s.CapturePinHotkeyVirtualKey = trigger.VirtualKey;
+            s.CapturePinHotkeyGamepadButton = GamepadShortcutButton.None;
+        }
+        else if (trigger.Kind == ShortcutInputKind.Gamepad)
+        {
+            s.CapturePinHotkeyGamepadButton = trigger.GamepadButton;
+        }
+    }
+
     private static void ApplyRealtimeHideTrigger(AppSettings s, ShortcutTrigger trigger, string display)
     {
         s.RealtimeHideHotkeyInputKind = trigger.Kind;
@@ -2039,6 +2067,13 @@ public partial class SettingsPage : UserControl
         }
 
         var settings = SettingsService.Instance.Current;
+        if (settings.Capture.CopyOnCtrlC && HotkeyBindings.UsesCaptureCopy(recording.Action, trigger))
+        {
+            ShowError(LocalizationService.Get("S.Settings.CaptureCopyConflict"));
+            StopRecording();
+            return;
+        }
+
         var enabled = HotkeyBindings.Resolve(settings)
             .Where(binding => binding.Enabled)
             .Select(binding => binding.Action)

@@ -15,6 +15,7 @@ public enum HotkeyAction
     CaptureToggle,
     CaptureCopyText,
     CaptureEditSelection,
+    CapturePin,
 }
 
 /// <summary>
@@ -173,6 +174,11 @@ public static class HotkeyBindings
             settings.CaptureEditSelectionHotkeyModifiers,
             settings.CaptureEditSelectionHotkeyVirtualKey,
             settings.CaptureEditSelectionHotkeyGamepadButton),
+        HotkeyAction.CapturePin => BuildTrigger(
+            settings.CapturePinHotkeyInputKind,
+            settings.CapturePinHotkeyModifiers,
+            settings.CapturePinHotkeyVirtualKey,
+            settings.CapturePinHotkeyGamepadButton),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -189,6 +195,7 @@ public static class HotkeyBindings
         HotkeyAction.CaptureToggle => settings.CaptureToggleHotkeyDisplay,
         HotkeyAction.CaptureCopyText => settings.CaptureCopyTextHotkeyDisplay,
         HotkeyAction.CaptureEditSelection => settings.CaptureEditSelectionHotkeyDisplay,
+        HotkeyAction.CapturePin => settings.CapturePinHotkeyDisplay,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -265,6 +272,12 @@ public static class HotkeyBindings
     /// stays available. Ctrl+C+C is a different trigger — observed, never claimed — and is not
     /// affected.</para>
     /// </remarks>
+    // Capture's opt-in Ctrl+C handler consumes the first C. Sequences outside a capture
+    // session (e.g. quick lookup) are independent and must remain bindable.
+    internal static bool UsesCaptureCopy(HotkeyAction action, ShortcutTrigger trigger) =>
+        trigger.Kind == ShortcutInputKind.CtrlCC && action is HotkeyAction.CapturePin
+            or HotkeyAction.CaptureToggle or HotkeyAction.CaptureEditSelection or HotkeyAction.CaptureCopyText;
+
     public static bool IsSentByThisApplication(ShortcutTrigger trigger) =>
         trigger.Kind == ShortcutInputKind.Keyboard &&
         trigger.Modifiers == GlobalHotkey.MOD_CONTROL &&
@@ -339,6 +352,9 @@ public static class HotkeyBindings
             (HotkeyAction.CaptureEditSelection,
                 TriggerFor(settings, HotkeyAction.CaptureEditSelection),
                 settings.CaptureEditSelectionHotkeyEnabled),
+            (HotkeyAction.CapturePin,
+                TriggerFor(settings, HotkeyAction.CapturePin),
+                settings.CapturePinHotkeyEnabled),
         };
 
         var claimed = new Dictionary<ShortcutTrigger, HotkeyAction>();
@@ -350,7 +366,8 @@ public static class HotkeyBindings
 
             // A stored trigger that may not be bound is as good as not set: not registered, shown as
             // 未設定, and holding nothing. Only the stored value is ignored — nothing is rewritten.
-            var refused = stored && !IsBindable(trigger);
+            var refused = stored && (!IsBindable(trigger) ||
+                (settings.Capture.CopyOnCtrlC && UsesCaptureCopy(action, trigger)));
             var enabled = stored && !refused;
 
             // A disabled shortcut does not claim its trigger, so turning one off hands the trigger to

@@ -59,6 +59,10 @@ public partial class ToolbarWindow
             () => ResolveScreenshotHint(_hasTranslated && ToggleBtn.IsEnabled,
                 ScreenshotHasTranslation?.Invoke() ?? _bubblesVisible),
             () => SettingsService.Instance.Current.Capture.CopyOnCtrlC ? CopyShortcutKeys : null);
+        Labels.Add(PinShotBtn,
+            () => LocalizationService.Get("S.Toolbar.PinScreenshot"),
+            () => LocalizationService.Get("S.Toolbar.PinScreenshotHint"),
+            () => KeysFor(HotkeyAction.CapturePin));
         Labels.Add(OpenWindowBtn, () => LocalizationService.Get("S.Toolbar.OpenWindow"));
         Labels.Add(MoreBtn,
             () => LocalizationService.Get("S.Shell.Settings"),

@@ -20,7 +20,7 @@
          is a straight line — a faint grey rectangle around the bar that reads as a stray border. So
          the margin is at least the blur radius on every side, counted from the shadowed twin below,
          which is itself inset by 2. -->
-    <Border Margin="12,10,12,14">
+    <Viewbox x:Name="BarHost" Margin="12,10,12,14" StretchDirection="DownOnly">
         <Grid>
             <!-- The shadow rides an empty twin of the bar rather than the bar itself. An Effect makes
                  WPF rasterise the element it is set on into an intermediate surface, and ClearType
@@ -458,12 +458,11 @@
                             <Grid Style="{StaticResource ToolbarActionIcon}" Margin="0">
                               <Grid Style="{StaticResource ToolbarActionDrawing}">
                                 <Path Style="{StaticResource ToolbarActionStroke}"
-                                      Data="M3.6,3 H14.4 A1.6,1.6 0 0 1 16,4.6 V13.4 A1.6,1.6 0 0 1 14.4,15
-                                            H3.6 A1.6,1.6 0 0 1 2,13.4 V4.6 A1.6,1.6 0 0 1 3.6,3 Z"/>
+                                      Data="{StaticResource CompareFrame}"/>
                                 <Path Fill="{DynamicResource AppAccent}" Opacity="0.3"
-                                      Data="M9,3 H3.6 A1.6,1.6 0 0 0 2,4.6 V13.4 A1.6,1.6 0 0 0 3.6,15 H9 Z"/>
+                                      Data="{StaticResource CompareHalf}"/>
                                 <Path Style="{StaticResource ToolbarActionStroke}"
-                                      Data="M9,1.2 V16.8"/>
+                                      Data="{StaticResource CompareLine}"/>
                               </Grid>
                             </Grid>
                         </ToggleButton>
@@ -546,11 +545,9 @@
                                     <!-- A full-size camera keeps the body and lens legible at 18px. -->
                                     <Grid x:Name="CopyShotCamera">
                                       <Path Style="{StaticResource ToolbarActionStroke}"
-                                            Data="M3.2,5.5 H5.2 L6.5,3.2 H11.5 L12.8,5.5 H14.8
-                                                  A1.6,1.6 0 0 1 16.4,7.1 V13.8 A1.6,1.6 0 0 1 14.8,15.4
-                                                  H3.2 A1.6,1.6 0 0 1 1.6,13.8 V7.1 A1.6,1.6 0 0 1 3.2,5.5 Z"/>
+                                            Data="{StaticResource CameraBody}"/>
                                       <Path Style="{StaticResource ToolbarActionStroke}"
-                                            Data="M12,10.2 A3,3 0 1 1 6,10.2 A3,3 0 1 1 12,10.2 Z"/>
+                                            Data="{StaticResource CameraLens}"/>
                                     </Grid>
                                     <!-- The copy landing, said on the button that was pressed — see
                                          ShowScreenshotCopied. A shade heavier than the camera: a tick
@@ -563,6 +560,24 @@
                                           Data="M3.2,9.6 L7.2,13.4 L14.8,4.6"/>
                                   </Grid>
                                 </Grid>
+                        </Button>
+
+                        <Button x:Name="PinShotBtn"
+                                Style="{StaticResource ToolbarIconActionButton}"
+                                AutomationProperties.Name="{DynamicResource S.Toolbar.PinScreenshot}"
+                                Click="PinShotBtn_Click">
+                            <Grid Style="{StaticResource ToolbarActionIcon}" Margin="0">
+                                <Grid Style="{StaticResource ToolbarActionDrawing}">
+                                    <Path Style="{StaticResource ToolbarActionStroke}"
+                                          Data="M3.23,2.45 H14.77 A1.73,1.73 0 0 1 16.5,4.18 V13.82 A1.73,1.73 0 0 1 14.77,15.55
+                                                H3.23 A1.73,1.73 0 0 1 1.5,13.82 V4.18 A1.73,1.73 0 0 1 3.23,2.45 Z"/>
+                                    <Path Fill="{DynamicResource AppAccent}"
+                                          Data="F0 M7.6,6.97 H13.35 A1.12,1.12 0 0 1 14.47,8.09 V12.41 A1.12,1.12 0 0 1 13.35,13.53
+                                                H7.6 A1.12,1.12 0 0 1 6.48,12.41 V8.09 A1.12,1.12 0 0 1 7.6,6.97 Z
+                                                M7.3,12.56 L9.63,9.18 L11.51,11.46 L12.43,10.5 L13.77,12.56 Z
+                                                M11.28,8.8 A0.9,0.9 0 1 0 13.08,8.8 A0.9,0.9 0 1 0 11.28,8.8 Z"/>
+                                </Grid>
+                            </Grid>
                         </Button>
 
                         <!-- Open translation window. Named for what it opens rather than for the opening:
@@ -1027,5 +1042,5 @@
                 </StackPanel>
             </Border>
         </Grid>
-    </Border>
+    </Viewbox>
 </Window>

@@ -382,6 +382,24 @@
                                 Margin="16,0,16,10"
                                 Background="{DynamicResource AppSeparator}"/>
 
+                        <Button x:Name="ClosePinsBtn" DockPanel.Dock="Bottom" Margin="8,0,8,8"
+                                Style="{StaticResource NavActionItem}" Visibility="Collapsed"
+                                AutomationProperties.Name="{DynamicResource S.Pin.ClosePictures}">
+                            <DockPanel VerticalAlignment="Center" Width="168">
+                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           Text="&#xEB9F;" FontSize="14" Width="24" VerticalAlignment="Center"/>
+                                <Path DockPanel.Dock="Right" Data="M 0,0 L 4,4 0,8" StrokeThickness="1.25"
+                                      Stroke="{DynamicResource AppTextSecondary}" Margin="9,0,1,0" VerticalAlignment="Center"/>
+                                <Border DockPanel.Dock="Right" CornerRadius="5" MinWidth="20" Height="20"
+                                        Background="{DynamicResource AppAccentSubtle}">
+                                    <TextBlock x:Name="PinCount" Foreground="{DynamicResource AppAccent}" FontSize="12"
+                                               FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource S.Pin.ClosePictures}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            </DockPanel>
+                        </Button>
+
                         <!-- 快速工具 — the two shortcut-driven actions, above the nav list rather
                              than inside it because they perform an action instead of choosing a
                              destination, and on the shell rather than on a page so they stay
@@ -454,7 +472,9 @@
                                 Margin="16,14,16,10"
                                 Background="{DynamicResource AppSeparator}"/>
 
-                        <!-- Nav list + sliding selection indicator -->
+                        <!-- The settings sections can exceed the remaining height on short windows. -->
+                        <ScrollViewer x:Name="NavScroll" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <Grid VerticalAlignment="Top">
                             <Border x:Name="NavIndicator"
                                     Width="3" Height="18"
@@ -528,6 +548,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </Grid>
+                        </ScrollViewer>
                     </DockPanel>
                 </Border>
             </DockPanel>

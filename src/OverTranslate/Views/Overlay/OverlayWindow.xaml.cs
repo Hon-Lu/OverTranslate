@@ -385,8 +385,16 @@ public partial class OverlayWindow : Window
         }
     }
 
-    internal bool HasVisibleBubbles => BubbleBackgroundCanvas.Visibility == Visibility.Visible
-        && (BubbleBackgroundCanvas.Children.Count > 0 || BubbleTextCanvas.Children.Count > 0);
+    internal bool HasTranslationLayer =>
+        BubbleBackgroundCanvas.Children.Count > 0 || BubbleTextCanvas.Children.Count > 0;
+
+    internal bool HasVisibleBubbles => BubbleBackgroundCanvas.Visibility == Visibility.Visible && HasTranslationLayer;
+
+    internal void CommitScreenshotInk()
+    {
+        FinishText();
+        _ink.Flush();
+    }
 
     // Renders everything this window has laid over the capture — the translation bubbles and the
     // marks drawn on top of them — cropped to the given selection region (physical pixels), for the
@@ -399,14 +407,16 @@ public partial class OverlayWindow : Window
     // be kept out only as a side effect of the bubble canvases being empty while it showed — which
     // stopped being true the moment a mark could exist before any translation had run.
     public System.Windows.Media.Imaging.BitmapSource? RenderOverlayForSelection(
-        double selPhysLeft, double selPhysTop, int selPhysWidth, int selPhysHeight)
+        double selPhysLeft, double selPhysTop, int selPhysWidth, int selPhysHeight,
+        bool? includeTranslation = null)
     {
         if (!_isLoaded) return null;
+        bool drawBubbles = (includeTranslation ?? HasVisibleBubbles) && HasTranslationLayer;
 
         // Debug boxes are on-screen inspection aids, not exported content. Marks still count:
         // someone can draw before translation, or copy the original with their own annotations.
         bool hasMarks = AnnotationCanvas.Children.Count > 0 || HasInk;
-        if (!HasVisibleBubbles && !hasMarks) return null;
+        if (!drawBubbles && !hasMarks) return null;
 
         int fullW = Math.Max(1, _physBounds.Width);
         int fullH = Math.Max(1, _physBounds.Height);
@@ -415,10 +425,26 @@ public partial class OverlayWindow : Window
         // bitmap at the same origin, and the calls compose in the order the layers are stacked.
         var full = new System.Windows.Media.Imaging.RenderTargetBitmap(
             fullW, fullH, 96 * _dpiX, 96 * _dpiY, System.Windows.Media.PixelFormats.Pbgra32);
-        full.Render(BubbleBackgroundCanvas);
-
-        // Deliberately omit DebugCanvas without hiding it in the live window.
-        full.Render(BubbleTextCanvas);
+        if (drawBubbles)
+        {
+            // The user may have switched to the original before pinning. Render the hidden
+            // canvases synchronously without changing the toolbar state or exhibiting a frame.
+            var visibility = BubbleBackgroundCanvas.Visibility;
+            try
+            {
+                if (visibility != Visibility.Visible)
+                {
+                    BubbleBackgroundCanvas.Visibility = BubbleTextCanvas.Visibility = Visibility.Visible;
+                    UpdateLayout();
+                }
+                full.Render(BubbleBackgroundCanvas);
+                full.Render(BubbleTextCanvas);
+            }
+            finally
+            {
+                BubbleBackgroundCanvas.Visibility = BubbleTextCanvas.Visibility = visibility;
+            }
+        }
 
         // Drawn here rather than left to a canvas, because the finished marks are shown by the
         // capture window and are not in this window's tree at all — see InkLayer. Clipped to the box

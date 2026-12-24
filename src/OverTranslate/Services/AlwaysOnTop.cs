@@ -75,12 +75,17 @@ internal static class AlwaysOnTop
     /// </remarks>
     public static void ReassertToolTips(Window window)
     {
+        foreach (var popup in OpenToolTips(window)) Reassert(popup.Handle);
+    }
+
+    internal static IEnumerable<HwndSource> OpenToolTips(Visual ancestor)
+    {
         foreach (PresentationSource source in PresentationSource.CurrentSources)
         {
             if (source is HwndSource { RootVisual: { } root } popup && root is not Window
                 && FindToolTip(root) is { IsOpen: true, PlacementTarget: { } target }
-                && window.IsAncestorOf(target))
-                Reassert(popup.Handle);
+                && ancestor.IsAncestorOf(target))
+                yield return popup;
         }
     }
 

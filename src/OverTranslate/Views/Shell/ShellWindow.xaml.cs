@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using OverTranslate.Services;
+using OverTranslate.Views.Pin;
 using OverTranslate.Views.Realtime;
 using OverTranslate.Views.Settings;
 using OverTranslate.Views.Translation;
@@ -134,6 +135,7 @@ public partial class ShellWindow : Window
     {
         InitializeComponent();
 
+        PinListWindow.Attach(this, ClosePinsBtn, PinCount);
         BrandIcon.Source = AppIconService.CreateMainIcon();
         var compactIcon = AppIconService.CreateCompactIcon();
         Icon = compactIcon;

@@ -20,6 +20,36 @@ public class TrayMenuWindowTests
         StringsParityTests.ProjectDirectory(), "Views", "Shell", file));
 
     [Fact]
+    public void Only_the_shell_offers_the_desktop_picture_list()
+    {
+        Assert.DoesNotContain("S.Pin.ClosePictures", Source("TrayMenuWindow.xaml"));
+        Assert.DoesNotContain("PinListWindow", Source("TrayMenuWindow.xaml.cs"));
+        Assert.Contains("S.Pin.ClosePictures", Source("ShellWindow.xaml"));
+        Assert.Contains("PinListWindow.Attach(this, ClosePinsBtn, PinCount)", Source("ShellWindow.xaml.cs"));
+    }
+
+    [Fact]
+    public void Realtime_only_adds_the_control_bar_to_the_tray_actions()
+    {
+        OnUiThread(() =>
+        {
+            var menu = new TrayMenuWindow();
+            try
+            {
+                var panel = Assert.IsType<StackPanel>(menu.OpenWindowBtn.Parent);
+                Button[] Actions() => panel.Children.OfType<Button>()
+                    .Where(b => b.Visibility == System.Windows.Visibility.Visible).ToArray();
+
+                menu.SetRealtimeRunning(false);
+                Assert.Equal(new[] { menu.OpenWindowBtn, menu.SettingsBtn, menu.ExitBtn }, Actions());
+                menu.SetRealtimeRunning(true);
+                Assert.Equal(new[] { menu.OpenWindowBtn, menu.ShowBarBtn, menu.SettingsBtn, menu.ExitBtn }, Actions());
+            }
+            finally { menu.Close(); }
+        });
+    }
+
+    [Fact]
     public void The_menu_uses_the_pointer_monitor_and_physical_pixels()
     {
         var source = Source("TrayMenuWindow.xaml.cs");

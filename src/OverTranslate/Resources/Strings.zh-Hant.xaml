@@ -36,6 +36,8 @@
     <sys:String x:Key="S.Window.ScreenCapture">截圖翻譯 · 區域框選</sys:String>
     <sys:String x:Key="S.Window.Overlay">截圖翻譯 · 譯文</sys:String>
     <sys:String x:Key="S.Window.Toolbar">截圖翻譯 · 工具列</sys:String>
+    <sys:String x:Key="S.Window.Pin">桌面貼圖</sys:String>
+    <sys:String x:Key="S.Window.PinBar">貼圖工具列</sys:String>
     <sys:String x:Key="S.Window.AnnotationPanel">截圖翻譯 · 標記工具</sys:String>
     <sys:String x:Key="S.Window.AnnotationTextEditor">截圖翻譯 · 標記文字編輯</sys:String>
     <sys:String x:Key="S.Window.QuickLookup">取詞翻譯</sys:String>
@@ -270,6 +272,7 @@
     <sys:String x:Key="S.Annotate.Small">小</sys:String>
     <sys:String x:Key="S.Annotate.Large">大</sys:String>
     <sys:String x:Key="S.Toolbar.Screenshot">截圖</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshot">桌面貼圖</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindow">翻譯視窗</sys:String>
     <sys:String x:Key="S.Toolbar.OpenWindowHint">在視窗中開啟這次的翻譯結果</sys:String>
     <sys:String x:Key="S.Toolbar.ShowSourceHint">暫時拿掉譯文，看回框選範圍原本的畫面</sys:String>
@@ -279,6 +282,35 @@
     <sys:String x:Key="S.Toolbar.ScreenshotHint">將框選畫面複製到剪貼簿</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotTranslationHint" xml:space="preserve">將含有譯文的畫面複製到剪貼簿。&#x0A;若要截取原圖，請先按「{0}」。</sys:String>
     <sys:String x:Key="S.Toolbar.ScreenshotSourceHint">將原文畫面複製到剪貼簿</sys:String>
+    <sys:String x:Key="S.Toolbar.PinScreenshotHint">將截圖固定在最上層，方便對照</sys:String>
+    <sys:String x:Key="S.Pin.CopyImage">複製圖片</sys:String>
+    <sys:String x:Key="S.Pin.ResetSize">還原大小</sys:String>
+    <sys:String x:Key="S.Pin.Close">關閉貼圖</sys:String>
+    <sys:String x:Key="S.Pin.ClosePictures">關閉貼圖</sys:String>
+    <sys:String x:Key="S.Pin.ListItem">貼圖 {0}</sys:String>
+    <sys:String x:Key="S.Pin.CloseItem">關閉貼圖 {0}</sys:String>
+    <sys:String x:Key="S.Pin.DismissList">收起清單</sys:String>
+    <sys:String x:Key="S.Pin.More">貼圖選項</sys:String>
+    <sys:String x:Key="S.Pin.Size">縮放</sys:String>
+    <sys:String x:Key="S.Pin.Smaller">縮小</sys:String>
+    <sys:String x:Key="S.Pin.Larger">放大</sys:String>
+    <sys:String x:Key="S.Pin.Opacity">不透明度</sys:String>
+    <sys:String x:Key="S.Pin.SizeHint">在圖片上捲動滾輪縮放，按兩下還原大小。</sys:String>
+    <sys:String x:Key="S.Pin.OpacityHint">在圖片上用 Ctrl＋滾輪調整（20%～100%）。</sys:String>
+    <sys:String x:Key="S.Pin.Through">點擊穿透</sys:String>
+    <sys:String x:Key="S.Pin.ThroughHint">點擊會傳給下方視窗。滑鼠移到圖片上，仍可用工具列解除穿透。</sys:String>
+    <sys:String x:Key="S.Pin.Protect">防止誤關</sys:String>
+    <sys:String x:Key="S.Pin.ProtectHint">在貼圖上需於 3 秒內再按一次相同的關閉按鈕。從清單可直接關閉。</sys:String>
+    <sys:String x:Key="S.Pin.Confirm">再按一次關閉</sys:String>
+    <sys:String x:Key="S.Pin.Center">置中並重設</sys:String>
+    <sys:String x:Key="S.Pin.CenterHint">拖曳圖片可移動。重設會置中、還原大小和不透明度，並解除點擊穿透。</sys:String>
+    <sys:String x:Key="S.Pin.CloseHint">點選圖片後，按 Esc 也能關閉。</sys:String>
+    <sys:String x:Key="S.Pin.CopyFailed">複製失敗，請重試</sys:String>
+    <sys:String x:Key="S.Pin.Failed">無法建立桌面貼圖</sys:String>
+    <sys:String x:Key="S.Pin.Limit">桌面上最多可放 5 張貼圖。請先關閉一張。</sys:String>
+    <sys:String x:Key="S.Pin.TooSmall">最小尺寸為 {0} × {1} 像素。</sys:String>
+    <sys:String x:Key="S.Pin.TooLarge">貼圖占用的記憶體已達上限。請縮小範圍或關閉其他貼圖。</sys:String>
+    <sys:String x:Key="S.Pin.Retry">請重新框選後再試。</sys:String>
     <sys:String x:Key="S.Toolbar.SettingsHint">自動翻譯、截圖後自動關閉、儲存截圖等設定</sys:String>
     <sys:String x:Key="S.Toolbar.Swap">對調原文與譯文語言</sys:String>
     <sys:String x:Key="S.Toolbar.Close">結束截圖翻譯</sys:String>
@@ -733,6 +765,9 @@
     <sys:String x:Key="S.Settings.CaptureCopyTextHotkeyNote">僅在截圖翻譯結果顯示時有效，複製目前顯示的譯文或原文。</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkey">編輯框選範圍</sys:String>
     <sys:String x:Key="S.Settings.CaptureEditSelectionHotkeyNote">僅在截圖翻譯結果顯示時有效，重新調整框選範圍。</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkey">桌面貼圖</sys:String>
+    <sys:String x:Key="S.Settings.CapturePinHotkeyNote">僅在截圖翻譯結果顯示時有效，將截圖固定在最上層，方便對照。</sys:String>
+    <sys:String x:Key="S.Settings.CaptureCopyConflict">「Ctrl+C 複製截圖」和截圖工具列的 Ctrl+C+C 快捷鍵只能啟用其中一個。</sys:String>
     <!-- [[…]] 內的字會以主題色強調，見 Views/Controls/HighlightedText。兩種語言的標記數量必須一致，
          StringsParityTests 會擋。 -->
     <sys:String x:Key="S.Settings.WindowHotkey">開啟翻譯視窗</sys:String>

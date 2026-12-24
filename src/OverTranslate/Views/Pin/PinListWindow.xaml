@@ -1,0 +1,112 @@
+<Window x:Class="OverTranslate.Views.Pin.PinListWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource S.Pin.ClosePictures}"
+        FlowDirection="{DynamicResource InterfaceFlowDirection}"
+        FontFamily="{DynamicResource AppFont}" FontSize="13"
+        Foreground="{DynamicResource AppTextPrimary}"
+        Background="Transparent" AllowsTransparency="True" WindowStyle="None"
+        ResizeMode="NoResize" SizeToContent="Height"
+        Topmost="True" ShowInTaskbar="False" Left="-9999" Top="-9999"
+        UseLayoutRounding="True" KeyboardNavigation.TabNavigation="Cycle"
+        KeyboardNavigation.DirectionalNavigation="Cycle"
+        PreviewKeyDown="OnPreviewKey" PreviewMouseDown="OnPreviewMouse">
+    <Window.Resources>
+        <!-- Keep keyboard focus visible without leaving a ring after a mouse click. -->
+        <Style x:Key="ButtonFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Background="{DynamicResource AppTextPrimary}" Opacity="0.16"
+                                CornerRadius="6" IsHitTestVisible="False"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocus}"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextSecondary}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource AppButtonPressedBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{DynamicResource AppCardBg}" BorderBrush="{DynamicResource AppBorder}"
+            BorderThickness="1" CornerRadius="10" Padding="6">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="8,0,0,3">
+                <Button x:Name="DismissBtn" DockPanel.Dock="Right" Style="{StaticResource CloseButton}"
+                        Click="Dismiss_Click" ToolTip="{DynamicResource S.Pin.DismissList}"
+                        AutomationProperties.Name="{DynamicResource S.Pin.DismissList}">
+                    <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" StrokeThickness="1.4"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+                <TextBlock x:Name="CountText" DockPanel.Dock="Right" Margin="6,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppTextSecondary}"/>
+                <TextBlock Text="{DynamicResource S.Pin.ClosePictures}" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <ItemsControl x:Name="Rows" Focusable="False" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid MinHeight="54" Margin="6,0,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="58"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Height="40" CornerRadius="4" ClipToBounds="True"
+                                        Background="{DynamicResource AppButtonHoverBg}">
+                                    <Image Source="{Binding Picture}" Stretch="Uniform" FlowDirection="LeftToRight"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="10,3,4,3" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <WrapPanel Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding Size}" FlowDirection="LeftToRight" FontSize="12"
+                                                   Foreground="{DynamicResource AppTextSecondary}"/>
+                                        <TextBlock Visibility="{Binding Through}" ToolTip="{DynamicResource S.Pin.Through}"
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7C9;"
+                                                   Margin="6,0,0,0" Foreground="{DynamicResource AppAccent}"/>
+                                        <TextBlock Visibility="{Binding Protected}" ToolTip="{DynamicResource S.Pin.Protect}"
+                                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEA18;"
+                                                   Margin="6,0,0,0" Foreground="{DynamicResource AppAccent}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <Button Grid.Column="2" Style="{StaticResource CloseButton}" Click="ClosePicture_Click"
+                                        AutomationProperties.AutomationId="ClosePicture" ToolTip="{Binding CloseLabel}"
+                                        AutomationProperties.Name="{Binding CloseLabel}" AutomationProperties.HelpText="{Binding Details}">
+                                    <!-- Same 16-unit bin as RealtimeFramingCard's FramingDeleteGlyph. -->
+                                    <Path Width="16" Height="16" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M3,4.5 H13 M6.5,4.5 V3 H9.5 V4.5 M4.5,4.5 L5.1,13 H10.9 L11.5,4.5 M6.8,7 V11 M9.2,7 V11"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>

@@ -15,6 +15,9 @@ public interface ICaptureToolbarButtons
 
     /// <summary>編輯框選範圍, the half beside 重新翻譯.</summary>
     void RequestEditSelection();
+
+    /// <summary>貼圖: pin the selection on the desktop.</summary>
+    void RequestPinScreenshot();
 }
 
 /// <summary>
@@ -42,6 +45,9 @@ public static class CaptureToolbarShortcuts
                 return true;
             case HotkeyAction.CaptureEditSelection:
                 toolbar.RequestEditSelection();
+                return true;
+            case HotkeyAction.CapturePin:
+                toolbar.RequestPinScreenshot();
                 return true;
             default:
                 return false;
