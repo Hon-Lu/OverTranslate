@@ -4,7 +4,6 @@ using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using OverTranslate.Layout;
 using OverTranslate.Services;
-using OverTranslate.Views.Pin;
 using Button = System.Windows.Controls.Button;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
@@ -28,8 +27,6 @@ public partial class TrayMenuWindow : Window
     {
         InitializeComponent();
         _cursorPhys = System.Windows.Forms.Cursor.Position;
-        PinListWindow.Attach(this, ClosePinsBtn, PinCount, Dismiss);
-        SizeChanged += (_, _) => { if (IsLoaded) PositionWindow(); };
 
         // Start off-screen; Loaded repositions after ActualWidth/Height are measured
         Left = -9999;

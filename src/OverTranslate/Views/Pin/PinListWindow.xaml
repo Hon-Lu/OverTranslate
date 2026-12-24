@@ -12,7 +12,19 @@
         KeyboardNavigation.DirectionalNavigation="Cycle"
         PreviewKeyDown="OnPreviewKey" PreviewMouseDown="OnPreviewMouse">
     <Window.Resources>
+        <!-- Keep keyboard focus visible without leaving a ring after a mouse click. -->
+        <Style x:Key="ButtonFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Background="{DynamicResource AppTextPrimary}" Opacity="0.16"
+                                CornerRadius="6" IsHitTestVisible="False"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocus}"/>
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -20,18 +32,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Hit" Background="Transparent" BorderThickness="1" CornerRadius="6">
-                            <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" StrokeThickness="1.4"
-                                  Stroke="{TemplateBinding Foreground}" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"/>
+                        <Border x:Name="Hit" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Hit" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource AppAccent}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Hit" Property="Background" Value="{DynamicResource AppButtonPressedBg}"/>
@@ -49,7 +56,10 @@
             <DockPanel DockPanel.Dock="Top" Margin="8,0,0,3">
                 <Button x:Name="DismissBtn" DockPanel.Dock="Right" Style="{StaticResource CloseButton}"
                         Click="Dismiss_Click" ToolTip="{DynamicResource S.Pin.DismissList}"
-                        AutomationProperties.Name="{DynamicResource S.Pin.DismissList}"/>
+                        AutomationProperties.Name="{DynamicResource S.Pin.DismissList}">
+                    <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" StrokeThickness="1.4"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
                 <TextBlock x:Name="CountText" DockPanel.Dock="Right" Margin="6,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource AppTextSecondary}"/>
                 <TextBlock Text="{DynamicResource S.Pin.ClosePictures}" VerticalAlignment="Center"
@@ -85,7 +95,13 @@
                                 </StackPanel>
                                 <Button Grid.Column="2" Style="{StaticResource CloseButton}" Click="ClosePicture_Click"
                                         AutomationProperties.AutomationId="ClosePicture" ToolTip="{Binding CloseLabel}"
-                                        AutomationProperties.Name="{Binding CloseLabel}" AutomationProperties.HelpText="{Binding Details}"/>
+                                        AutomationProperties.Name="{Binding CloseLabel}" AutomationProperties.HelpText="{Binding Details}">
+                                    <!-- Same 16-unit bin as RealtimeFramingCard's FramingDeleteGlyph. -->
+                                    <Path Width="16" Height="16" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M3,4.5 H13 M6.5,4.5 V3 H9.5 V4.5 M4.5,4.5 L5.1,13 H10.9 L11.5,4.5 M6.8,7 V11 M9.2,7 V11"/>
+                                </Button>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

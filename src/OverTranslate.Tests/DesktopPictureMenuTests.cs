@@ -83,7 +83,23 @@ public class DesktopPictureMenuTests
                 var action = actions[^1];
                 Assert.Equal("ClosePicture", AutomationProperties.GetAutomationId(action));
                 Assert.Equal(Name("S.Pin.CloseItem"), AutomationProperties.GetName(action));
-                Assert.True(action.IsTabStop);
+                Assert.Equal(Name("S.Pin.CloseItem"), action.ToolTip);
+                foreach (var button in new[] { list.DismissBtn, action })
+                {
+                    Assert.True(button.Focusable && button.IsTabStop);
+                    var hit = Assert.Single(Descendants<Border>(button));
+                    Assert.Equal(new Thickness(0), hit.BorderThickness);
+                    var focus = new Control { Style = button.FocusVisualStyle };
+                    var fill = Assert.IsType<Border>(focus.Template.LoadContent());
+                    Assert.Equal(new Thickness(0), fill.BorderThickness);
+                    Assert.InRange(fill.Opacity, .01, .99);
+                }
+                var dismiss = Assert.Single(Descendants<System.Windows.Shapes.Path>(list.DismissBtn));
+                var delete = Assert.Single(Descendants<System.Windows.Shapes.Path>(action));
+                Assert.NotEqual(dismiss.Data.ToString(), delete.Data.ToString());
+                var ink = delete.TransformToAncestor(action).TransformBounds(delete.Data.Bounds);
+                Assert.InRange(Math.Abs(ink.Left + ink.Width / 2 - action.ActualWidth / 2) * dpi, 0, 1);
+                Assert.InRange(Math.Abs(ink.Top + ink.Height / 2 - action.ActualHeight / 2) * dpi, 0, 1);
                 var bounds = action.TransformToAncestor(surface).TransformBounds(new Rect(action.RenderSize));
                 Assert.True(bounds.Width >= 31 && bounds.Height >= 31);
                 Assert.Equal(language == "ar", bounds.Left < body.ActualWidth / 2);

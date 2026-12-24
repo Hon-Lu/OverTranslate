@@ -12,7 +12,7 @@ using Size = System.Drawing.Size;
 
 namespace OverTranslate.Views.Pin;
 
-/// <summary>The shell and the tray both open this transient, per-picture close list.</summary>
+/// <summary>The shell's transient, per-picture close list.</summary>
 public partial class PinListWindow : Window
 {
     private readonly PinBoard _board;
@@ -21,7 +21,7 @@ public partial class PinListWindow : Window
     private (int Time, Point Location)? _press;
     private (int Time, Point Location, Rectangle Button)? _lastClose;
 
-    internal static void Attach(Window host, Button entry, TextBlock count, Action? dismissTray = null)
+    internal static void Attach(Window host, Button entry, TextBlock count)
     {
         if (System.Windows.Application.Current?.MainWindow is not MainWindow main) return;
         var board = main.Pins;
@@ -37,10 +37,7 @@ public partial class PinListWindow : Window
         entry.Click += (_, _) =>
         {
             if (board.Pictures.Count == 0 || !entry.IsVisible) return;
-            var anchor = ScreenBounds(entry);
-            dismissTray?.Invoke();
-            var list = new PinListWindow(board, anchor);
-            if (dismissTray == null) list.Owner = host;
+            var list = new PinListWindow(board, ScreenBounds(entry)) { Owner = host };
             list.Show();
         };
     }
