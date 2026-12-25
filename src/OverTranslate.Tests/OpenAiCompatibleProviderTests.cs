@@ -48,19 +48,24 @@ public class OpenAiCompatibleProviderTests
     /// The interface language lives in the one shared settings instance, so a test that set it and
     /// walked away would decide the answer for whichever test ran next.
     /// </remarks>
+    private sealed class InterfaceLanguageScope : IDisposable
+    {
+        private readonly AppSettings _settings = SettingsService.Instance.Current;
+        private readonly string _original;
+
+        public InterfaceLanguageScope(string language)
+        {
+            _original = _settings.UiLanguage;
+            _settings.UiLanguage = language;
+        }
+
+        public void Dispose() => _settings.UiLanguage = _original;
+    }
+
     private static void WithInterfaceLanguage(string language, Action assert)
     {
-        var settings = SettingsService.Instance.Current;
-        var original = settings.UiLanguage;
-        try
-        {
-            settings.UiLanguage = language;
-            assert();
-        }
-        finally
-        {
-            settings.UiLanguage = original;
-        }
+        using var scope = new InterfaceLanguageScope(language);
+        assert();
     }
 
     /// <summary>
@@ -501,9 +506,13 @@ public class OpenAiCompatibleProviderTests
     }
 
     /// <summary>The context reaches the request.</summary>
-    [Fact]
-    public async Task TranslateAsync_PassesTheContextOn()
+    [Theory]
+    [InlineData(LocalizationService.TraditionalChinese, "日文：", "繁體中文：")]
+    [InlineData(LocalizationService.English, "Japanese: ", "Traditional Chinese: ")]
+    public async Task TranslateAsync_PassesTheContextOn(
+        string language, string sourceLabel, string targetLabel)
     {
+        using var scope = new InterfaceLanguageScope(language);
         var server = new OpenAiFakeServer();
         using var http = new HttpClient(server);
         var provider = new OpenAiCompatibleProvider(
@@ -518,8 +527,8 @@ public class OpenAiCompatibleProviderTests
         Assert.Equal(2, server.Requests.Count);
         Assert.All(server.Requests, request =>
         {
-            Assert.Contains("日文：前\n繁體中文：之前\n", request.Message);
-            Assert.Contains("日文：旁\n繁體中文：旁邊\n", request.Message);
+            Assert.Contains($"{sourceLabel}前\n{targetLabel}之前\n", request.Message);
+            Assert.Contains($"{sourceLabel}旁\n{targetLabel}旁邊\n", request.Message);
         });
     }
 
@@ -1126,9 +1135,13 @@ public class OpenAiCompatibleProviderTests
     /// A template with <c>{context}</c> carries the history and then the lines on screen the caller
     /// gave already translated; a line not translated yet is not context.
     /// </summary>
-    [Fact]
-    public async Task OwnTemplate_WithContextCarriesWhatIsTranslated()
+    [Theory]
+    [InlineData(LocalizationService.TraditionalChinese, "日文：", "繁體中文：")]
+    [InlineData(LocalizationService.English, "Japanese: ", "Traditional Chinese: ")]
+    public async Task OwnTemplate_WithContextCarriesWhatIsTranslated(
+        string language, string sourceLabel, string targetLabel)
     {
+        using var scope = new InterfaceLanguageScope(language);
         var server = new OpenAiFakeServer { Answer = _ => "譯文" };
         using var http = new HttpClient(server);
         TranslationContext context = new([new TranslationPair("前", "之前")], [new ScreenLine("看板", "招牌"), new ScreenLine("こんにちは")]);
@@ -1141,7 +1154,7 @@ public class OpenAiCompatibleProviderTests
             OpenAiCompatibleProvider.BuildPrompt("JA", "ZH-HANT", "{context}\n\n{text}")
                 .Build("こんにちは", [new("前", "之前"), new("看板", "招牌")]),
             message);
-        Assert.Contains("日文：看板\n繁體中文：招牌", message);
+        Assert.Contains($"{sourceLabel}看板\n{targetLabel}招牌", message);
         Assert.DoesNotContain("<page>", message);
     }
 
