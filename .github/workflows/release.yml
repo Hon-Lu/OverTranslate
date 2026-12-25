@@ -4,9 +4,8 @@
 # GithubSource(prerelease: false)，看不到標成 pre-release 的 release。
 # 要正式發布時，由人到 GitHub 上手動取消勾選 pre-release。
 #
-# 版號**以 tag 為準**（2.0.0-beta.1 → 2.0.0-beta.1），csproj 的 <Version> 不參與。
-# 這是刻意的：測試時常常只想壓一個不同版號的 tag 看打包結果，不該被迫先發一個
-# 改版號的 commit。csproj 與 tag 不一致時只警告，不擋。
+# 打包用 tag 或手動輸入的版號。只有 X.Y.Z-beta.N 可略過與應用程式 <Version> 的比對。
+# 所有版本都先建立 pre-release，因此不能用 GitHub 的 pre-release 旗標判斷是否為 beta。
 #
 # tag 沿用本倉既有慣例：不加 v 前綴（1.7.0、1.6.1-beta.1，歷來每一個都是如此）。
 # v 前綴也接受並在解析時去掉，純粹是防手滑——打錯前綴不該讓整條流程安靜地不動。
@@ -41,6 +40,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 檢查發行版號
+        id: ver
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $manual = $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch'
+          $tag = if ($manual) { $env:INPUT_VERSION } else { $env:GITHUB_REF_NAME }
+          $version = $tag -replace '^v', ''
+          $number = '(?:0|[1-9][0-9]*)'
+          $core = "$number\.$number\.$number"
+          if ($version -cnotmatch "\A$core(?:-[0-9A-Za-z.-]+)?\z") {
+              throw "版號 '$tag' 格式錯誤。請使用 2.0.0 或 2.0.0-beta.1 的形式。"
+          }
+
+          # Beta 測試可沿用上一個正式版的專案版號，其他版號必須與本次建置的提交一致。
+          if ($version -cnotmatch "\A$core-beta\.$number\z") {
+              [xml]$csproj = Get-Content -Raw -Encoding utf8 -LiteralPath .\src\OverTranslate\OverTranslate.csproj
+              $csprojVersion = $csproj.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+              if ([string]::IsNullOrWhiteSpace($csprojVersion)) {
+                  throw '無法從 OverTranslate.csproj 讀取 <Version>，已停止打包。'
+              }
+              if ($version -cne $csprojVersion.Trim()) {
+                  $hint = if ($manual) { '請確認輸入的版號與選取的分支或 tag。' } else { '請確認應用程式版本，再從正確的提交重新建立 tag。' }
+                  throw "發行版號 '$tag' 與 OverTranslate.csproj 的 <Version> '$csprojVersion' 不一致。$hint"
+              }
+          }
+
+          Write-Host "版號：$version（tag: $tag）"
+          "version=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          "tag=$tag"         | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
       - uses: actions/setup-dotnet@v4
         with:
           # 8.0.x 是應用程式自己的目標框架。10.0.x 是下面那個 fork 版 vpk 要的——它的相依套件
@@ -60,32 +91,6 @@ jobs:
           # （update.exe / stub.exe / setup.exe）給 fork 版 vpk 用。打包本身不走這顆。
           dotnet tool install -g vpk --version 1.2.0
           "$env:USERPROFILE\.dotnet\tools" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-
-      - name: 決定版號
-        id: ver
-        shell: pwsh
-        run: |
-          # tag 觸發時用 tag 名，手動觸發時用輸入值。兩條路都不看 csproj。
-          $tag = if ('${{ github.ref_type }}' -eq 'tag') { '${{ github.ref_name }}' } else { '${{ inputs.version }}' }
-          $version = $tag -replace '^v', ''
-          if ([string]::IsNullOrWhiteSpace($version)) { throw "版號是空的（tag='$tag'）。" }
-
-          # 不是 semver 的話 vpk 會在打包中途才失敗，那時已經燒掉好幾分鐘的 build。
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-              throw "版號 '$version' 不是合法的 semver。tag 請用 2.0.0 或 2.0.0-beta.1 的形式。"
-          }
-
-          # 只是提醒。tag 與 csproj 不一致完全不影響更新流程（Velopack 認的是 packVersion），
-          # 但正式要發的那一版通常會希望兩者一致。
-          [xml]$csproj = Get-Content .\src\OverTranslate\OverTranslate.csproj
-          $csprojVersion = ($csproj.Project.PropertyGroup.Version | Select-Object -First 1).Trim()
-          if ($csprojVersion -ne $version) {
-              Write-Warning "tag 版號 '$version' 與 csproj 的 '$csprojVersion' 不一致。打包用 tag 的版號。"
-          }
-
-          Write-Host "版號：$version（tag: $tag）"
-          "version=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
-          "tag=$tag"         | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
 
       - name: 防呆——這個版號是否已經發布過
         shell: pwsh
@@ -309,6 +314,6 @@ jobs:
               @assets
 
       - name: 產出清單
-        if: always()
+        if: always() && steps.ver.outcome == 'success'
         shell: pwsh
         run: Get-ChildItem .\artifacts\releases | Select-Object Name, Length

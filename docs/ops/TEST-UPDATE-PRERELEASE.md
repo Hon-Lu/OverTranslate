@@ -113,7 +113,8 @@ tag 沿用本倉慣例：**不加 `v` 前綴**（`1.7.0`、`1.6.1-beta.1`，歷�
 觸發條件是 `[0-9]*` 或 `v[0-9]*` —— 不是 `*`，所以你壓別的 tag（標記某個 commit、備份用的）
 不會誤觸發一次 370 MB 的打包。
 
-版號以 tag 為準，csproj 的 `<Version>` 不參與（不一致時只警告）。
+測試用的 `2.0.0-beta.0` 可直接打包，無須修改 `OverTranslate.csproj`。
+只有 `X.Y.Z-beta.N` 會略過版號比對。即使先發布為 pre-release，`2.0.0` 仍須與專案的 `<Version>` 一致。
 
 ### 客戶端不看 tag
 
@@ -125,8 +126,7 @@ Releases API 列表 → 依 prerelease 旗標過濾選出一個 release
                   → 版號來自打包時寫進套件的 packVersion
 ```
 
-所以 tag 叫什麼都不影響使用者，也不影響舊版本能不能升上來。tag 唯一的作用是在 workflow 裡
-決定餵給 `vpk` 的版號。
+CI 會把驗證通過的版號交給 `vpk` 打包。客戶端以套件的 `packVersion` 判斷是否有更新。
 
 跑完看一下 Actions 的 log，特別是「抓上一版 full 包」那一步——它是 `continue-on-error`，
 失敗不會擋住發布，但會導致這一版沒有 delta，使用者要下載完整包。

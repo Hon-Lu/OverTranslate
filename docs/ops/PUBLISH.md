@@ -15,8 +15,8 @@
 src\OverTranslate\OverTranslate.csproj  →  <Version>2.0.0</Version>
 ```
 
-> CI 的版號其實**以 tag 為準**，csproj 不參與（不一致只警告）。這一步是為了讓程式碼裡的版號
-> 與發出去的版本一致；純測打包流程時可以跳過，直接壓一個不同的 tag。
+> CI 會在 checkout 後比對發行版號與這次提交的 `<Version>`，不一致就停止打包。
+> 只有 `X.Y.Z-beta.N`（例如 `2.0.0-beta.1`）可略過比對。手動觸發時，輸入的版號也適用同一規則。
 
 ### 2. 壓 tag
 
