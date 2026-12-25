@@ -1,0 +1,19 @@
+{
+  "revision": 1,
+  "order": 20,
+  "name": "Bilibili · Index Translate 9B",
+  "provider": "Bilibili",
+  "documentation": "https://index-translate.bilibili.com/site/home.html",
+  "connection": {
+    "endpoint": "https://index-translate.bilibili.com/v1/chat/completions",
+    "auth": "none"
+  },
+  "model": "Index-Translate-9B",
+  "parameters": {
+    "temperature": 0,
+    "topP": null,
+    "seed": null,
+    "thinkingOff": true
+  },
+  "mode": "batch"
+}

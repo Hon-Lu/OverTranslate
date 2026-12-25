@@ -511,6 +511,8 @@ internal sealed class RealtimeSessionController
     /// </summary>
     public bool IsTranslating => IsActive && _edit is null;
 
+    internal bool TranslatingWithOpenAi => IsTranslating && _session?.Provider == Models.TranslationProvider.OpenAI;
+
     /// <summary>
     /// Starts a session and drops straight into edit mode. <paramref name="shellToHide"/> is put
     /// away for the duration and brought back by <see cref="Stop"/> — the user is about to frame

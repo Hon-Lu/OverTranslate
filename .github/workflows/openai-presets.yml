@@ -1,0 +1,32 @@
+name: OpenAI presets
+
+on:
+  pull_request:
+    paths:
+      - 'presets/openai/**'
+      - 'tools/OpenAiPresets/**'
+      - 'src/OverTranslate/Services/Providers/OpenAiPreset.cs'
+      - '.github/workflows/openai-presets.yml'
+      - '.github/workflows/pages.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: previous
+          persist-credentials: false
+          sparse-checkout: presets/openai
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 驗證格式、修訂版號與服務網域
+        run: dotnet run --project tools/OpenAiPresets -- presets/openai "$RUNNER_TEMP/catalog.v1.json" previous/presets/openai

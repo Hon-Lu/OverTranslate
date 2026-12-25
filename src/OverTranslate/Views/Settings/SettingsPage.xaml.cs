@@ -636,10 +636,7 @@ public partial class SettingsPage : UserControl
 
         // OpenAI has a working endpoint, model and prompt built in — it is aimed at a local model —
         // so nothing here is missing, only either left as shipped or changed.
-        var openAiTouched =
-            s.OpenAiBaseUrl.Trim().Length > 0 ||
-            s.OpenAiApiKey.Trim().Length > 0 ||
-            s.OpenAi.Profiles.Count > 0;
+        var openAiTouched = s.OpenAi.Profiles.Count > 0;
         WriteServiceBadge(OpenAiBadge, OpenAiBadgeText, configured: openAiTouched, required: false);
 
         UpdateLocalAiStatus();

@@ -60,9 +60,17 @@ public partial class SecretBox : UserControl
         SecretChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void RevealToggle_Click(object sender, RoutedEventArgs e)
+    internal void Reset(string secret = "")
     {
-        _revealed = !_revealed;
+        SetRevealed(false);
+        Secret = secret;
+        PlainBox.IsUndoEnabled = false;
+        PlainBox.IsUndoEnabled = true;
+    }
+
+    private void SetRevealed(bool show)
+    {
+        _revealed = show;
 
         PlainBox.Visibility = _revealed ? Visibility.Visible : Visibility.Collapsed;
         MaskedBox.Visibility = _revealed ? Visibility.Collapsed : Visibility.Visible;
@@ -71,7 +79,11 @@ public partial class SecretBox : UserControl
         RevealIcon.Text = _revealed ? "" : "";
         RevealToggle.ToolTip = LocalizationService.Get(
             _revealed ? "S.Secret.Hide" : "S.Secret.Show");
+    }
 
+    private void RevealToggle_Click(object sender, RoutedEventArgs e)
+    {
+        SetRevealed(!_revealed);
         // Keep the caret where the user was typing instead of dropping focus on the button.
         if (_revealed)
         {

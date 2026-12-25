@@ -106,14 +106,14 @@ public class SettingsService
             return fresh;
         }
 
-        var settings = Parse(json);
+        var settings = Parse(json, out var migratedConnection);
         settings.Glossary = WithLists(settings.Glossary, glossaries);
-        if (settings.LastRunVersion != version)
+        if (migratedConnection || settings.LastRunVersion != version)
         {
             // The first start after an update (or after 2.9.0 or earlier, which never wrote a
             // version). Anything else a later version has to do once on its way in goes here too,
             // before the version is written: after that this branch is not taken again.
-            if (SettingsBackup.Needed(settings.LastRunVersion))
+            if (migratedConnection || SettingsBackup.Needed(settings.LastRunVersion))
                 SettingsBackup.Copy(readFrom!, SettingsBackup.PathFor(path, version));
 
             settings.LastRunVersion = version;
@@ -133,8 +133,11 @@ public class SettingsService
     /// null — costs only that field. The previous all-or-nothing catch reset API keys and hotkeys
     /// alike whenever any one value went bad.
     /// </summary>
-    public static AppSettings Parse(string json)
+    public static AppSettings Parse(string json) => Parse(json, out _);
+
+    private static AppSettings Parse(string json, out bool migratedConnection)
     {
+        migratedConnection = false;
         var settings = new AppSettings();
 
         JsonObject? root;
@@ -152,6 +155,7 @@ public class SettingsService
             return settings;
 
         Apply(settings, root, "");
+        migratedConnection = ReadOpenAiProfiles(settings.OpenAi, root);
 
         // Retired options, read as the ones that replaced them — the pickers no longer list them.
         settings.Provider = LanguageData.CurrentProvider(settings.Provider);
@@ -193,6 +197,59 @@ public class SettingsService
         // use is checked against the lists once they are read (WithLists).
         settings.Glossary = new GlossarySettings { ActiveId = (settings.Glossary.ActiveId ?? "").Trim() };
         return settings;
+    }
+
+    private static bool ReadOpenAiProfiles(OpenAiSettings settings, JsonObject root)
+    {
+        const string address = "OpenAiBaseUrl", key = "OpenAiApiKey", timeout = "OpenAiTimeoutSeconds";
+        bool legacy = root.ContainsKey(address) || root.ContainsKey(key) || root.ContainsKey(timeout);
+        var url = root[address] is JsonValue a && a.TryGetValue<string>(out var u) ? u : "";
+        var secret = root[key] is JsonValue k && k.TryGetValue<string>(out var value) ? value : "";
+        int? seconds = root[timeout] is JsonValue t && t.TryGetValue<int>(out var n) ? n : null;
+
+        void Migrate(OpenAiModelProfile profile)
+        {
+            profile.BaseUrl = url;
+            profile.ApiKey = secret;
+            profile.TimeoutSeconds = seconds;
+        }
+
+        bool hasNewProfiles = false;
+        if (root[nameof(AppSettings.OpenAi)] is JsonObject group &&
+            group[nameof(OpenAiSettings.Profiles)] is JsonArray profiles)
+        {
+            foreach (var node in profiles.OfType<JsonObject>())
+            {
+                try
+                {
+                    if (node.Deserialize<OpenAiModelProfile>() is not { } profile) continue;
+                    if (node.ContainsKey(nameof(profile.BaseUrl)) || node.ContainsKey(nameof(profile.ApiKey)) ||
+                        node.ContainsKey(nameof(profile.TimeoutSeconds)) || node.ContainsKey(nameof(profile.Source)))
+                        hasNewProfiles = true;
+                    else if (legacy)
+                        Migrate(profile);
+                    settings.Profiles.Add(profile);
+                }
+                catch (JsonException)
+                {
+                    Log.Warn("Ignoring one unreadable OpenAI profile");
+                }
+            }
+        }
+
+        // The old built-in model could be using a custom connection. Keep it
+        // usable on first launch even if the five ordinary slots are occupied.
+        if (legacy && !hasNewProfiles && settings.SelectedProfile() is null &&
+            (url.Length != 0 || secret.Length != 0 || seconds.HasValue))
+        {
+            var selected = Providers.OpenAiCompatibleProvider.BuiltInProfile();
+            selected.Id = OpenAiSettings.NewId();
+            selected.Name = settings.UniqueName("OpenAI");
+            Migrate(selected);
+            settings.Profiles.Add(selected);
+            settings.SelectedProfileId = selected.Id;
+        }
+        return legacy;
     }
 
     /// <summary>
@@ -267,6 +324,8 @@ public class SettingsService
         {
             // Not written to the file, so not read from it either: what an older build left under
             // that name (GlossarySettings.Lists) is read past.
+            // Read the profiles individually, including old connection fields, below.
+            if (target is OpenAiSettings && property.Name == nameof(OpenAiSettings.Profiles)) continue;
             if (!property.CanWrite || property.IsDefined(typeof(JsonIgnoreAttribute), inherit: true))
                 continue;
 
@@ -531,14 +590,40 @@ public class SettingsService
         return $"lists={glossary.Lists.Count} entries=[{counts}] active={active}";
     }
 
-    private void Write()
+    // Persist the candidate before exposing it to translation workers.
+    internal bool TrySaveOpenAi(OpenAiSettings candidate, Action? beforeActivate = null) =>
+        TrySaveOpenAi(Current, candidate, Write, beforeActivate);
+
+    private static int _openAiRevision;
+    internal static int OpenAiRevision => Volatile.Read(ref _openAiRevision);
+
+    internal static bool TrySaveOpenAi(AppSettings settings, OpenAiSettings candidate, Action<AppSettings> write,
+        Action? beforeActivate = null)
+    {
+        var snapshot = settings.WithOpenAi(candidate);
+        try { write(snapshot); }
+        catch (Exception ex)
+        {
+            Log.Error("Cannot save OpenAI profiles ({0})", ex.GetType().Name);
+            return false;
+        }
+        beforeActivate?.Invoke();
+        var changed = !ReferenceEquals(settings.OpenAi.SelectedProfile(), candidate.SelectedProfile());
+        settings.OpenAi = candidate;
+        if (changed) Interlocked.Increment(ref _openAiRevision);
+        return true;
+    }
+
+    private void Write() => Write(Current);
+
+    private static void Write(AppSettings settings)
     {
         Directory.CreateDirectory(SettingsDirectory);
 
         // Write-then-rename: losing power mid-write leaves the previous file intact instead of a
         // truncated one, which the next launch would read as corrupt and replace with defaults.
         var tempPath = SettingsPath + ".tmp";
-        File.WriteAllText(tempPath, Serialize(Current));
+        File.WriteAllText(tempPath, Serialize(settings));
         File.Move(tempPath, SettingsPath, overwrite: true);
     }
 

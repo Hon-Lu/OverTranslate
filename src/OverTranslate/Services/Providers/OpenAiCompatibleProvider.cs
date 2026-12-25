@@ -53,7 +53,9 @@ public sealed record OpenAiCompatibleOptions(
     string? ReasoningEffort = null,
     int TimeoutSeconds = OpenAiCompatibleProvider.DefaultTimeoutSeconds,
     bool Batch = false,
-    GlossarySettings? Glossary = null);
+    GlossarySettings? Glossary = null,
+    bool PublicEndpoint = false,
+    string? CommunityProvider = null);
 
 /// <summary>
 /// 「OpenAI 相容」 as the application asks for it: the user's setting, the instruction written from
@@ -71,7 +73,12 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
     // Its own client rather than EngineHttp's: a local model can take tens of seconds to load on the
     // first request, far past what the free engines are given. No timeout of the client's own — each
     // request carries the user's, see TimeoutSeconds.
-    private static readonly HttpClient DefaultHttp = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly HttpClient DefaultHttp = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+    }) { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly HttpClient CommunityHttp = OpenAiPublicHttp.Create();
 
     /// <summary>How long one request may take when the timeout box is left empty.</summary>
     internal const int DefaultTimeoutSeconds = 60;
@@ -87,6 +94,10 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         saved is { } seconds ? Math.Max(MinTimeoutSeconds, seconds) : DefaultTimeoutSeconds;
 
     private readonly OpenAiChatTranslator _chat;
+    private readonly OpenAiChatTranslator _communityChat;
+
+    private OpenAiChatTranslator Chat(OpenAiCompatibleOptions options) =>
+        options.PublicEndpoint ? _communityChat : _chat;
     private readonly Func<OpenAiCompatibleOptions> _options;
 
     public OpenAiCompatibleProvider(
@@ -94,6 +105,7 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         Func<OpenAiCompatibleOptions>? options = null)
     {
         _chat = new OpenAiChatTranslator(http ?? DefaultHttp);
+        _communityChat = new OpenAiChatTranslator(http ?? CommunityHttp);
         _options = options ?? (() => FromSettings(SettingsService.Instance.Current));
     }
 
@@ -123,11 +135,20 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
     internal static OpenAiCompatibleOptions FromSettings(AppSettings settings)
     {
         var profile = settings.OpenAi.SelectedProfile() ?? BuiltInProfile();
+        if (profile.KeyUnavailable || (profile.Source?.RequiresKey == true && string.IsNullOrWhiteSpace(profile.ApiKey)))
+            throw new InvalidOperationException(LocalizationService.Get("S.Profiles.KeyRequired"));
+        bool isPublic = profile.Source is { CustomConnection: false } && profile.BaseUrl.Length > 0;
+        if (isPublic && !OpenAiPreset.IsPublicUrl(profile.BaseUrl))
+            throw new InvalidOperationException(LocalizationService.Get("S.Error.OpenAiBadUrl"));
 
+        // Keep the attribution with this request even if the user switches profiles while it runs.
+        // The editor flags a custom connection. Check the host too for edits outside the app.
+        var provider = isPublic && profile.Source?.ProviderHost == new Uri(profile.BaseUrl).IdnHost
+            ? profile.Source.Provider : null;
         return new OpenAiCompatibleOptions(
-            settings.OpenAiBaseUrl,
+            profile.BaseUrl,
             profile.Model,
-            settings.OpenAiApiKey,
+            profile.ApiKey,
             profile.Template,
             profile.TemperatureEnabled,
             profile.Temperature,
@@ -136,9 +157,9 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
             profile.SeedEnabled,
             profile.Seed,
             profile.ThinkingOff ? OpenAiModelProfile.ThinkingOffEffort : null,
-            TimeoutSecondsFor(settings.OpenAiTimeoutSeconds),
+            TimeoutSecondsFor(profile.TimeoutSeconds),
             profile.Batch,
-            settings.Glossary);
+            settings.Glossary, isPublic, provider);
     }
 
     /// <summary>
@@ -202,24 +223,17 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         if (model.Length == 0)
             throw new InvalidOperationException(LocalizationService.Get("S.Error.OpenAiNoModel"));
 
-        // Counts and configuration only, so this stays in the shipped log: it is what tells a report
-        // of "nothing was translated" apart from a request that never left, and names the model the
-        // answer came from — with a local server the model is the variable that explains the output.
+        // Keep endpoints, prompts, keys and translated content out of diagnostics.
         var glossary = options.Glossary is { } glossaries ? GlossaryRuntime.For(glossaries, targetLang) : null;
         var prompt = GlossaryRuntime.With(BuildPrompt(sourceLang, targetLang, options.Template, options.Batch), glossary);
-        Log.Info("OpenAI 相容翻譯：{Count} 個區塊，模型 \"{Model:l}\"，端點 {Endpoint}，{Mode:l}，{Way:l}，詞彙表 {Terms} 條",
-            blocks.Count, model, endpoint, prompt.IsDefault ? "預設模板" : prompt.HasContext ? "自訂模板" : "自訂模板（無上下文）",
+        Log.Info("OpenAI 相容翻譯：{Count} 個區塊，{Mode:l}，{Way:l}，詞彙表 {Terms} 條",
+            blocks.Count, prompt.IsDefault ? "預設模板" : "自訂模板",
             options.Batch ? "批次" : "逐段", glossary?.Matcher.Count ?? 0);
-
-        // The user's own words only at Debug, beside the text: what they wrote can quote what was on
-        // screen, the same reason OnnxOcrEngine keeps the recognised text out of the shipped log.
-        if (!prompt.IsDefault)
-            Log.Debug("OpenAI 相容翻譯 template=\"{Template:l}\"", prompt.Template);
 
         IReadOnlyList<OpenAiChatOutcome> outcomes;
         try
         {
-            outcomes = await _chat.TranslateAsync(
+            outcomes = await Chat(options).TranslateAsync(
                 blocks.Select(block => block.Text).ToList(),
                 Request(options, endpoint, model, prompt),
                 context is null ? null : new OpenAiChatContext(
@@ -229,6 +243,27 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         }
         catch (OpenAiChatException ex)
         {
+            if (ex.Failure == OpenAiChatFailure.Rejected && ex.StatusCode is { } status)
+            {
+                if ((int)status is >= 500 and < 600 && options.PublicEndpoint &&
+                    !string.IsNullOrWhiteSpace(options.CommunityProvider))
+                    throw new HttpRequestException(LocalizationService.Format("S.Profiles.ProviderUnavailable",
+                        options.CommunityProvider, (int)status), null, status);
+
+                var hint = (int)status switch
+                {
+                    401 or 403 => "S.Profiles.KeyRequired",
+                    404 => "S.Profiles.NotFound",
+                    429 => "S.Profiles.Busy",
+                    >= 500 when options.PublicEndpoint || ex.ServerMessage?.TrimStart().StartsWith('<') == true
+                        => "S.Profiles.Temporary",
+                    _ => null,
+                };
+                // A public service can echo request data in its error body.
+                if (hint != null || options.PublicEndpoint || options.ApiKey.Length > 0)
+                    throw new HttpRequestException(LocalizationService.Format("S.Error.OpenAiHttp",
+                        (int)status, LocalizationService.Get(hint ?? "S.Error.UnknownError")), null, status);
+            }
             throw Localized(ex, options.TimeoutSeconds);
         }
 
@@ -241,14 +276,6 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
                 failures.Count, blocks.Count, string.Join("、", failures
                     .GroupBy(FailureKind)
                     .Select(group => $"{group.Key}×{group.Count()}")));
-
-        // Both sides of one block on one line: a block that came back still in its own language is
-        // the shape this provider fails in, and that is only visible by reading the request against
-        // the reply.
-        if (Log.IsDebugEnabled)
-            for (var i = 0; i < blocks.Count; i++)
-                Log.Debug("OpenAI 相容翻譯 index={Index} in=\"{In}\" out=\"{Out}\"",
-                    i, blocks[i].Text, outcomes[i].Translation ?? $"<{FailureKind(outcomes[i])}>");
 
         var results = new List<TranslatedBlock>(blocks.Count);
         for (int i = 0; i < blocks.Count; i++)
@@ -289,7 +316,7 @@ public sealed class OpenAiCompatibleProvider : ITranslationProvider
         if (model.Length == 0) return;
 
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        await _chat.WarmUpAsync(
+        await Chat(options).WarmUpAsync(
             Request(options, BuildEndpoint(options.BaseUrl), model,
                 BuildPrompt(sourceLang, targetLang, options.Template, options.Batch)),
             cancellationToken);

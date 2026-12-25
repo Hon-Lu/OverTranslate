@@ -1,12 +1,15 @@
 name: Pages
 
-# 網站就是 docs/ 原封不動（有 .nojekyll，不經 Jekyll）。之前用的是 GitHub 內建的「從分支部署」，
-# 它不看改了什麼，main 上每個 commit 都會重新部署一次；改成這裡只在 docs/ 有變動時才部署。
+# 將 docs/ 和通過驗證的社群設定檔放在同一份 Pages 部署包。
 on:
   push:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'presets/openai/**'
+      - 'tools/OpenAiPresets/**'
+      - 'src/OverTranslate/Services/Providers/OpenAiPreset.cs'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,10 +32,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: 打包網站及 OpenAI 社群設定檔
+        run: |
+          cp -a docs "$RUNNER_TEMP/site"
+          dotnet run --project tools/OpenAiPresets -- presets/openai "$RUNNER_TEMP/site/presets/openai/catalog.v1.json"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: ${{ runner.temp }}/site
 
   deploy:
     name: 部署網站
