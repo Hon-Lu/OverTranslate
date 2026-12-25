@@ -303,31 +303,6 @@ public class AppSettings
     public bool SpeechFollowsProvider { get; set; } = true;
 
     public string ApiKey { get; set; } = "";
-    /// <summary>
-    /// The OpenAI-compatible server to talk to, or empty for
-    /// <see cref="Services.Providers.OpenAiCompatibleProvider.DefaultBaseUrl"/>.
-    /// </summary>
-    /// <remarks>
-    /// Empty rather than a copy of the default: stamping today's value into the settings file would
-    /// freeze the user on it if it ever changed.
-    ///
-    /// The server, not the model — which model to ask it for lives on a profile, so that switching
-    /// model does not ask the user to retype an address that has not moved. See
-    /// <see cref="OpenAiModelProfile"/>.
-    /// </remarks>
-    public string OpenAiBaseUrl { get; set; } = "";
-    public string OpenAiApiKey { get; set; } = "";
-
-    /// <summary>
-    /// How long one OpenAI-compatible request may take, in seconds, or null for
-    /// <see cref="Services.Providers.OpenAiCompatibleProvider.DefaultTimeoutSeconds"/>.
-    /// </summary>
-    /// <remarks>
-    /// Null rather than a copy of the default, for the same reason as <see cref="OpenAiBaseUrl"/>.
-    /// A value under the minimum — a hand-edited file — is read as the minimum, see
-    /// <see cref="Services.Providers.OpenAiCompatibleProvider.TimeoutSecondsFor"/>.
-    /// </remarks>
-    public int? OpenAiTimeoutSeconds { get; set; }
 
     /// <summary>
     /// The key 「Google 翻譯 (Beta)」 sends, read from Google's translate element the first time it
@@ -459,13 +434,15 @@ public class AppSettings
     /// <summary>What the OCR debug overlay draws, grouped.</summary>
     public OcrDebugSettings OcrDebug { get; set; } = new();
 
-    /// <summary>The OpenAI-compatible provider's prompt library, grouped.</summary>
-    /// <remarks>
-    /// Last, and the only group not named after one of the three features: this belongs to a
-    /// translation service rather than to a page. See <see cref="OpenAiSettings"/> for why the
-    /// endpoint and the model above it stayed flat.SelectedProfileId
-    /// </remarks>
+    /// <summary>Connection and model settings switch together.</summary>
     public OpenAiSettings OpenAi { get; set; } = new();
+
+    internal AppSettings WithOpenAi(OpenAiSettings profiles)
+    {
+        var snapshot = (AppSettings)MemberwiseClone();
+        snapshot.OpenAi = profiles;
+        return snapshot;
+    }
 
     /// <summary>What 本機 AI 翻譯 keeps, apart from the OpenAI-compatible service's own.</summary>
     public LocalAiSettings LocalAi { get; set; } = new();

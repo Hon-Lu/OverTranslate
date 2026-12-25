@@ -11,8 +11,31 @@
             <ResourceDictionary Source="ModeCardStyles.xaml"/>
         </ResourceDictionary.MergedDictionaries>
 
+        <Style x:Key="ProfileFold" TargetType="Button">
+            <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FontSize" Value="{StaticResource AppFontSize}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextPrimary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="Transparent" CornerRadius="7" Padding="12,11">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppButtonHoverBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppAccentSubtle}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ══════════ Section heading ══════════ -->
-        <!-- 翻譯模式 and 提示詞 name the two halves of the card below the fold, at one size. -->
         <Style x:Key="EditorHeading" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
             <Setter Property="FontSize"   Value="14"/>
@@ -101,7 +124,7 @@
         </Style>
 
         <!-- ══════════ Text buttons ══════════ -->
-        <!-- A word that is a button: 還原預設 beside its heading, 刪除 in the footer. Nothing is
+        <!-- A word that is a button: 還原預設 beside the hint, 刪除 in the footer. Nothing is
              filled under the pointer but a faint ground, and the colour is the text's. -->
         <Style x:Key="TextButton" TargetType="Button">
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
@@ -168,7 +191,7 @@
              card is the one place that does not, so a stray click beside it would silently throw
              away a prompt someone had just written. -->
         <Grid x:Name="Scrim"
-              Background="#8C000000"
+              Background="Transparent"
               MouseLeftButtonDown="Scrim_MouseLeftButtonDown">
 
             <Border x:Name="Card"
@@ -200,7 +223,11 @@
 
                     <Grid Grid.Row="0" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE70F;" Style="{StaticResource CardHeaderIcon}" FontSize="18"/>
+                        <Button Style="{StaticResource IconButton}" Width="30" Height="30" Margin="-6,0,6,0"
+                                ToolTip="{DynamicResource S.Profiles.Back}" AutomationProperties.Name="{DynamicResource S.Profiles.Back}"
+                                Click="Back_Click">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72B;"/>
+                        </Button>
                             <TextBlock x:Name="TitleText"
                                        FontFamily="{DynamicResource AppFont}"
                                        FontSize="17"
@@ -213,7 +240,7 @@
                                 VerticalAlignment="Center"
                                 Margin="0,0,-8,0"
                                 ToolTip="{DynamicResource S.Common.Close}"
-                                Click="CancelButton_Click"/>
+                                Click="Back_Click"/>
                     </Grid>
 
                     <Rectangle Grid.Row="1" Height="1" Fill="{DynamicResource AppSeparator}"/>
@@ -233,6 +260,10 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
@@ -258,17 +289,11 @@
                                                Text="{DynamicResource S.Settings.PromptNamePlaceholder}"/>
                                 </Grid>
 
-                                <!-- The model this card's prompts were written for. Required, and with
-                                     no default of its own: this provider talks to whatever server the
-                                     user pointed it at, so a name shipped here would be a guess about
-                                     someone else's Ollama. The reset puts back the model the guide
-                                     recommends, which is a suggestion rather than a fallback — it only
-                                     arrives because someone asked for it. -->
                                 <TextBlock Grid.Row="1" Grid.Column="0"
                                            Text="{DynamicResource S.Settings.ModelName}"
                                            Style="{StaticResource FieldLabel}"
                                            Margin="2,12,16,0"/>
-                                <Grid Grid.Row="1" Grid.Column="1" Margin="0,12,0,0">
+                                <Grid Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" FlowDirection="LeftToRight">
                                     <TextBox x:Name="ModelBox"
                                              Style="{StaticResource ModernTextBox}"
                                              Height="36"
@@ -299,38 +324,145 @@
                                                    FontSize="13"/>
                                     </Button>
                                 </Grid>
-                            </Grid>
-
-                            <!-- Folded, and folded again every time the card opens: a temperature is a
-                                 number a model's documentation asks for, and someone whose model never
-                                 disagrees with the shipped ones has no reason to read the cards under
-                                 it. Under the model rather than at the end, because it belongs to the
-                                 model named above it. -->
-                            <Button x:Name="AdvancedToggle"
-                                    Style="{StaticResource AdvancedToggleRow}"
-                                    Margin="0,12,0,0"
-                                    Click="AdvancedToggle_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{DynamicResource S.Settings.OpenAiAdvanced}"
+                                <TextBlock Grid.Column="0" Grid.Row="2" Text="{DynamicResource S.Settings.ApiBaseUrl}"
+                                           Margin="0,12,12,0"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <Grid Grid.Column="1" Grid.Row="2" Margin="0,12,0,0" FlowDirection="LeftToRight">
+                                    <TextBox x:Name="OpenAiBaseUrlBox"
+                                             Style="{StaticResource ModernTextBox}"
+                                             TextChanged="Address_Changed"/>
+                                    <TextBlock x:Name="OpenAiBaseUrlPlaceholder"
+                                               IsHitTestVisible="False"
+                                               FontFamily="{DynamicResource AppFont}"
+                                               FontSize="{StaticResource AppFontSize}"
+                                               Foreground="{DynamicResource AppTextSecondary}"
+                                               Opacity="0.7"
+                                               Margin="10,0,10,0"
                                                VerticalAlignment="Center"/>
-                                    <Path Width="9" Height="6"
-                                          VerticalAlignment="Center"
-                                          Margin="8,1,0,0"
-                                          Stretch="Uniform"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.4"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          StrokeLineJoin="Round"
-                                          Data="M1,1 L5,5 L9,1"
-                                          RenderTransformOrigin="0.5,0.5">
-                                        <Path.RenderTransform>
-                                            <RotateTransform x:Name="AdvancedChevronRotation"/>
-                                        </Path.RenderTransform>
-                                    </Path>
-                                </StackPanel>
-                            </Button>
+                                </Grid>
 
+                                <TextBlock Grid.Column="0" Grid.Row="3" Text="{DynamicResource S.Common.ApiKey}"
+                                           Margin="0,12,12,0"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <Grid Grid.Column="1" Grid.Row="3" Margin="0,12,0,0" FlowDirection="LeftToRight">
+                                    <controls:SecretBox x:Name="OpenAiApiKeyBox"
+                                                        SecretChanged="OpenAiSecret_SecretChanged"/>
+                                    <TextBlock x:Name="KeyPlaceholder" Style="{StaticResource FieldHint}" HorizontalAlignment="Left"
+                                               IsHitTestVisible="False" Margin="10,0,40,0" FontSize="12" Opacity="0.75"
+                                               Text="{DynamicResource S.LocalAi.Optional}" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <!-- Digits only, empty for the default the placeholder shows. Narrow
+                                     because it holds a few digits: a full-width box reads as a place
+                                     for an address. The IME is off so a CJK keyboard types digits
+                                     here rather than composing. -->
+                                <TextBlock Grid.Column="0" Grid.Row="4" Text="{DynamicResource S.Settings.OpenAiTimeout}"
+                                           Margin="0,12,12,0"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <StackPanel Grid.Column="1" Grid.Row="4" Margin="0,12,0,0"
+                                            Orientation="Horizontal" HorizontalAlignment="Left">
+                                    <Grid Width="120" NumberSubstitution.Substitution="European">
+                                        <TextBox x:Name="OpenAiTimeoutBox"
+                                                 Style="{StaticResource ModernTextBox}"
+                                                 MaxLength="4"
+                                                 InputMethod.IsInputMethodEnabled="False"
+                                                 TextChanged="Timeout_Changed"/>
+                                        <TextBlock x:Name="OpenAiTimeoutPlaceholder"
+                                                   IsHitTestVisible="False"
+                                                   FontFamily="{DynamicResource AppFont}"
+                                                   FontSize="{StaticResource AppFontSize}"
+                                                   Foreground="{DynamicResource AppTextSecondary}"
+                                                   Opacity="0.7"
+                                                   Margin="10,0,10,0"
+                                                   VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <!-- The unit after the number rather than in the label: "Timeout (s)"
+                                         reads oddly, and every language puts the unit after the value. -->
+                                    <TextBlock Text="{DynamicResource S.Settings.OpenAiTimeoutUnit}"
+                                               Margin="8,0,0,0"
+                                               Style="{StaticResource FieldLabel}"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Grid.Row="5" x:Name="ConnectionHint" Visibility="Collapsed"
+                                           Style="{StaticResource FieldHint}"
+                                           Foreground="{DynamicResource AppError}"/>
+                            </Grid>
+                            <TextBlock Text="{DynamicResource S.Settings.OpenAiMode}"
+                                       Style="{StaticResource EditorHeading}"
+                                       Margin="0,18,0,10"/>
+                            <UniformGrid Columns="2">
+                                <RadioButton x:Name="SegmentRadio"
+                                             GroupName="PromptMode"
+                                             Style="{StaticResource ModeCard}"
+                                             Margin="0,0,5,0"
+                                             Tag="{DynamicResource S.Settings.OpenAiModeSegment}"
+                                             AutomationProperties.Name="{DynamicResource S.Settings.OpenAiModeSegment}"
+                                             Checked="Mode_Changed">
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSuits}"
+                                                       Style="{StaticResource ModeBodyText}"
+                                                       Opacity="0.75"
+                                                       VerticalAlignment="Center"/>
+                                            <ContentControl Style="{StaticResource ModeTag}"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentTag1}"/>
+                                            <ContentControl Style="{StaticResource ModeTag}"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentTag2}"/>
+                                        </WrapPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSegmentHint}"
+                                                       Style="{StaticResource ModeBodyText}"/>
+                                            <ContentControl Style="{StaticResource ModePro}" Margin="0,6,0,0"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentPro1}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="BatchRadio"
+                                             GroupName="PromptMode"
+                                             Style="{StaticResource ModeCard}"
+                                             Margin="5,0,0,0"
+                                             Tag="{DynamicResource S.Settings.OpenAiModeBatch}"
+                                             AutomationProperties.Name="{DynamicResource S.Settings.OpenAiModeBatch}"
+                                             Checked="Mode_Changed">
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSuits}"
+                                                       Style="{StaticResource ModeBodyText}"
+                                                       Opacity="0.75"
+                                                       VerticalAlignment="Center"/>
+                                            <ContentControl Style="{StaticResource ModeTag}"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchTag1}"/>
+                                            <ContentControl Style="{StaticResource ModeTag}"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchTag2}"/>
+                                        </WrapPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeBatchHint}"
+                                                       Style="{StaticResource ModeBodyText}"/>
+                                            <ContentControl Style="{StaticResource ModePro}" Margin="0,6,0,0"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchPro1}"/>
+                                            <ContentControl Style="{StaticResource ModePro}"
+                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchPro2}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </RadioButton>
+                            </UniformGrid>
+
+                            <Border CornerRadius="8" BorderBrush="{DynamicResource AppBorder}" BorderThickness="1" Margin="0,16,0,0">
+                              <StackPanel>
+                                <Button x:Name="AdvancedToggle" Style="{StaticResource ProfileFold}" Click="AdvancedToggle_Click"
+                                        AutomationProperties.Name="{DynamicResource S.Profiles.Advanced}">
+                                    <DockPanel>
+                                        <Path DockPanel.Dock="Right" Width="9" Height="6" Margin="12,0,2,0"
+                                              VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource AppTextSecondary}"
+                                              StrokeThickness="1.3" Data="M1,1 L5,5 L9,1" RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform>
+                                                <RotateTransform x:Name="AdvancedChevronRotation"/>
+                                            </Path.RenderTransform>
+                                        </Path>
+                                        <TextBlock x:Name="AdvancedSummary" DockPanel.Dock="Right" FontSize="12"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource AppTextSecondary}"/>
+                                        <TextBlock Text="{DynamicResource S.Profiles.Advanced}" FontWeight="SemiBold"/>
+                                    </DockPanel>
+                                </Button>
                             <!-- Closed by height and IsEnabled rather than by Visibility, so the
                                  content can be animated out of a zero height and still leaves the
                                  tab order when it is shut. -->
@@ -339,7 +471,7 @@
                                     Height="0"
                                     Opacity="0"
                                     IsEnabled="False">
-                                <StackPanel x:Name="AdvancedContent" Margin="0,6,0,0">
+                                <StackPanel x:Name="AdvancedContent" Margin="10,0,10,10">
                                     <!-- One sentence for the whole fold rather than one under each
                                          card: all four carry the same caveat - which server accepts
                                          which, in what range. What each one does is on the mark
@@ -500,82 +632,33 @@
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
-
-                            <!-- A text at a time or as few requests as fit. Above the template because
-                                 each way has its own default template: switching is a change to what
-                                 the box below sends. -->
-                            <TextBlock Text="{DynamicResource S.Settings.OpenAiMode}"
-                                       Style="{StaticResource EditorHeading}"
-                                       Margin="0,22,0,10"/>
-                            <UniformGrid Columns="2">
-                                <RadioButton x:Name="SegmentRadio"
-                                             GroupName="PromptMode"
-                                             Style="{StaticResource ModeCard}"
-                                             Margin="0,0,5,0"
-                                             Tag="{DynamicResource S.Settings.OpenAiModeSegment}"
-                                             AutomationProperties.Name="{DynamicResource S.Settings.OpenAiModeSegment}"
-                                             Checked="Mode_Changed">
+                                <Rectangle Height="1" Fill="{DynamicResource AppSeparator}"/>
+                                <Button x:Name="TemplateToggle" Style="{StaticResource ProfileFold}" Click="TemplateToggle_Click"
+                                        AutomationProperties.Name="{DynamicResource S.Settings.PromptTemplate}">
                                     <DockPanel>
-                                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSuits}"
-                                                       Style="{StaticResource ModeBodyText}"
-                                                       Opacity="0.75"
-                                                       VerticalAlignment="Center"/>
-                                            <ContentControl Style="{StaticResource ModeTag}"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentTag1}"/>
-                                            <ContentControl Style="{StaticResource ModeTag}"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentTag2}"/>
-                                        </WrapPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSegmentHint}"
-                                                       Style="{StaticResource ModeBodyText}"/>
-                                            <ContentControl Style="{StaticResource ModePro}" Margin="0,6,0,0"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeSegmentPro1}"/>
-                                        </StackPanel>
+                                        <Path DockPanel.Dock="Right" Width="9" Height="6" Margin="12,0,2,0"
+                                              VerticalAlignment="Center" Stretch="Uniform" Stroke="{DynamicResource AppTextSecondary}"
+                                              StrokeThickness="1.3" Data="M1,1 L5,5 L9,1" RenderTransformOrigin="0.5,0.5">
+                                            <Path.RenderTransform>
+                                                <RotateTransform x:Name="TemplateChevronRotation"/>
+                                            </Path.RenderTransform>
+                                        </Path>
+                                        <TextBlock x:Name="TemplateSummary" DockPanel.Dock="Right" FontSize="12"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource AppTextSecondary}"/>
+                                        <TextBlock Text="{DynamicResource S.Settings.PromptTemplate}" FontWeight="SemiBold"/>
                                     </DockPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="BatchRadio"
-                                             GroupName="PromptMode"
-                                             Style="{StaticResource ModeCard}"
-                                             Margin="5,0,0,0"
-                                             Tag="{DynamicResource S.Settings.OpenAiModeBatch}"
-                                             AutomationProperties.Name="{DynamicResource S.Settings.OpenAiModeBatch}"
-                                             Checked="Mode_Changed">
-                                    <DockPanel>
-                                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeSuits}"
-                                                       Style="{StaticResource ModeBodyText}"
-                                                       Opacity="0.75"
-                                                       VerticalAlignment="Center"/>
-                                            <ContentControl Style="{StaticResource ModeTag}"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchTag1}"/>
-                                            <ContentControl Style="{StaticResource ModeTag}"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchTag2}"/>
-                                        </WrapPanel>
-                                        <StackPanel>
-                                            <TextBlock Text="{DynamicResource S.Settings.OpenAiModeBatchHint}"
-                                                       Style="{StaticResource ModeBodyText}"/>
-                                            <ContentControl Style="{StaticResource ModePro}" Margin="0,6,0,0"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchPro1}"/>
-                                            <ContentControl Style="{StaticResource ModePro}"
-                                                            Content="{DynamicResource S.Settings.OpenAiModeBatchPro2}"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </RadioButton>
-                            </UniformGrid>
-
-                            <!-- The whole of what each request says. It opens on the application's
-                                 own wording rather than an empty box, so what is sent is on screen
-                                 before anything is changed, and changing a word is all it takes to
-                                 make it one's own. -->
-                            <Grid Margin="0,22,0,0">
+                                </Button>
+                                <StackPanel x:Name="TemplateHost" Visibility="Collapsed" Margin="12,0,12,12">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0"
-                                           Text="{DynamicResource S.Settings.PromptTemplate}"
-                                           Style="{StaticResource EditorHeading}"/>
+                                           Style="{StaticResource FieldHint}"
+                                           Text="{DynamicResource S.Settings.PromptTemplateHint}"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
                                 <!-- Greyed while the box already reads as the default, so the button
                                      also says whether anything has been changed. Its ground ends where
                                      the box's edge does: drawn past the content it is cut off by the
@@ -597,15 +680,11 @@
                                 </Button>
                             </Grid>
 
-                            <TextBlock Style="{StaticResource FieldHint}"
-                                       Text="{DynamicResource S.Settings.PromptTemplateHint}"
-                                       FontSize="12"
-                                       Margin="0,4,0,0"/>
-
                             <!-- The known placeholders in the accent, painted over the box rather
                                  than by it — see PlaceholderLayer. -->
                             <Grid x:Name="TemplateField" Margin="0,10,0,0">
                                 <TextBox x:Name="TemplateBox"
+                                         AutomationProperties.Name="{DynamicResource S.Settings.PromptTemplate}"
                                          Style="{StaticResource SettingsMultilineTextBox}"
                                          MinHeight="150"
                                          TextChanged="TemplateBox_TextChanged"/>
@@ -729,16 +808,19 @@
                                            FontSize="12"
                                            Margin="2,8,0,0"/>
                             </StackPanel>
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
 
-                    <Rectangle Grid.Row="3" Height="1" Margin="0,16,0,0" Fill="{DynamicResource AppSeparator}"/>
-
-                    <!-- The one card in 設定 with buttons on it. Everything else here saves as it is
-                         typed; a half-written prompt saved that way would be sent to the model on
-                         the next capture, so this one is confirmed before it counts. 取消 leaves without
-                         saving, as the close button and Escape do. -->
+                    <StackPanel Grid.Row="3">
+                        <TextBlock x:Name="SaveError" Foreground="{DynamicResource AppError}" TextWrapping="Wrap"
+                                   Margin="0,8,0,0" Visibility="Collapsed"/>
+                        <Rectangle Height="1" Margin="0,16,0,0" Fill="{DynamicResource AppSeparator}"/>
+                    </StackPanel>
                     <Grid Grid.Row="4" Margin="0,14,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                         <Button x:Name="DeleteButton"
                                 HorizontalAlignment="Left"
                                 Style="{StaticResource TextButton}"
@@ -748,7 +830,9 @@
                                 Margin="-12,0,0,0"
                                 Content="{DynamicResource S.Settings.PromptDelete}"
                                 Click="DeleteButton_Click"/>
-
+                            <Button x:Name="CopyButton" Style="{StaticResource TextButton}" Padding="12,0"
+                                    Content="{DynamicResource S.Profiles.Copy}" Height="34" Click="Copy_Click"/>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="CancelButton"
                                     Style="{StaticResource FlatButton}"
@@ -774,7 +858,7 @@
              someone wrote, a deleted one has no undo, and the button that deletes it shares a row
              with the one that saves. A layer of this control rather than a card of its own, so the
              prompt being deleted is still on screen behind the question about it. -->
-        <Grid x:Name="ConfirmLayer"
+        <Grid x:Name="ConfirmLayer" KeyboardNavigation.TabNavigation="Cycle"
               Visibility="Collapsed"
               Background="#8C000000"
               MouseLeftButtonDown="ConfirmScrim_MouseLeftButtonDown">
@@ -798,7 +882,7 @@
                                    Foreground="{DynamicResource AppError}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,10,0"/>
-                        <TextBlock Text="{DynamicResource S.Settings.PromptDeleteTitle}"
+                        <TextBlock x:Name="ConfirmTitle" Text="{DynamicResource S.Settings.PromptDeleteTitle}"
                                    FontFamily="{DynamicResource AppFont}"
                                    FontSize="16"
                                    FontWeight="SemiBold"
@@ -823,7 +907,7 @@
                                 Padding="18,0"
                                 Content="{DynamicResource S.Common.Cancel}"
                                 Click="ConfirmCancelButton_Click"/>
-                        <Button Style="{StaticResource DangerButton}"
+                        <Button x:Name="ConfirmAction" Style="{StaticResource DangerButton}"
                                 Margin="10,0,0,0"
                                 Padding="18,0"
                                 Content="{DynamicResource S.Settings.PromptDelete}"
@@ -838,7 +922,7 @@
              over prose the user wrote; the way switches whichever is answered, so this is only about
              the box. Keeping is the main button, on the right where the eye ends, focused, and what
              Escape answers: the safe half. -->
-        <Grid x:Name="ModeConfirmLayer"
+        <Grid x:Name="ModeConfirmLayer" KeyboardNavigation.TabNavigation="Cycle"
               Visibility="Collapsed"
               Background="#8C000000"
               MouseLeftButtonDown="ConfirmScrim_MouseLeftButtonDown">

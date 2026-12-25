@@ -133,8 +133,9 @@ public class SettingsParsingTests
 
         // Empty rather than the address itself: the provider fills that in, so a settings file that
         // never mentions it keeps following whatever the build defaults to.
-        Assert.Equal("", settings.OpenAiBaseUrl);
-        Assert.Equal("", settings.OpenAiApiKey);
+        var options = OverTranslate.Services.Providers.OpenAiCompatibleProvider.FromSettings(settings);
+        Assert.Equal("", options.BaseUrl);
+        Assert.Equal("", options.ApiKey);
 
         // No profiles and nothing selected is the built-in setting, which is the one shape the panel
         // cannot be left without: it carries the model, the temperature and both prompt pairs.
@@ -144,24 +145,10 @@ public class SettingsParsingTests
     }
 
     /// <summary>
-    /// A settings file written before the model profiles comes back on the built-in setting, with
-    /// nothing pointing at a prompt that no longer exists.
+    /// Older prompt lists stay retired. Their connection still works with the built-in model.
     /// </summary>
-    /// <remarks>
-    /// The OpenAI settings were reshaped from four loose fields and two prompt lists into one list of
-    /// whole profiles, and the old keys were dropped rather than migrated — on the owner's call, since
-    /// a stored prompt has neither a name nor a model to carry into a profile.
-    ///
-    /// What is worth pinning is not that the old values are gone but that nothing survives them. The
-    /// failure to be afraid of is a half-upgrade: the prompts gone while the selection that named one
-    /// of them stays, leaving the panel showing 「我的設定 1」 with nothing behind it and the provider
-    /// sending an empty instruction. It cannot happen — the selection was called
-    /// <c>SelectedAutoPromptId</c> and is now <c>SelectedProfileId</c>, and the reader only ever looks
-    /// for names it knows — but "cannot happen" is exactly the claim that stops being true when
-    /// somebody reuses an old key name for a new purpose.
-    /// </remarks>
     [Fact]
-    public void OpenAiSettingsWrittenBeforeTheProfiles_ComeBackOnTheBuiltInSetting()
+    public void BeforeProfiles_OnlyTheConnectionSurvives()
     {
         var settings = SettingsService.Parse("""
             {
@@ -183,15 +170,12 @@ public class SettingsParsingTests
             }
             """);
 
-        // The connection is the half that was deliberately left where it shipped: it is the server,
-        // and switching which model to ask it for is not switching servers.
-        Assert.Equal("http://localhost:1234/v1", settings.OpenAiBaseUrl);
-        Assert.Equal("local-key", settings.OpenAiApiKey);
-
-        // Everything else starts again, and nothing is left pointing at what is gone.
-        Assert.Empty(settings.OpenAi.Profiles);
-        Assert.Equal("", settings.OpenAi.SelectedProfileId);
-        Assert.Null(settings.OpenAi.SelectedProfile());
+        var profile = Assert.Single(settings.OpenAi.Profiles);
+        Assert.Same(profile, settings.OpenAi.SelectedProfile());
+        Assert.Equal("http://localhost:1234/v1", profile.BaseUrl);
+        Assert.Equal("local-key", profile.ApiKey);
+        Assert.Equal(OverTranslate.Services.Providers.OpenAiCompatibleProvider.RecommendedModel, profile.Model);
+        Assert.Empty(profile.Template);
     }
 
     /// <summary>
@@ -802,8 +786,11 @@ public class SettingsParsingTests
             TargetLanguage = "EN",
             Provider = TranslationProvider.DeepL,
             ApiKey = "round-trip",
-            OpenAiBaseUrl = "http://localhost:1234/v1",
-            OpenAiApiKey = "local-key",
+            OpenAi = new OpenAiSettings
+            {
+                Profiles = [new() { Id = "a", BaseUrl = "http://localhost:1234/v1", ApiKey = "local-key" }],
+                SelectedProfileId = "a",
+            },
             Theme = "Light",
             AutoTranslateAfterSelection = true,
             SaveScreenshotToDisk = true,
@@ -846,8 +833,8 @@ public class SettingsParsingTests
         Assert.Equal("JA", settings.Realtime.TargetLanguage);
         Assert.Equal(TranslationProvider.OpenAI, settings.Realtime.Provider);
         Assert.Equal("round-trip", settings.ApiKey);
-        Assert.Equal("http://localhost:1234/v1", settings.OpenAiBaseUrl);
-        Assert.Equal("local-key", settings.OpenAiApiKey);
+        Assert.Equal("http://localhost:1234/v1", settings.OpenAi.SelectedProfile()!.BaseUrl);
+        Assert.Equal("local-key", settings.OpenAi.SelectedProfile()!.ApiKey);
         Assert.Equal("Light", settings.Theme);
         Assert.True(settings.AutoTranslateAfterSelection);
         Assert.True(settings.SaveScreenshotToDisk);

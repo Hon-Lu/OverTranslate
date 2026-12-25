@@ -329,8 +329,15 @@ public static class DiagnosticBundleService
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private static void RedactInPlace(JsonObject obj)
+    private static void RedactInPlace(JsonNode node)
     {
+        if (node is JsonArray items)
+        {
+            foreach (var item in items)
+                if (item is not null) RedactInPlace(item);
+            return;
+        }
+        if (node is not JsonObject obj) return;
         // Materialised first: the loop reassigns properties, which cannot be done while enumerating
         // the live collection.
         foreach (var name in obj.Select(pair => pair.Key).ToList())
@@ -339,12 +346,12 @@ public static class DiagnosticBundleService
             {
                 // Realtime keeps its own copy of the provider settings, so the walk has to recurse
                 // rather than only look at the top level.
-                case JsonObject nested:
-                    RedactInPlace(nested);
+                case JsonObject or JsonArray:
+                    RedactInPlace(obj[name]!);
                     continue;
 
                 case JsonValue value when value.TryGetValue(out string? text):
-                    if (IsSecret(name))
+                    if (name is "BaseUrl" or "ProviderHost" or "Template" || IsSecret(name))
                         obj[name] = Mask(text);
                     else if (name.EndsWith("BaseUrl", StringComparison.Ordinal))
                         obj[name] = StripUrlCredentials(text);

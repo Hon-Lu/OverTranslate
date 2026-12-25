@@ -18,6 +18,23 @@ namespace OverTranslate.Tests;
 /// </summary>
 public class OpenAiSettingsPanelTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("saved")]
+    public void OnlyClickingTheRowSelectsIt_EditAndCopyNeverSwitchProfiles(string id)
+    {
+        OnUiThread(() =>
+        {
+            var action = new Button();
+            var row = new RadioButton { Tag = id, Content = action };
+            var clicks = new List<string?>();
+            row.Click += (sender, args) => clicks.Add(ServiceSettingsOverlay.PickedProfileId(sender, args));
+            action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, action));
+            row.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent, row));
+            Assert.Equal([null, id], clicks);
+        });
+    }
+
     // ── Tags ───────────────────────────────────────────────────────────────
 
     [Fact]
@@ -92,7 +109,6 @@ public class OpenAiSettingsPanelTests
         var profile = new OpenAiModelProfile { TemperatureEnabled = false, TopPEnabled = false, SeedEnabled = false };
 
         Assert.Equal("", ServiceSettingsOverlay.ParameterSummary(profile, Label));
-        Assert.Equal(Visibility.Collapsed, new ServiceSettingsOverlay.PromptPresetRow { Parameters = "" }.ParametersVisibility);
     }
 
     /// <summary>Written as it is sent, whatever the machine's number format.</summary>

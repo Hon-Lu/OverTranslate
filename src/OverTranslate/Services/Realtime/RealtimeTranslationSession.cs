@@ -1670,6 +1670,7 @@ public sealed class RealtimeTranslationSession
     // engine's wording forever.
     private string CacheKeyPrefix(string sourceLanguage, string targetLanguage) =>
         $"{_provider}|{sourceLanguage}|{targetLanguage}|" +
+        (_provider == Models.TranslationProvider.OpenAI ? SettingsService.OpenAiRevision + "|" : "") +
         (WithContext ? GlossaryKey(targetLanguage) + "|" : "");
 
     /// <summary>

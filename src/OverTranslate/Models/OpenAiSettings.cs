@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using OverTranslate.Services;
+
 namespace OverTranslate.Models;
 
 /// <summary>
@@ -14,7 +17,7 @@ namespace OverTranslate.Models;
 /// beside 「Qwen 測試」 says which model is in use, and two prompts that both open "Translate the
 /// following" does not.
 /// </remarks>
-public class OpenAiModelProfile
+public class OpenAiModelProfile : IJsonOnDeserialized
 {
     /// <summary>
     /// Identifies this profile for <see cref="OpenAiSettings.SelectedProfileId"/>.
@@ -25,10 +28,97 @@ public class OpenAiModelProfile
     /// profile is created — see <see cref="OpenAiSettings.NewId"/> — and never rewritten, so the
     /// selection survives a rename.
     /// </remarks>
-    public string Id { get; set; } = "";
+    public string Id
+    {
+        get => _id;
+        set
+        {
+            if (_id == value) return;
+            ClearBoundKey();
+            _id = value ?? "";
+        }
+    }
+    private string _id = "";
 
     /// <summary>What the list calls it. The user's own words, capped at a readable length.</summary>
     public string Name { get; set; } = "";
+
+    // Empty values keep following the application's current defaults.
+    public string BaseUrl
+    {
+        get => _baseUrl;
+        set
+        {
+            if (_baseUrl == value) return;
+            ClearBoundKey();
+            _baseUrl = value ?? "";
+        }
+    }
+    private string _baseUrl = "";
+
+    // The JSON reader may assign the cipher text first. It has no binding
+    // until deserialization finishes, so never discard it while reading.
+    private void ClearBoundKey()
+    {
+        if (_binding != null || _key.Length > 0) ApiKey = "";
+    }
+
+    public int? TimeoutSeconds { get; set; }
+
+    // Only the encrypted value belongs in appsettings.json. Defer decryption until
+    // the id and endpoint have both been read, regardless of JSON property order.
+    private string _key = "";
+    private string? _protectedKey;
+    private string? _binding;
+
+    [JsonIgnore]
+    public string ApiKey
+    {
+        get => _key;
+        set
+        {
+            if (value == _key && !KeyUnavailable) return;
+            _key = value ?? "";
+            _protectedKey = null;
+            KeyUnavailable = false;
+        }
+    }
+
+    [JsonIgnore]
+    public bool KeyUnavailable { get; private set; }
+
+    [JsonInclude, JsonPropertyName("ApiKey")]
+    internal string ProtectedKey
+    {
+        get
+        {
+            if (KeyUnavailable) return _protectedKey ?? "";
+            if (_key.Length == 0) return "";
+            var binding = OpenAiKeyProtection.Binding(Id, BaseUrl);
+            if (_protectedKey is null || _binding != binding)
+            {
+                _protectedKey = OpenAiKeyProtection.Protect(_key, binding);
+                _binding = binding;
+            }
+            return _protectedKey;
+        }
+        private set => _protectedKey = value;
+    }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        Name ??= "";
+        Model ??= "";
+        Template ??= "";
+        if (string.IsNullOrEmpty(_protectedKey)) return;
+        _binding = OpenAiKeyProtection.Binding(Id, BaseUrl);
+        KeyUnavailable = !OpenAiKeyProtection.TryRead(_protectedKey, _binding, out _key);
+    }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OpenAiPresetSource? Source { get; set; }
+
+    internal OpenAiModelProfile Copy() => (OpenAiModelProfile)MemberwiseClone();
 
     /// <summary>
     /// The model to ask for, exactly as the server names it.
@@ -153,25 +243,12 @@ public class OpenAiModelProfile
     public string Template { get; set; } = "";
 }
 
-/// <summary>
-/// Everything the OpenAI-compatible provider keeps that is not one value on one line.
-/// </summary>
-/// <remarks>
-/// A group of its own, following <see cref="RealtimeSettings"/>: the profiles are a list of objects
-/// rather than a value, and a list belongs under the feature that owns it rather than flat beside
-/// the endpoint. The connection — <see cref="AppSettings.OpenAiBaseUrl"/> and
-/// <see cref="AppSettings.OpenAiApiKey"/> — deliberately stays where it shipped, and deliberately
-/// stays out of the profiles: it is the server, and switching which model to ask that server for is
-/// not switching servers.
-///
-/// The keys that did ship and are gone — <c>OpenAiPromptAuto</c>, <c>OpenAiPromptExplicit</c>,
-/// <c>AutoPrompts</c>, <c>ExplicitPrompts</c>, <c>OpenAiModel</c> and the flat temperature pair —
-/// were dropped rather than migrated, on the owner's call. A stored prompt has no name and no model
-/// beside it, and carrying one into this list would mean inventing both. A profile's own
-/// <c>Auto</c> and <c>Explicit</c> prompt pairs went the same way when templates came in: every
-/// profile starts on the default template, and the file from before is kept beside the new one —
-/// see <see cref="Services.SettingsBackup"/>.
-/// </remarks>
+// Identifies the reviewed revision. User edits never change this reference.
+public sealed record OpenAiPresetSource(
+    string Id, int Revision, string Digest, bool RequiresKey, bool CustomConnection = false,
+    string? Provider = null, string? ProviderHost = null);
+
+/// <summary>The selected profile owns the entire connection.</summary>
 public class OpenAiSettings
 {
     /// <summary>
@@ -225,6 +302,21 @@ public class OpenAiSettings
         if (SelectedProfileId.Length == 0) return null;
 
         return Profiles.FirstOrDefault(p => p.Id == SelectedProfileId);
+    }
+
+    internal OpenAiSettings Snapshot() => new() { Profiles = [.. Profiles], SelectedProfileId = SelectedProfileId };
+
+    internal string UniqueName(string name)
+    {
+        string candidate = name;
+        for (int i = 2; Profiles.Any(p => string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)); i++)
+        {
+            var suffix = $" ({i})";
+            int length = Math.Min(name.Length, MaxNameLength - suffix.Length);
+            if (length > 0 && char.IsHighSurrogate(name[length - 1])) length--;
+            candidate = name[..length].TrimEnd() + suffix;
+        }
+        return candidate;
     }
 
     /// <summary>A fresh <see cref="OpenAiModelProfile.Id"/>, unique against everything stored.</summary>

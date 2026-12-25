@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OverTranslate\OverTranslate.csproj" />
+    <Compile Include="..\..\tools\OpenAiPresets\PresetCatalogBuilder.cs" Link="PresetCatalogBuilder.cs" />
     <!-- RapidOcrNet brings the CPU onnxruntime 1.27 back in transitively; keep only the DirectML one. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.27.0" ExcludeAssets="all" />
   </ItemGroup>

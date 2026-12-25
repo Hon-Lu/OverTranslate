@@ -16,20 +16,7 @@ using Size = System.Windows.Size;
 
 namespace OverTranslate.Views.Settings;
 
-/// <summary>
-/// Writes one named model setting — the card that opens over
-/// <see cref="ServiceSettingsOverlay"/> when a setting is added or edited.
-/// </summary>
-/// <remarks>
-/// The one surface in 設定 that does not save as it is typed. Everything behind it is a value that
-/// takes effect the moment it changes; the template is prose, and half a sentence saved
-/// on the way to the whole one is what the model would be sent on the next capture. So this card is
-/// confirmed, and cancelling it leaves the stored setting exactly as it was.
-///
-/// It writes the settings itself rather than handing a result back, because what it changes is a
-/// list rather than a field: adding, renaming and deleting are three different edits to it, and
-/// the panel behind only ever needs to be told that the list moved.
-/// </remarks>
+/// <summary>Edits a connection and model together. The library commits the draft on confirmation.</summary>
 public partial class PromptEditOverlay : UserControl
 {
     private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(140));
@@ -43,20 +30,17 @@ public partial class PromptEditOverlay : UserControl
     /// <summary>True while the card is being filled in, so initialization never trims or writes.</summary>
     private bool _loading;
 
-    /// <summary>
-    /// The preset being edited, or empty while a new one is being written.
-    /// </summary>
-    /// <remarks>
-    /// The id rather than the object, so a save cannot write onto a preset that was removed from
-    /// the list while this card was open — it looks the preset up again at the moment it commits.
-    /// </remarks>
+    private bool _copy;
+    private bool _discard;
+    private bool _keyCleared;
+    private object? _initial;
+    private OpenAiModelProfile? _original;
+    internal Action<OpenAiSettings, Action, Action<string>> SaveProfiles { get; set; } = null!;
+
     private string _editingId = "";
 
     /// <summary>Whether the setting on this card sends as a batch — the two cards above the template.</summary>
     private bool _batch;
-
-    /// <summary>Raised once the stored prompt library has changed, before the card closes.</summary>
-    public event EventHandler? Changed;
 
     /// <summary>Raised once the card has gone, saved or not, so the panel behind can take focus back.</summary>
     public event EventHandler? Closed;
@@ -72,22 +56,18 @@ public partial class PromptEditOverlay : UserControl
         TemplateLayer.Placeholders = OpenAiCompatibleProvider.Placeholders;
     }
 
-    // ── Open / close ─────────────────────────────────────────────────────────
-
-    /// <param name="profile">The setting to edit, or null to write a new one.</param>
-    /// <param name="suggestedName">
-    /// What to call a new setting until the user renames it. Ignored when editing.
-    /// </param>
-    public void Open(OpenAiModelProfile? profile, string suggestedName)
+    public void Open(OpenAiModelProfile? profile, string suggestedName, bool copy = false)
     {
+        _copy = copy;
+        _original = profile;
+        _keyCleared = false;
+        SaveError.Visibility = Visibility.Collapsed;
         _editingId = profile?.Id ?? "";
 
         _loading = true;
         try
         {
-            TitleText.Text = LocalizationService.Get(
-                profile is null ? "S.Settings.PromptAddTitle" : "S.Settings.PromptEditTitle");
-
+            UpdateTitle();
             NameBox.Text = profile?.Name ?? suggestedName;
 
             // An empty template is the application's for the way the setting sends, and opens as its
@@ -119,7 +99,15 @@ public partial class PromptEditOverlay : UserControl
             SeedEnabledCheckBox.IsChecked = sampling.SeedEnabled;
             SeedBox.Text = sampling.Seed.ToString(CultureInfo.InvariantCulture);
 
-            // Nothing to delete while the setting does not exist yet.
+            OpenAiBaseUrlBox.Text = sampling.BaseUrl;
+            OpenAiApiKeyBox.Reset(sampling.ApiKey);
+            OpenAiTimeoutBox.Text = sampling.TimeoutSeconds?.ToString(CultureInfo.InvariantCulture) ?? "";
+            OpenAiBaseUrlPlaceholder.Text = OpenAiCompatibleProvider.DefaultBaseUrl;
+            OpenAiTimeoutPlaceholder.Text = OpenAiCompatibleProvider.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+            TemplateHost.Visibility = Visibility.Collapsed;
+            TemplateChevronRotation.Angle = 0;
+            CopyButton.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
+            CopyButton.IsEnabled = SettingsService.Instance.Current.OpenAi.Profiles.Count < OpenAiSettings.MaxProfiles;
             DeleteButton.Visibility = profile is null ? Visibility.Collapsed : Visibility.Visible;
 
             // Left open by a card that was closed from inside the confirmation, otherwise.
@@ -141,6 +129,7 @@ public partial class PromptEditOverlay : UserControl
 
         UpdateAdvancedChrome();
         UpdateChrome();
+        _initial = Draft();
 
         Visibility = Visibility.Visible;
 
@@ -174,6 +163,8 @@ public partial class PromptEditOverlay : UserControl
         var fade = new DoubleAnimation { From = 1, To = 0, Duration = FadeDuration };
         fade.Completed += (_, _) =>
         {
+            OpenAiApiKeyBox.Reset();
+            _initial = _original = null;
             Visibility = Visibility.Collapsed;
             ReleaseAnimations();
             Closed?.Invoke(this, EventArgs.Empty);
@@ -196,18 +187,17 @@ public partial class PromptEditOverlay : UserControl
         Card.CacheMode = null;
     }
 
-    /// <summary>
-    /// The labels this card composes in code — the title — and the template box while it still
-    /// reads as the default: that one is the application's text, which follows the interface. The
-    /// other boxes hold what the user typed, in whatever language they typed it.
-    /// </summary>
+    private void UpdateTitle()
+    {
+        TitleText.Text = LocalizationService.Get(_editingId.Length != 0 ? "S.Profiles.EditTitle" :
+            _copy ? "S.Profiles.CopyTitle" : "S.Profiles.NewTitle");
+        SaveButton.Content = LocalizationService.Get(_editingId.Length != 0 ? "S.Common.Save" :
+            _copy ? "S.Profiles.SaveCopy" : "S.Profiles.SaveUse");
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        TitleText.Text = LocalizationService.Get(
-            _editingId.Length == 0 ? "S.Settings.PromptAddTitle" : "S.Settings.PromptEditTitle");
-
-        // Assigned rather than put in through Refill: nothing of the user's is replaced, and the
-        // undo history of a box that was never written in is nothing to keep.
+        UpdateTitle();
         var wasDefault = IsDefault(TemplateBox.Text);
         _defaultTemplate = OpenAiCompatibleProvider.DefaultTemplate(_batch);
         if (wasDefault) TemplateBox.Text = _defaultTemplate;
@@ -239,7 +229,7 @@ public partial class PromptEditOverlay : UserControl
             // switch's question it is the safe answer, keeping the box as it is.
             if (ConfirmLayer.Visibility == Visibility.Visible) CloseConfirm();
             else if (ModeConfirmLayer.Visibility == Visibility.Visible) CloseModeConfirm();
-            else Close();
+            else RequestClose();
 
             e.Handled = true;
         }
@@ -324,6 +314,7 @@ public partial class PromptEditOverlay : UserControl
 
         UpdateChrome();
         WriteModeConfirm();
+        Scrim.IsEnabled = false;
         ModeConfirmLayer.Visibility = Visibility.Visible;
         ModeKeepButton.Focus();
     }
@@ -342,7 +333,12 @@ public partial class PromptEditOverlay : UserControl
         ModeConfirmMessage.Text = LocalizationService.Get(
             _batch ? "S.Settings.PromptModeSwitchToBatch" : "S.Settings.PromptModeSwitchToSegment");
 
-    private void CloseModeConfirm() => ModeConfirmLayer.Visibility = Visibility.Collapsed;
+    private void CloseModeConfirm()
+    {
+        Scrim.IsEnabled = true;
+        ModeConfirmLayer.Visibility = Visibility.Collapsed;
+        (_batch ? BatchRadio : SegmentRadio).Focus();
+    }
 
     /// <summary>Leaves the box as the user wrote it; the way stays switched.</summary>
     private void ModeKeepButton_Click(object sender, RoutedEventArgs e) => CloseModeConfirm();
@@ -395,7 +391,79 @@ public partial class PromptEditOverlay : UserControl
 
         TemplateResetButton.IsEnabled = !IsDefault(TemplateBox.Text);
 
-        SaveButton.IsEnabled = NameBox.Text.Trim().Length > 0 && ModelBox.Text.Trim().Length > 0;
+        if (_loading) return;
+        OpenAiBaseUrlPlaceholder.Visibility = OpenAiBaseUrlBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OpenAiTimeoutPlaceholder.Visibility = OpenAiTimeoutBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var address = OpenAiBaseUrlBox.Text.Trim();
+        var valid = address.Length == 0 || OverTranslate.Translation.OpenAi.OpenAiChatEndpoint.Resolve(address) != null;
+        var timeout = TryTimeout(out _);
+        var keyRequired = (_original?.KeyUnavailable == true || _original?.Source?.RequiresKey == true) &&
+            address == _original?.BaseUrl && OpenAiApiKeyBox.Secret.Trim().Length == 0;
+        KeyPlaceholder.Visibility = OpenAiApiKeyBox.Secret.Length == 0 && !keyRequired
+            ? Visibility.Visible : Visibility.Collapsed;
+        var error = !valid ? LocalizationService.Get("S.Error.OpenAiBadUrl")
+            : !timeout ? LocalizationService.Format("S.Settings.OpenAiTimeoutMin", OpenAiCompatibleProvider.MinTimeoutSeconds)
+            : keyRequired ? LocalizationService.Get("S.Profiles.KeyRequired")
+            : _keyCleared ? LocalizationService.Get("S.Profiles.Cleared") : "";
+        ConnectionHint.Text = error;
+        ConnectionHint.Visibility = error.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SaveButton.IsEnabled = valid && timeout && !keyRequired && NameBox.Text.Trim().Length > 0 &&
+            ModelBox.Text.Trim().Length > 0 && !OpenAiApiKeyBox.Secret.Any(char.IsControl);
+        var defaults = OpenAiCompatibleProvider.BuiltInProfile();
+        bool standard = ThinkingOffCheckBox.IsChecked == defaults.ThinkingOff &&
+            TemperatureEnabledCheckBox.IsChecked == defaults.TemperatureEnabled &&
+            TopPEnabledCheckBox.IsChecked == defaults.TopPEnabled &&
+            SeedEnabledCheckBox.IsChecked == defaults.SeedEnabled &&
+            ReadNumber(TemperatureBox, MaxTemperature) == defaults.Temperature &&
+            ReadNumber(TopPBox, MaxTopP) == defaults.TopP && ReadSeed() == defaults.Seed;
+        AdvancedSummary.Text = Summary(standard);
+        TemplateSummary.Text = Summary(IsDefault(TemplateBox.Text));
+
+        static string Summary(bool standard) => LocalizationService.Get(
+            standard ? "S.Settings.PromptDefaultName" : "S.Profiles.Custom");
+    }
+
+    private object Draft() => (NameBox.Text, ModelBox.Text, OpenAiBaseUrlBox.Text, OpenAiApiKeyBox.Secret,
+        OpenAiTimeoutBox.Text, _batch, OpenAiCompatibleProvider.TemplateToStore(TemplateBox.Text, _batch),
+        TemperatureEnabledCheckBox.IsChecked, TemperatureBox.Text, TopPEnabledCheckBox.IsChecked, TopPBox.Text,
+        SeedEnabledCheckBox.IsChecked, SeedBox.Text, ThinkingOffCheckBox.IsChecked);
+
+    private void Address_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (OpenAiApiKeyBox.Secret.Length > 0)
+        {
+            OpenAiApiKeyBox.Reset();
+            _keyCleared = true;
+        }
+        UpdateChrome();
+    }
+
+    private void OpenAiSecret_SecretChanged(object? sender, EventArgs e)
+    {
+        _keyCleared = false;
+        UpdateChrome();
+    }
+
+    private bool TryTimeout(out int? seconds)
+    {
+        seconds = null;
+        var text = OpenAiTimeoutBox.Text.Trim();
+        if (text.Length == 0) return true;
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ||
+            value < OpenAiCompatibleProvider.MinTimeoutSeconds) return false;
+        seconds = value;
+        return true;
+    }
+
+    private void Timeout_Changed(object sender, TextChangedEventArgs e) => UpdateChrome();
+
+    private void TemplateToggle_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = TemplateHost.Visibility != Visibility.Visible;
+        TemplateHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        TemplateChevronRotation.Angle = show ? 180 : 0;
+        if (show) TemplateField.BringIntoView();
     }
 
     /// <summary>
@@ -612,7 +680,7 @@ public partial class PromptEditOverlay : UserControl
             !double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
             return 0;
 
-        return Math.Clamp(value, 0, max);
+        return double.IsFinite(value) ? Math.Clamp(value, 0, max) : 0;
     }
 
     /// <summary>What is in the seed box, or 0 when it is not a whole number at all.</summary>
@@ -634,7 +702,7 @@ public partial class PromptEditOverlay : UserControl
     }
 
     private static string FormatNumber(double value) =>
-        value.ToString("0.##", CultureInfo.InvariantCulture);
+        value.ToString("G", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Brings the four cards in line with what is on screen: a parameter that is not sent has its
@@ -658,35 +726,54 @@ public partial class PromptEditOverlay : UserControl
 
     // ── Committing ───────────────────────────────────────────────────────────
 
+    private void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        var library = SettingsService.Instance.Current.OpenAi;
+        if (library.Profiles.Count >= OpenAiSettings.MaxProfiles) return;
+        _editingId = "";
+        _copy = true;
+        _original = null;
+        _keyCleared = OpenAiApiKeyBox.Secret.Length > 0;
+        OpenAiApiKeyBox.Reset();
+        NameBox.Text = library.UniqueName(NameBox.Text.Trim());
+        DeleteButton.Visibility = CopyButton.Visibility = Visibility.Collapsed;
+        UpdateTitle();
+        UpdateChrome();
+        NameBox.Focus();
+        NameBox.SelectAll();
+    }
+
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
+        UpdateChrome();
+        if (!SaveButton.IsEnabled || !TryTimeout(out var timeout)) return;
         var name = NameBox.Text.Trim();
         var model = ModelBox.Text.Trim();
-        if (name.Length == 0 || model.Length == 0) return;
-
-        var openAi = SettingsService.Instance.Current.OpenAi;
-
-        // Looked up again rather than held: the list is the stored one, and this card has been open
-        // for as long as someone took to write a paragraph.
-        var profile = openAi.Profiles.FirstOrDefault(p => p.Id == _editingId);
-        if (profile is null)
+        var openAi = SettingsService.Instance.Current.OpenAi.Snapshot();
+        var profile = _original?.Copy() ?? new OpenAiModelProfile();
+        if (_editingId.Length == 0)
         {
-            // The panel does not offer to add past the cap, so this only fires if the list filled up
-            // behind this card. Closing without writing is the honest answer.
             if (openAi.Profiles.Count >= OpenAiSettings.MaxProfiles)
             {
-                Close();
+                Failed(LocalizationService.Get("S.Profiles.Full"));
                 return;
             }
-
-            profile = new OpenAiModelProfile { Id = OpenAiSettings.NewId() };
+            profile.Id = OpenAiSettings.NewId();
             openAi.Profiles.Add(profile);
-
-            // A setting someone just wrote is a setting they want used. Adding one and then having
-            // to pick it in the list would make the first half of that gesture do nothing.
-            openAi.SelectedProfileId = profile.Id;
+            if (!_copy) openAi.SelectedProfileId = profile.Id;
+        }
+        else
+        {
+            var index = openAi.Profiles.FindIndex(p => ReferenceEquals(p, _original));
+            if (index < 0) { Failed(LocalizationService.Get("S.Profiles.SaveFailed")); return; }
+            openAi.Profiles[index] = profile;
         }
 
+        profile.BaseUrl = OpenAiBaseUrlBox.Text.Trim();
+        if (_original?.BaseUrl != profile.BaseUrl && profile.Source is { } origin)
+            profile.Source = origin with { CustomConnection = true, RequiresKey = false };
+        profile.ApiKey = OpenAiApiKeyBox.Secret.Trim();
+        profile.TimeoutSeconds = timeout;
         profile.Name = name;
         profile.Model = model;
         profile.ThinkingOff = ThinkingOffCheckBox.IsChecked == true;
@@ -699,37 +786,51 @@ public partial class PromptEditOverlay : UserControl
         profile.Batch = _batch;
         profile.Template = OpenAiCompatibleProvider.TemplateToStore(TemplateBox.Text, _batch);
 
-        Commit();
+        SaveProfiles(openAi, Close, Failed);
     }
 
-    /// <summary>
-    /// Asks before deleting — the one confirmation in the application.
-    /// </summary>
-    /// <remarks>
-    /// Every other destructive gesture here is undoable (Ctrl+Z in a box) or costs a setting that is
-    /// one click to restore. This one throws away prose someone wrote, with nothing to get it back,
-    /// from a button that shares a row with 儲存.
-    /// </remarks>
-    private void DeleteButton_Click(object sender, RoutedEventArgs e)
+    private void Failed(string message)
     {
+        SaveError.Text = message;
+        SaveError.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SaveButton.Focus();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e) => RequestClose();
+
+    internal void RequestClose()
+    {
+        if (ConfirmLayer.Visibility == Visibility.Visible) { CloseConfirm(); return; }
+        if (ModeConfirmLayer.Visibility == Visibility.Visible) { CloseModeConfirm(); return; }
+        if (Equals(_initial, Draft())) Close();
+        else ShowConfirm(true);
+    }
+
+    private void DeleteButton_Click(object sender, RoutedEventArgs e) => ShowConfirm(false);
+
+    private void ShowConfirm(bool discard)
+    {
+        _discard = discard;
+        Scrim.IsEnabled = false;
         WriteConfirmMessage();
         ConfirmLayer.Visibility = Visibility.Visible;
-
-        // The safe half takes focus, so Enter or Space arriving from the click that opened this
-        // lands on 取消 rather than on the button that deletes.
         ConfirmCancelButton.Focus();
     }
 
-    /// <summary>Names the prompt in the question, so the reader is not asked about "the prompt".</summary>
     private void WriteConfirmMessage()
     {
-        // The box rather than the stored preset: a rename typed but not yet saved is still what the
-        // user is looking at, and asking about the old name would be asking about something else.
-        ConfirmMessage.Text = LocalizationService.Format(
-            "S.Settings.PromptDeleteConfirm", NameBox.Text.Trim());
+        ConfirmTitle.Text = LocalizationService.Get(_discard ? "S.Profiles.Discard" : "S.Settings.PromptDeleteTitle");
+        ConfirmAction.Content = LocalizationService.Get(_discard ? "S.Profiles.Discard" : "S.Settings.PromptDelete");
+        ConfirmMessage.Text = _discard ? LocalizationService.Get("S.Profiles.DiscardHint")
+            : LocalizationService.Format("S.Settings.PromptDeleteConfirm", _original?.Name ?? "");
     }
 
-    private void CloseConfirm() => ConfirmLayer.Visibility = Visibility.Collapsed;
+    private void CloseConfirm()
+    {
+        ConfirmLayer.Visibility = Visibility.Collapsed;
+        Scrim.IsEnabled = true;
+        CancelButton.Focus();
+    }
 
     private void ConfirmCancelButton_Click(object sender, RoutedEventArgs e) => CloseConfirm();
 
@@ -740,23 +841,11 @@ public partial class PromptEditOverlay : UserControl
     private void ConfirmDeleteButton_Click(object sender, RoutedEventArgs e)
     {
         CloseConfirm();
-
-        var openAi = SettingsService.Instance.Current.OpenAi;
+        if (_discard) { Close(); return; }
+        var openAi = SettingsService.Instance.Current.OpenAi.Snapshot();
         openAi.Profiles.RemoveAll(p => p.Id == _editingId);
-
-        // Back to the built-in setting rather than to whichever profile happens to be next in the
-        // list: the provider resolves an id that names nothing the same way, and a silent move onto
-        // a neighbouring model would change what gets sent without saying so.
         if (openAi.SelectedProfileId == _editingId) openAi.SelectedProfileId = "";
-
-        Commit();
-    }
-
-    private void Commit()
-    {
-        SettingsService.Instance.Save();
-        Changed?.Invoke(this, EventArgs.Empty);
-        Close();
+        SaveProfiles(openAi, Close, Failed);
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => Close();
