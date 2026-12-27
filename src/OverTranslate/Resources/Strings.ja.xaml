@@ -1143,6 +1143,9 @@
     <sys:String x:Key="S.Settings.OcrPacks">認識言語</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksGeneral">汎用モデル</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDedicated">言語別モデル</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrName">OverOCR · 横書き日本語</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrHint">日本語を選ぶと、スクリーンショット翻訳とリアルタイム翻訳で細字や色付き文字、ドット文字の認識を改善します。自動検出と縦書きには影響しません。</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrUnavailable">OverOCR を使用できないため、汎用モデルに切り替えました。オフにしてからオンにするか、削除して再ダウンロードしてください。</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksListSeparator">、</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksMissing">未ダウンロード · {0}</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDelete">削除</sys:String>

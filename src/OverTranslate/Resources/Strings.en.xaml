@@ -1141,6 +1141,9 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Settings.OcrPacks">Recognition languages</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksGeneral">General model</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDedicated">Language-specific models</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrName">OverOCR · Horizontal Japanese</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrHint">Select Japanese to improve recognition of thin, colored and pixel fonts in screenshots and real-time translation. Auto-detect and vertical text are unchanged.</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrUnavailable">OverOCR is unavailable. Using the general model. Switch OverOCR off and on to retry, or delete it and download it again.</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksListSeparator" xml:space="preserve">, </sys:String>
     <sys:String x:Key="S.Settings.OcrPacksMissing">Not downloaded · {0}</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDelete">Delete</sys:String>

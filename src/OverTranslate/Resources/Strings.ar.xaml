@@ -1148,6 +1148,9 @@
     <sys:String x:Key="S.Settings.OcrPacks">لغات التعرّف</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksGeneral">النموذج العام</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDedicated">نماذج خاصة بلغات معيّنة</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrName">OverOCR · اليابانية الأفقية</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrHint">اختر اليابانية لتحسين التعرف على الخطوط الرفيعة والملونة والبكسلية في لقطات الشاشة والترجمة الفورية. لا يتغير الكشف التلقائي أو النص العمودي.</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrUnavailable">تعذّر استخدام OverOCR، فتم الرجوع إلى النموذج العام. أوقف OverOCR ثم شغّله لإعادة المحاولة، أو احذفه ونزّله مجددًا.</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksListSeparator" xml:space="preserve">، </sys:String>
     <sys:String x:Key="S.Settings.OcrPacksMissing">غير منزّل · {0}</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDelete">حذف</sys:String>

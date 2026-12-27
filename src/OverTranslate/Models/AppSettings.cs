@@ -370,6 +370,9 @@ public class AppSettings
     /// </remarks>
     public bool UseMangaModels { get; set; } = true;
 
+    /// <summary>Use the optional horizontal Japanese recognizer when installed.</summary>
+    public bool UseOverOcr { get; set; } = true;
+
     /// <summary>
     /// What the manga models run on. The GPU unless the user picks the CPU on the card; on a
     /// machine whose graphics cannot run them, the CPU whatever this says — it is left as it is, so a

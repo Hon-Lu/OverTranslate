@@ -1162,6 +1162,9 @@
     <sys:String x:Key="S.Settings.OcrPacks">辨識語言</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksGeneral">通用模型</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDedicated">語言專用模型</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrName">OverOCR · 橫排日文</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrHint">選擇日文時，改善截圖與即時翻譯中的細字、彩色字和點陣字辨識。自動偵測與直排不受影響。</sys:String>
+    <sys:String x:Key="S.Settings.OverOcrUnavailable">OverOCR 無法使用，已切回通用模型。可關閉再開啟以重試，或刪除後重新下載。</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksListSeparator">、</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksMissing">未下載 · {0}</sys:String>
     <sys:String x:Key="S.Settings.OcrPacksDelete">刪除</sys:String>

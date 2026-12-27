@@ -25,12 +25,14 @@ public partial class OcrLanguagePacksCard : UserControl
         Loaded += (_, _) =>
         {
             LocalizationService.LanguageChanged += OnChanged;
+            OcrLanguagePacks.OverOcr.Failed += OnChanged;
             foreach (var pack in OcrLanguagePacks.All) pack.Changed += OnChanged;
             Render();
         };
         Unloaded += (_, _) =>
         {
             LocalizationService.LanguageChanged -= OnChanged;
+            OcrLanguagePacks.OverOcr.Failed -= OnChanged;
             foreach (var pack in OcrLanguagePacks.All) pack.Changed -= OnChanged;
         };
     }
@@ -176,7 +178,79 @@ public partial class OcrLanguagePacksCard : UserControl
             below = line;
         }
 
+        if (pack == OcrLanguagePacks.OverOcr.Pack)
+            return OverOcrRow(status, dot, action, below, first);
+
         return Row(Tags(pack.Codes), Pill(status, dot), action, below, first);
+    }
+
+    // The model name and scope need the full line, especially in the narrow two-column layout.
+    private static FrameworkElement OverOcrRow(string status, string dot, Button action,
+        FrameworkElement? below, bool first)
+    {
+        var model = OcrLanguagePacks.OverOcr;
+        var panel = new StackPanel();
+        var title = Label(model.Pack.LanguagesText, "AppTextPrimary", 12);
+        title.FontWeight = FontWeights.SemiBold;
+        panel.Children.Add(title);
+        var hint = Label(LocalizationService.Get("S.Settings.OverOcrHint"), "AppTextSecondary", 12);
+        hint.Margin = new Thickness(0, 4, 0, 0);
+        panel.Children.Add(hint);
+
+        var controls = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        action.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(action, Dock.Right);
+        controls.Children.Add(action);
+        var state = new Border { HorizontalAlignment = System.Windows.HorizontalAlignment.Left };
+        var warning = Label(LocalizationService.Get("S.Settings.OverOcrUnavailable"), "AppError", 12);
+        if (model.Pack.IsReady)
+        {
+            var toggle = new System.Windows.Controls.CheckBox
+            {
+                IsChecked = model.Enabled,
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            toggle.SetResourceReference(StyleProperty, "ToggleSwitch");
+            System.Windows.Automation.AutomationProperties.SetName(toggle, title.Text);
+            void UpdateStatus()
+            {
+                var key = model.Unavailable ? "S.Settings.MangaModelsNoGpu"
+                    : model.Enabled ? "S.Settings.MangaModelsReady" : "S.Settings.MangaModelsDisabled";
+                string color = model.Unavailable ? "#E8A03C" : model.Enabled ? "#34C759" : "#8E8E93";
+                state.Child = Pill($"{LocalizationService.Get(key)} · {status}", color);
+                warning.Visibility = model.Unavailable ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            toggle.Click += (_, _) =>
+            {
+                SetOverOcrEnabled(toggle.IsChecked == true);
+                UpdateStatus();
+            };
+            controls.Children.Add(toggle);
+            UpdateStatus();
+            if (model.Unavailable) below = warning;
+        }
+        else
+        {
+            state.Child = Pill(status, dot);
+        }
+        controls.Children.Add(state);
+        panel.Children.Add(controls);
+        if (below is not null)
+        {
+            below.Margin = new Thickness(0, 8, 0, 0);
+            panel.Children.Add(below);
+        }
+        return Line(panel, first);
+    }
+
+    private static void SetOverOcrEnabled(bool enabled)
+    {
+        OcrLanguagePacks.OverOcr.Enabled = enabled;
+        var settings = SettingsService.Instance;
+        if (settings.Current.UseOverOcr == enabled) return;
+        settings.Current.UseOverOcr = enabled;
+        settings.Save();
     }
 
     private static FrameworkElement Pill(string text, string dot)
@@ -240,7 +314,12 @@ public partial class OcrLanguagePacksCard : UserControl
             grid.Children.Add(below);
         }
 
-        var line = new Border { Padding = new Thickness(0, 9, 0, 9), Child = grid };
+        return Line(grid, first);
+    }
+
+    private static FrameworkElement Line(FrameworkElement content, bool first)
+    {
+        var line = new Border { Padding = new Thickness(0, 9, 0, 9), Child = content };
         if (!first)
         {
             line.BorderThickness = new Thickness(0, 1, 0, 0);
@@ -269,6 +348,7 @@ public partial class OcrLanguagePacksCard : UserControl
         try
         {
             pack.Delete();
+            if (pack == OcrLanguagePacks.OverOcr.Pack) SetOverOcrEnabled(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

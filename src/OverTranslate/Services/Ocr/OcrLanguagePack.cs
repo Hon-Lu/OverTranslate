@@ -174,7 +174,7 @@ public sealed class OcrLanguagePack : INotifyPropertyChanged
 
     private (MangaDownloadFailure Kind, int? Status)? _lastFailure;
 
-    private static void OnUi(Action action)
+    internal static void OnUi(Action action)
     {
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher is null || dispatcher.CheckAccess()) action();
@@ -187,6 +187,10 @@ internal static class OcrLanguagePacks
 {
     private static readonly Logger Log = LogManager.GetCurrentClassLogger();
 
+    // Optional replacement for one layout. JA stays in the general model even before download.
+    internal static OverOcrModel OverOcr { get; } = new(Create(
+        OverOcrModel.Key, "S.Settings.OverOcrName", [], "overocr-ja.json"));
+
     internal static IReadOnlyList<OcrLanguagePack> All { get; } =
     [
         // First, because it was in the installer before any of these, until the automatic model became
@@ -196,6 +200,7 @@ internal static class OcrLanguagePacks
         Create("cyrillic", "S.OcrPack.CyrillicLanguages", ["RU", "UK"]),
         Create("thai", "S.Lang.Thai", ["TH"]),
         Create("arabic", "S.Lang.Arabic", ["AR"]),
+        OverOcr.Pack,
     ];
 
     internal static OcrLanguagePack? ForCode(string? code) =>
@@ -219,12 +224,13 @@ internal static class OcrLanguagePacks
             pack.Store.DiscardIncomplete();
     }
 
-    private static OcrLanguagePack Create(string key, string languagesKey, IReadOnlyList<string> codes)
+    private static OcrLanguagePack Create(string key, string languagesKey, IReadOnlyList<string> codes,
+        string? manifestName = null)
     {
         MangaModelManifest? manifest = null;
         try
         {
-            manifest = MangaModelManifest.Load(Path.Combine(AppContext.BaseDirectory, "ocrmodels", $"lang-{key}.json"));
+            manifest = MangaModelManifest.Load(Path.Combine(AppContext.BaseDirectory, "ocrmodels", manifestName ?? $"lang-{key}.json"));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
         {
