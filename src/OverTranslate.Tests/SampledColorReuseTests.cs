@@ -17,6 +17,17 @@ public class SampledColorReuseTests
     private static readonly Rect Box = new(10, 20, 100, 30);
 
     [Fact]
+    public void SwitchingBetweenTiltedAndUprightText_ResamplesInBothDirections()
+    {
+        var upright = Coloured("HELLO", Box);
+        var tilted = upright with { Tilt = new(12, false, new Point(60, 35), Box, []) };
+
+        Assert.False(SampledColorReuse.CanReuse([upright], 0, tilted, false, false));
+        Assert.False(SampledColorReuse.CanReuse([tilted], 0, upright, false, false));
+        Assert.True(SampledColorReuse.CanReuse([tilted], 0, tilted, false, false));
+    }
+
+    [Fact]
     public void TheSameBlockInTheSamePlace_KeepsItsColours()
     {
         List<TranslatedBlock> previous = [Coloured("HELLO", Box)];
