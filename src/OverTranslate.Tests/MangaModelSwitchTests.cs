@@ -11,8 +11,7 @@ using Xunit;
 namespace OverTranslate.Tests;
 
 /// <summary>
-/// 使用漫畫直排模型 on the card, and the line under the source pickers that says whether a page
-/// will go to the models.
+/// Japanese OCR hints and the independent model switches in settings.
 /// </summary>
 public sealed class MangaModelSwitchTests : IDisposable
 {
@@ -46,86 +45,35 @@ public sealed class MangaModelSwitchTests : IDisposable
     private static string Signature(IEnumerable<OcrTextBlock> blocks) =>
         string.Join("|", blocks.Select(b => $"{b.Text}@{b.Bounds}/{b.RenderGlyphHeight}/{b.Confidence}/{b.RunsAcross}"));
 
-    // ── The hint ─────────────────────────────────────────────────────────────
-
     [Theory]
-    // Horizontal never says anything, whatever the rest is.
-    [InlineData(false, "JA", "Ready", "None", true, "None")]
-    [InlineData(false, "AUTO", "NotDownloaded", "NotDownloaded", true, "None")]
-    [InlineData(false, "JA", "Downloading", "NotDownloaded", true, "None")]
-    // Vertical, not Japanese: say that Japanese is what brings the models in — whatever their state.
-    [InlineData(true, "AUTO", "Ready", "None", true, "ChooseJapanese")]
-    [InlineData(true, "EN", "Ready", "None", true, "ChooseJapanese")]
-    [InlineData(true, "ZH-HANT", "NotDownloaded", "NotDownloaded", true, "ChooseJapanese")]
-    [InlineData(true, "KO", "Downloading", "NotDownloaded", true, "ChooseJapanese")]
-    // Vertical Japanese: where the models stand.
-    [InlineData(true, "JA", "Ready", "None", true, "Applied")]
-    [InlineData(true, "ja", "Ready", "None", true, "Applied")]
-    [InlineData(true, "JA", "Downloading", "NotDownloaded", true, "Downloading")]
-    [InlineData(true, "JA", "NotDownloaded", "NotDownloaded", true, "NotInstalled")]
-    // Switched off on the card: nothing, in either language.
-    [InlineData(true, "JA", "Ready", "Disabled", true, "None")]
-    [InlineData(true, "AUTO", "Ready", "Disabled", true, "None")]
-    // Models that would not load or read: nothing.
-    [InlineData(true, "JA", "Ready", "LoadFailed", true, "None")]
-    [InlineData(true, "AUTO", "Ready", "ReadFailed", true, "None")]
-    // 顯示模型提示 off: nothing, anywhere.
-    [InlineData(true, "JA", "Ready", "None", false, "None")]
-    [InlineData(true, "AUTO", "Ready", "None", false, "None")]
-    [InlineData(true, "JA", "NotDownloaded", "NotDownloaded", false, "None")]
-    // A build with no manifest has no models to talk about.
-    [InlineData(true, "JA", "Unavailable", "NotDownloaded", true, "None")]
-    [InlineData(true, "AUTO", "Unavailable", "NotDownloaded", true, "None")]
-    public void TheHint_FollowsDirectionLanguageModelsAndSwitches(
-        bool vertical, string language, string store, string engine, bool showHint, string expected) =>
-        Assert.Equal(expected, MangaModelHints.For(
-            vertical, language, Enum.Parse<MangaModelState>(store),
-            Enum.Parse<MangaUnavailable>(engine), showHint).ToString());
+    [InlineData("AUTO", "Ready", "ChooseJapanese")]
+    [InlineData("auto", "NotDownloaded", "NotInstalled")]
+    [InlineData("AUTO", "Outdated", "Outdated")]
+    [InlineData("AUTO", "Disabled", "None")]
+    [InlineData("AUTO", "Unusable", "Unavailable")]
+    [InlineData("AUTO", "Downloading", "Downloading")]
+    [InlineData("JA", "Ready", "Applied")]
+    [InlineData("ja", "NotDownloaded", "NotInstalled")]
+    [InlineData("JA", "Failed", "NotInstalled")]
+    [InlineData("JA", "Downloading", "Downloading")]
+    [InlineData("JA", "Outdated", "Outdated")]
+    [InlineData("JA", "Hidden", "None")]
+    [InlineData("JA", "Disabled", "Disabled")]
+    [InlineData("JA", "Unusable", "Unavailable")]
+    [InlineData("EN", "Ready", "None")]
+    [InlineData("KO", "Downloading", "None")]
+    [InlineData("ZH-HANT", "NotDownloaded", "None")]
+    [InlineData(null, "Ready", "None")]
+    public void EachDirection_OnlyPromisesASwitchWhenReady(string? language, string state, string expected)
+    {
+        var current = Enum.Parse<JapaneseModelState>(state);
+        Assert.Equal(expected, JapaneseModelHints.For(current, language, realtime: false, showCaptureHint: true).ToString());
+        Assert.Equal(JapaneseModelHint.None, JapaneseModelHints.For(current, language, realtime: false, showCaptureHint: false));
 
-    [Theory]
-    // An earlier version here: 已更新 instead of 尚未安裝, and only where 尚未安裝 would be.
-    [InlineData(true, "JA", "NotDownloaded", "NotDownloaded", true, "Outdated")]
-    [InlineData(true, "AUTO", "NotDownloaded", "NotDownloaded", true, "ChooseJapanese")]
-    [InlineData(true, "JA", "Downloading", "NotDownloaded", true, "Downloading")]
-    [InlineData(true, "JA", "NotDownloaded", "NotDownloaded", false, "None")]
-    [InlineData(false, "JA", "NotDownloaded", "NotDownloaded", true, "None")]
-    public void TheHint_WithAnotherVersionHere_SaysTheModelsWereUpdated(
-        bool vertical, string language, string store, string engine, bool showHint, string expected) =>
-        Assert.Equal(expected, MangaModelHints.For(
-            vertical, language, Enum.Parse<MangaModelState>(store),
-            Enum.Parse<MangaUnavailable>(engine), showHint, otherVersion: true).ToString());
-
-    [Theory]
-    // Japanese: where the models stand, whatever direction the blocks will be.
-    [InlineData("JA", "Ready", "None", "Applied")]
-    [InlineData("ja", "Ready", "None", "Applied")]
-    [InlineData("JA", "Downloading", "NotDownloaded", "Downloading")]
-    [InlineData("JA", "NotDownloaded", "NotDownloaded", "NotInstalled")]
-    // Anything else: nothing — no 選擇日文 line on this page.
-    [InlineData("EN", "Ready", "None", "None")]
-    [InlineData("ZH-HANT", "NotDownloaded", "NotDownloaded", "None")]
-    [InlineData("KO", "Downloading", "NotDownloaded", "None")]
-    [InlineData(null, "Ready", "None", "None")]
-    // Switched off, failed, or no models in this build: nothing.
-    [InlineData("JA", "Ready", "Disabled", "None")]
-    [InlineData("JA", "Ready", "LoadFailed", "None")]
-    [InlineData("JA", "Ready", "ReadFailed", "None")]
-    [InlineData("JA", "Unavailable", "NotDownloaded", "None")]
-    public void TheRealtimePageHint_IsForJapaneseOnly_WhateverTheDirection(
-        string? language, string store, string engine, string expected) =>
-        Assert.Equal(expected, MangaModelHints.ForRealtimePage(
-            language, Enum.Parse<MangaModelState>(store),
-            Enum.Parse<MangaUnavailable>(engine)).ToString());
-
-    [Theory]
-    [InlineData("JA", "NotDownloaded", "Outdated")]
-    [InlineData("EN", "NotDownloaded", "None")]
-    [InlineData("JA", "Ready",         "Applied")]
-    public void TheRealtimePageHint_WithAnotherVersionHere_SaysTheModelsWereUpdated(
-        string language, string store, string expected) =>
-        Assert.Equal(expected, MangaModelHints.ForRealtimePage(
-            language, Enum.Parse<MangaModelState>(store),
-            store == "Ready" ? MangaUnavailable.None : MangaUnavailable.NotDownloaded, otherVersion: true).ToString());
+        var realtime = string.Equals(language, "JA", StringComparison.OrdinalIgnoreCase) ? expected : "None";
+        Assert.Equal(realtime, JapaneseModelHints.For(current, language, realtime: true, showCaptureHint: false).ToString());
+        Assert.Equal(realtime, JapaneseModelHints.For(current, language, realtime: true, showCaptureHint: true).ToString());
+    }
 
     // ── Switched off: the column pipeline, without touching the models ──────
 
@@ -147,8 +95,11 @@ public sealed class MangaModelSwitchTests : IDisposable
 
         // And on again, the next page goes to them (here: tries, and finds the adapter broken).
         manga.Enabled = true;
+        var failures = new List<MangaUnavailable>();
+        manga.Failed += (_, _) => failures.Add(manga.Unavailable);
         await OcrService.RecognizeVerticalAsync(new FixedEngine(), page, "JA", default, manga);
         Assert.Equal(MangaUnavailable.LoadFailed, manga.Unavailable);
+        Assert.Equal([MangaUnavailable.LoadFailed], failures);
     }
 
     [Fact]
@@ -199,19 +150,27 @@ public sealed class MangaModelSwitchTests : IDisposable
     }
 
     [Fact]
-    public void BothSwitches_DefaultOn_AndOlderFilesReadThatWay()
+    public void JapaneseSwitches_DefaultOn_AndOlderFilesReadThatWay()
     {
         var fresh = new OverTranslate.Models.AppSettings();
         Assert.True(fresh.UseMangaModels);
+        Assert.True(fresh.UseOverOcr);
         Assert.True(fresh.Capture.ShowModelHint);
 
         var old = SettingsService.Parse("""{"AutoTranslateAfterSelection":true}""");
         Assert.True(old.UseMangaModels);
+        Assert.True(old.UseOverOcr);
         Assert.True(old.Capture.ShowModelHint);
 
         var off = SettingsService.Parse("""{"UseMangaModels":false,"Capture":{"ShowModelHint":false}}""");
         Assert.False(off.UseMangaModels);
+        Assert.True(off.UseOverOcr);
         Assert.False(off.Capture.ShowModelHint);
+
+        var horizontalOff = SettingsService.Parse("""{"UseOverOcr":false}""");
+        Assert.False(horizontalOff.UseOverOcr);
+        Assert.True(horizontalOff.UseMangaModels);
+        Assert.True(horizontalOff.Capture.ShowModelHint);
     }
 
     // ── Switched off: the loaded models are let go of at once ────────────────

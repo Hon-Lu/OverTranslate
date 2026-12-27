@@ -653,10 +653,8 @@
                 </Border>
 
                 <!-- ══════════ 辨識模型 ══════════
-                     Second, so it is on the first screen: the manga models are the one download here worth
-                     telling every user about. They keep their own card and colour on the left; the languages
-                     beside them are a plain list, the built-in ones first, so it is clear why the rest are
-                     downloads. The total and the folder are on the heading because they cover both. -->
+                     Japanese enhancements have separate controls for each direction. The total
+                     and folder on the heading also cover the language packs beside them. -->
                 <Border x:Name="ModelsSection" Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <Grid Margin="0,0,0,12">
@@ -712,12 +710,12 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <local:MangaModelCard x:Name="MangaCard" Grid.Column="0"
-                                                  VerticalAlignment="Top"
-                                                  ErrorRaised="MangaModelCard_ErrorRaised"/>
+                            <local:JapaneseModelsCard x:Name="JapaneseCard" Grid.Column="0"
+                                                      VerticalAlignment="Top"
+                                                      ErrorRaised="ModelsCard_ErrorRaised"/>
                             <local:OcrLanguagePacksCard x:Name="LanguagePacks" Grid.Column="2"
                                                         VerticalAlignment="Top"
-                                                        ErrorRaised="MangaModelCard_ErrorRaised"/>
+                                                        ErrorRaised="ModelsCard_ErrorRaised"/>
                         </Grid>
                     </StackPanel>
                 </Border>

@@ -120,8 +120,7 @@ public partial class App
 
         // Past the single-instance check for the reason given below, and before any window: the
         // card and the hints read the switch this puts in step.
-        MangaModelOptions.Attach();
-        Services.Ocr.OcrLanguagePacks.OverOcr.Enabled = SettingsService.Instance.Current.UseOverOcr;
+        JapaneseModels.Attach();
 
         // Before the tray icon exists, so its first notification already carries the name.
         NotificationIdentityService.Register();

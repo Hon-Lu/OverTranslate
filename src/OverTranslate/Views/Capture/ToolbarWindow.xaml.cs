@@ -107,7 +107,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         SyncCaptureSwitches(this, EventArgs.Empty);
         SettingsService.Instance.OcrDebugChanged += SyncDebugSwitches;
         SettingsService.Instance.CaptureOptionsChanged += SyncCaptureSwitches;
-        SettingsService.Instance.MangaModelOptionsChanged += SyncCaptureSwitches;
+        SettingsService.Instance.JapaneseModelOptionsChanged += SyncCaptureSwitches;
         SettingsService.Instance.ProviderVisibilityChanged += RebuildProviderBox;
         Closed += (_, _) =>
         {
@@ -115,7 +115,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
             StopNoticeTimers();
             SettingsService.Instance.OcrDebugChanged -= SyncDebugSwitches;
             SettingsService.Instance.CaptureOptionsChanged -= SyncCaptureSwitches;
-            SettingsService.Instance.MangaModelOptionsChanged -= SyncCaptureSwitches;
+            SettingsService.Instance.JapaneseModelOptionsChanged -= SyncCaptureSwitches;
             SettingsService.Instance.ProviderVisibilityChanged -= RebuildProviderBox;
         };
         LocationChanged += (_, _) => MorePopup.IsOpen = false;
@@ -138,7 +138,7 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
 
         InitializeSelectors(sourceLang, targetLang);
         SizeSelectorsToClosedLabels();
-        RenderMangaHint();
+        RenderModelHint();
 
         // Attach after initial values are set so initialization doesn't trigger a save
         _sourcePicker = new global::OverTranslate.Controls.OcrSourcePicker(SrcLangBox, () => LanguageData.DefaultOcrSourceLanguage);
@@ -208,12 +208,12 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         double scale = ScreenGeometry.ScaleAt(centreX, centreY);
 
         // WPF lays out in DIP regardless of DPI, so the DIP size scales straight to target pixels.
-        // The height is always the one with the manga model footer showing, whether it is or not:
+        // The height is always the one with the model footer showing, whether it is or not:
         // the window keeps its top and grows down when the footer appears, so placed for the
         // shorter bar it would grow over the selection (placed above it) or off the screen (placed
         // low), and moving it to avoid that would move the row the user is pressing.
-        double footer = MangaFooter.Visibility == Visibility.Visible
-            ? 0 : MangaFooter.Height + MangaFooter.Margin.Top;
+        double footer = ModelFooter.Visibility == Visibility.Visible
+            ? 0 : ModelFooter.Height + ModelFooter.Margin.Top;
         var wa = System.Windows.Forms.Screen
             .FromPoint(new System.Drawing.Point(centreX, centreY)).WorkingArea;
         double margin = 4 * scale;
@@ -263,11 +263,10 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
         // The source language is what decides whether there is a voice to read with — see
         // RenderSpeakButton.
         RenderSpeakButton();
-        RenderMangaHint();
+        RenderModelHint();
     }
 
-    // Whether this page will go to the manga models; see MangaModelHintText.
-    private void RenderMangaHint() => MangaHint.Show(IsVerticalText, CurrentSourceLang);
+    private void RenderModelHint() => ModelHint.Show(IsVerticalText, CurrentSourceLang);
 
     private void TgtLangBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -849,10 +848,10 @@ public partial class ToolbarWindow : Window, ICaptureToolbarButtons
     private void FilterNumbersInfo_PreviewMouseButton(object sender, System.Windows.Input.MouseButtonEventArgs e)
         => e.Handled = true;
 
-    // The footer follows through MangaModelOptions. This bar only: the realtime page ignores it.
+    // The footer follows through JapaneseModels. This bar only: the realtime page ignores it.
     private void ModelHintSwitch_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_syncingCapture) SettingsService.Instance.UpdateMangaModelOptions(showHint: ModelHintSwitch.IsChecked == true);
+        if (!_syncingCapture) SettingsService.Instance.UpdateJapaneseModelOptions(showHint: ModelHintSwitch.IsChecked == true);
     }
 
     private void AutoTranslateSwitch_Changed(object sender, RoutedEventArgs e)

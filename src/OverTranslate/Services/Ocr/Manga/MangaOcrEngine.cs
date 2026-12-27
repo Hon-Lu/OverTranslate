@@ -858,9 +858,12 @@ internal sealed class MangaOcrEngine : IDisposable
         Log.Info("Vertical Japanese is read with the column pipeline: {Reason}", reason);
     }
 
+    internal event EventHandler? Failed;
+
     private void Fail(MangaUnavailable kind, string reason, Exception? ex)
     {
         lock (_sync) _failure = (kind, reason);
+        Failed?.Invoke(this, EventArgs.Empty);
         Log.Warn(ex, "Manga models unavailable, vertical text falls back to the column pipeline: {Reason}", reason);
     }
 

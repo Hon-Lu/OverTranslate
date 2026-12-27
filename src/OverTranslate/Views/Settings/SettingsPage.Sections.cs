@@ -28,8 +28,7 @@ public enum SettingsSection
 /// </summary>
 public partial class SettingsPage
 {
-    // Below this width the halves no longer fit side by side and go one under the other: the models
-    // need the manga card's three feature cells on one line.
+    // Keep space for the preview and model controls, stacking the cards at smaller widths.
     private const double ModelsTwoColumnWidth = 640;
 
     private static readonly Duration SectionScrollDuration = new(TimeSpan.FromMilliseconds(320));
@@ -129,7 +128,7 @@ public partial class SettingsPage
         CurrentSectionChanged?.Invoke(this, section);
     }
 
-    // ── 辨識模型: the manga card beside the languages where they fit ──
+    // ── 辨識模型: the Japanese card beside the languages where they fit ──
 
     private void ModelsGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
         LayoutModels(e.NewSize.Width >= ModelsTwoColumnWidth);
@@ -139,14 +138,13 @@ public partial class SettingsPage
         if (_modelsTwoColumns == twoColumns) return;
         _modelsTwoColumns = twoColumns;
 
-        Grid.SetRow(MangaCard, 0);
-        Grid.SetColumn(MangaCard, 0);
-        Grid.SetColumnSpan(MangaCard, twoColumns ? 1 : 3);
+        Grid.SetRow(JapaneseCard, 0);
+        Grid.SetColumn(JapaneseCard, 0);
+        Grid.SetColumnSpan(JapaneseCard, twoColumns ? 1 : 3);
         Grid.SetRow(LanguagePacks, twoColumns ? 0 : 1);
         Grid.SetColumn(LanguagePacks, twoColumns ? 2 : 0);
         Grid.SetColumnSpan(LanguagePacks, twoColumns ? 1 : 3);
         LanguagePacks.Margin = twoColumns ? new Thickness(0) : new Thickness(0, 16, 0, 0);
-        MangaCard.Horizontal = !twoColumns;
     }
 
     /// <summary>

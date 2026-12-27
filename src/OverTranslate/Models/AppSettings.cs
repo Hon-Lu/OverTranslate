@@ -366,7 +366,7 @@ public class AppSettings
     /// <remarks>
     /// Only means anything while the models are downloaded: the card shows the switch then and only
     /// then, and a delete or a new download puts it back on — see
-    /// <see cref="Services.MangaModelOptions"/>. Turned off mostly to give a game the video memory.
+    /// <see cref="Services.JapaneseModels"/>. Turned off mostly to give a game the video memory.
     /// </remarks>
     public bool UseMangaModels { get; set; } = true;
 

@@ -422,24 +422,26 @@ public class SettingsService
     }
 
     /// <summary>
-    /// Raised when 使用漫畫直排模型, 執行裝置 or 顯示模型提示 changes. The first two are set on the
-    /// settings page's card, and the first is put back on by a delete or a download; the third from
-    /// the capture toolbar's menu. The engine and every hint on screen follow them.
+    /// Keeps each Japanese model's switch, the manga device and the capture hint in sync.
     /// </summary>
-    public event EventHandler? MangaModelOptionsChanged;
+    public event EventHandler? JapaneseModelOptionsChanged;
 
-    public void UpdateMangaModelOptions(bool? useModels = null, bool? showHint = null, MangaModelDevice? device = null)
+    public void UpdateJapaneseModelOptions(bool? useMangaModels = null, bool? useOverOcr = null,
+        bool? showHint = null, MangaModelDevice? device = null)
     {
         var current = Current;
-        var use = useModels ?? current.UseMangaModels;
+        var manga = useMangaModels ?? current.UseMangaModels;
+        var overOcr = useOverOcr ?? current.UseOverOcr;
         var show = showHint ?? current.Capture.ShowModelHint;
         var runOn = device ?? current.MangaDevice;
-        if (use == current.UseMangaModels && show == current.Capture.ShowModelHint && runOn == current.MangaDevice) return;
-        current.UseMangaModels = use;
+        if (manga == current.UseMangaModels && overOcr == current.UseOverOcr &&
+            show == current.Capture.ShowModelHint && runOn == current.MangaDevice) return;
+        current.UseMangaModels = manga;
+        current.UseOverOcr = overOcr;
         current.Capture.ShowModelHint = show;
         current.MangaDevice = runOn;
         Save();
-        MangaModelOptionsChanged?.Invoke(this, EventArgs.Empty);
+        JapaneseModelOptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
