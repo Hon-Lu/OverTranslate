@@ -79,6 +79,7 @@ public partial class MainWindow : Window
 
     // Shared by 翻譯 and 複製原文: both recognise the same crop with the same arguments.
     private readonly CaptureOcrReuse _ocrReuse = new();
+    private OverOcrModel.Installation? _lastCaptureReader;
 
     // What the translator answered, one entry per group. Copying, the translation window and the
     // toolbar read this, and they must keep reading it: placement below may cut a group up so that
@@ -1164,7 +1165,8 @@ public partial class MainWindow : Window
         // one is dropped here and this goes on as an ordinary translation.
         if (requestCaptureWindow != null && _reframe.IsHolding &&
             _reframe.Take(new CaptureReframe.Inputs(
-                requestCaptureWindow.Selection, req.SourceLang, req.TargetLang, req.IsVerticalText, provider)) is { } held &&
+                requestCaptureWindow.Selection, req.SourceLang, req.TargetLang, req.IsVerticalText, provider,
+                AppServices.Ocr.OverOcrFor(req.SourceLang, req.IsVerticalText))) is { } held &&
             requestCaptureWindow.PrepareForProcessing(out _))
         {
             RestoreCaptureResult(held, requestCaptureWindow, requestToolbar);
@@ -1557,7 +1559,8 @@ public partial class MainWindow : Window
         _tts.Stop();
 
         _reframe.Hold(
-            new CaptureReframe.Inputs(captureWindow.Selection, req.SourceLang, req.TargetLang, req.IsVerticalText, _lastProvider),
+            new CaptureReframe.Inputs(captureWindow.Selection, req.SourceLang, req.TargetLang, req.IsVerticalText, _lastProvider,
+                _lastCaptureReader),
             TakeCaptureResult(req.SourceLang));
         PutCaptureResult(CaptureResult.Empty(_lastTargetLang));
 
@@ -1680,7 +1683,9 @@ public partial class MainWindow : Window
     {
         var layoutMode = CaptureLayoutPolicy.ForApplication(requestedLayout);
         var region     = captureWindow.Selection;
-        if (_ocrReuse.TryGet(captureWindow, region, sourceLang, verticalText, layoutMode, out var reused))
+        var reader = AppServices.Ocr.OverOcrFor(sourceLang, verticalText);
+        var offset = captureWindow.OcrAlignment.Offset(captureWindow.CropPixels, reader);
+        if (_ocrReuse.TryGet(captureWindow, region, sourceLang, verticalText, layoutMode, out var reused, reader))
         {
             Log.Debug("Re-using the last recognition of this crop ({Count} blocks)", reused.Count);
             return (reused, true);
@@ -1694,10 +1699,14 @@ public partial class MainWindow : Window
             LocalizationService.Get("S.Main.Recognising"));
 
         var recognized = await AppServices.Ocr.RecognizeAsync(
-            workBitmap, sourceLang, cancellationToken, verticalText, layoutMode);
+            workBitmap, sourceLang, cancellationToken, verticalText, layoutMode, offset);
         if (!stillCurrent()) return null;
 
-        _ocrReuse.Remember(captureWindow, region, sourceLang, verticalText, layoutMode, recognized);
+        _lastCaptureReader = reader;
+        if (reader == AppServices.Ocr.OverOcrFor(sourceLang, verticalText))
+            _ocrReuse.Remember(captureWindow, region, sourceLang, verticalText, layoutMode, recognized, reader);
+        else
+            _ocrReuse.Clear();
         return (recognized, false);
     }
 
@@ -2030,6 +2039,7 @@ public partial class MainWindow : Window
         DisposeSessionHooks();
         CancelSession();
         _ocrReuse.Clear();
+        _lastCaptureReader = null;
         _reframe.Clear();
 
         // A voice reading a selection that is no longer on screen has nothing left to be about, and

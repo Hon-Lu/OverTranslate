@@ -16,22 +16,26 @@ public partial class OcrLanguagePacksCard : UserControl
 {
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
 
+    // Direction-specific enhancements don't add a source language.
+    private static readonly OcrLanguagePack[] LanguagePacks =
+        OcrLanguagePacks.All.Where(pack => pack.Codes.Count > 0).ToArray();
+
     public OcrLanguagePacksCard()
     {
         InitializeComponent();
 
-        // While shown, as MangaModelCard does: static events holding an instance handler have to let
+        // While shown: static events holding an instance handler have to let
         // go of it when the page is navigated away from.
         Loaded += (_, _) =>
         {
             LocalizationService.LanguageChanged += OnChanged;
-            foreach (var pack in OcrLanguagePacks.All) pack.Changed += OnChanged;
+            foreach (var pack in LanguagePacks) pack.Changed += OnChanged;
             Render();
         };
         Unloaded += (_, _) =>
         {
             LocalizationService.LanguageChanged -= OnChanged;
-            foreach (var pack in OcrLanguagePacks.All) pack.Changed -= OnChanged;
+            foreach (var pack in LanguagePacks) pack.Changed -= OnChanged;
         };
     }
 
@@ -50,7 +54,7 @@ public partial class OcrLanguagePacksCard : UserControl
 
         Rows.Children.Add(Caption("S.Settings.OcrPacksDedicated", new Thickness(0, 16, 0, 6)));
         var list = new StackPanel();
-        foreach (var pack in OcrLanguagePacks.All)
+        foreach (var pack in LanguagePacks)
             list.Children.Add(PackRow(pack, first: list.Children.Count == 0));
         var box = new Border
         {
@@ -76,12 +80,9 @@ public partial class OcrLanguagePacksCard : UserControl
     }
 
     /// <summary>
-    /// The languages a model reads, one neutral tag each, wrapping between tags. Squarer and greyer
-    /// than the manga card's blue feature pills beside them, which describe the model rather than name
-    /// what it reads. A list of names rather than a sentence, so nine of them can be counted and
-    /// scanned, and a name is never broken across two lines.
+    /// Give each language its own tag and wrap between tags, keeping the names intact.
     /// </summary>
-    private static FrameworkElement Tags(IEnumerable<string> codes)
+    private static WrapPanel Tags(IEnumerable<string> codes)
     {
         var names = codes.Select(code => LanguageData.OcrSourceLanguages.First(language => language.Code == code).Name).ToList();
         var panel = new WrapPanel { Margin = new Thickness(0, 0, 0, -6) };
@@ -107,7 +108,7 @@ public partial class OcrLanguagePacksCard : UserControl
     }
 
     /// <summary>
-    /// One pack: its languages as tags, a status pill in the manga card's 已就緒 style, and the one
+    /// One pack: its languages as tags, a status pill, and the one
     /// thing that can be done with it now. A failure, or a location that cannot be reached, is
     /// written out on a line of its own under the row, since it is a sentence rather than a state.
     /// </summary>
@@ -210,7 +211,7 @@ public partial class OcrLanguagePacksCard : UserControl
     /// Tags on the left, the pill and the action on the right, a hairline above every row but the
     /// first, and the progress track or the problem under the row.
     /// </summary>
-    private static FrameworkElement Row(FrameworkElement tags, FrameworkElement pill, FrameworkElement action,
+    private static FrameworkElement Row(WrapPanel tags, FrameworkElement pill, FrameworkElement action,
         FrameworkElement? below, bool first)
     {
         var grid = new Grid();
@@ -232,15 +233,39 @@ public partial class OcrLanguagePacksCard : UserControl
         Grid.SetColumn(action, 2);
         grid.Children.Add(action);
 
+        // Long localized status and button labels can crowd a language name down to a
+        // single character. Keep the action on the right and move the status under the
+        // tags only when the widest individual tag would otherwise be clipped.
+        tags.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var widest = tags.Children.Cast<UIElement>().Max(child => child.DesiredSize.Width);
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            var stacked = e.NewSize.Width < widest + pill.ActualWidth + 12 + action.ActualWidth + 10;
+            Grid.SetColumnSpan(tags, stacked ? 2 : 1);
+            Grid.SetColumn(pill, stacked ? 0 : 1);
+            Grid.SetRow(pill, stacked ? 1 : 0);
+            Grid.SetColumnSpan(pill, stacked ? 2 : 1);
+            Grid.SetRowSpan(action, stacked ? 2 : 1);
+            pill.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            pill.Margin = stacked ? new Thickness(0, 5, 0, 0) : new Thickness(12, 0, 0, 0);
+        };
+
         if (below is not null)
         {
             below.Margin = new Thickness(0, 8, 0, 0);
-            Grid.SetRow(below, 1);
+            Grid.SetRow(below, 2);
             Grid.SetColumnSpan(below, 3);
             grid.Children.Add(below);
         }
 
-        var line = new Border { Padding = new Thickness(0, 9, 0, 9), Child = grid };
+        return Line(grid, first);
+    }
+
+    private static FrameworkElement Line(FrameworkElement content, bool first)
+    {
+        var line = new Border { Padding = new Thickness(0, 9, 0, 9), Child = content };
         if (!first)
         {
             line.BorderThickness = new Thickness(0, 1, 0, 0);

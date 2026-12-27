@@ -237,7 +237,8 @@ public sealed class RealtimeTranslationSession
         // to the user it is one wait for the session to be ready, whichever model it is on.
         ModelsLoading = Task.WhenAll(
             _ocr.KeepWarmForRealtime(
-                sourceLanguage, regions.Any(region => region.Orientation == RealtimeTextOrientation.Vertical)),
+                sourceLanguage, regions.Any(region => region.Orientation == RealtimeTextOrientation.Vertical),
+                regions.Any(region => region.Orientation == RealtimeTextOrientation.Horizontal)),
             warmUp ? WarmUpTranslationAsync(provider, sourceLanguage, targetLanguage, cts.Token) : Task.CompletedTask);
 
         // One loop per region rather than one loop over the regions. Sharing a loop made every
@@ -760,6 +761,8 @@ public sealed class RealtimeTranslationSession
             // the picture; the one that reads it is taken as soon as the reading is over, as it
             // was when the timer was left to hold it, rather than up to a poll later.
             var overdue = false;
+            var vertical = region.Orientation == RealtimeTextOrientation.Vertical;
+            var reader = _ocr.OverOcrFor(sourceLanguage, vertical);
 
             while (asked || overdue || await WaitFollowingAsync(null) == true)
             {
@@ -775,6 +778,15 @@ public sealed class RealtimeTranslationSession
                 // retry has to be asked for. Applied here, where the state is only ever touched by
                 // this one loop.
                 if (pump.TakeRetryRequest()) state.Invalidate();
+
+                // A model change also invalidates an unchanged picture and any confirmation read.
+                var selectedReader = _ocr.OverOcrFor(sourceLanguage, vertical);
+                if (reader != selectedReader)
+                {
+                    reader = selectedReader;
+                    state.Invalidate();
+                    demanded = true;
+                }
 
                 step.Set("grab");
                 using var frame = _capture?.GrabRegion(region.Bounds);
@@ -884,7 +896,8 @@ public sealed class RealtimeTranslationSession
                     try
                     {
                         found = await _ocr.TryDetectTextAsync(
-                            frame, sourceLanguage, gateSize, RealtimeGate.MinimumScore, token);
+                            frame, sourceLanguage, gateSize, RealtimeGate.MinimumScore, token,
+                            region.Orientation == RealtimeTextOrientation.Vertical);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {

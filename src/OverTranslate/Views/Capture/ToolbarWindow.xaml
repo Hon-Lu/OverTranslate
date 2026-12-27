@@ -917,7 +917,7 @@
 
                     </StackPanel>
 
-                    <!-- The manga model hint, as a line of its own under the bar rather than in
+                    <!-- The Japanese model hint, as a line of its own under the bar rather than in
                          it: when there is something to say the bar grows a footer, and when there
                          is not it is exactly the bar it always was. Nothing in the row above moves
                          either way — the window keeps its top and grows down, and it is placed as
@@ -930,24 +930,22 @@
                          stacked labels: it is a sentence to be read, not a caption. Spacing:
                          4 under the row, the rule, 7, a 16px line, then the bar's padding of 8. -->
                     <Grid x:Name="FooterSlot">
-                        <Border x:Name="MangaFooter"
+                        <Border x:Name="ModelFooter"
                                 HorizontalAlignment="Left"
                                 Width="{Binding ActualWidth, ElementName=BarRow}"
                                 Height="24" Margin="0,4,0,0"
                                 BorderThickness="0,1,0,0"
                                 BorderBrush="{DynamicResource ToolbarDivider}"
-                                Visibility="{Binding Visibility, ElementName=MangaHint}"
+                                Visibility="{Binding Visibility, ElementName=ModelHint}"
                                 ClipToBounds="True">
-                            <ctl:MangaModelHintText x:Name="MangaHint"
-                                                    CollapsesWhenHidden="True"
-                                                    FollowsCaptureHintSwitch="True"
+                            <ctl:JapaneseModelHintText x:Name="ModelHint"
                                                     FontSize="12"
                                                     LineHeight="16" LineStackingStrategy="BlockLineHeight"
                                                     Margin="0,7,0,0"/>
                         </Border>
 
                         <!-- What came of the last thing pressed on this bar: a line of its own, built
-                             like the manga footer so it reads as part of the bar rather than as a window
+                             like the model footer so it reads as part of the bar rather than as a window
                              of its own. In the same cell as that footer and drawn over it — the hint is
                              always there, this is there for three seconds — so it never pushes the hint
                              down, and closing it brings the hint back as it was.

@@ -23,7 +23,20 @@ internal static class RecognizerLines
     private static readonly float[]? Mean = typeof(TextRecognizer).GetField("MeanValues", Static)?.GetValue(null) as float[];
     private static readonly float[]? Norm = typeof(TextRecognizer).GetField("NormValues", Static)?.GetValue(null) as float[];
 
-    internal static TextLine[] Read(TextRecognizer recognizer, SKBitmap[] parts)
+    internal static bool Initialized(TextRecognizer recognizer) =>
+        Session?.GetValue(recognizer) is InferenceSession;
+
+    internal static void CheckOverOcr(TextRecognizer recognizer, string[] dictionary)
+    {
+        if (Session?.GetValue(recognizer) is not InferenceSession model ||
+            Keys?.GetValue(recognizer) is not string[] keys || Input?.GetValue(recognizer) is not string ||
+            Mean is null || Norm is null || dictionary.Length != 19053 || keys.Length != dictionary.Length + 2 ||
+            keys[^1] != " " || !keys.AsSpan(1, dictionary.Length).SequenceEqual(dictionary) ||
+            model.OutputMetadata.First().Value.Dimensions[^1] != keys.Length)
+            throw new System.IO.InvalidDataException("OverOCR recognizer and CTC dictionary do not match");
+    }
+
+    internal static TextLine[] Read(TextRecognizer recognizer, SKBitmap[] parts, LineReader reader = LineReader.General)
     {
         if (Session?.GetValue(recognizer) is not InferenceSession model ||
             Input?.GetValue(recognizer) is not string name ||
@@ -34,7 +47,7 @@ internal static class RecognizerLines
         for (int i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
-            int width = (int)(part.Width * ((float)InputHeight / part.Height));
+            int width = InputWidth(part.Width, part.Height, reader);
             using var resized = part.Resize(new SKSizeI(width, InputHeight), OnnxOcrEngine.NetworkSampling);
             using var input = DetectorInputTensor.From(resized, Mean, Norm);
             var value = NamedOnnxValue.CreateFromTensor(name, input.Tensor);
@@ -50,13 +63,24 @@ internal static class RecognizerLines
                 }
                 lines[i] = Decode(dense, keys);
             }
-            catch (Exception)
+            catch (Exception) when (reader == LineReader.General)
             {
                 // Match GetTextLine's per-line inference failure behaviour.
                 lines[i] = new TextLine();
             }
         }
         return lines;
+    }
+
+    internal static int InputWidth(int width, int height, LineReader reader)
+    {
+        int scaled = (int)(width * ((float)InputHeight / height));
+        if (reader == LineReader.General) return scaled;
+        // Native pixel fonts have unusually wide spacing. Only compress long runs on that grid.
+        if (reader == LineReader.OverOcrNativePixel && scaled > 120)
+            scaled = Math.Max(112, scaled * 80 / 100);
+        // Use the v1.0.1 reader's limits. A sliver or scene-wide rule must not break the whole session.
+        return Math.Clamp(scaled, 8, 4096);
     }
 
     internal static TextLine Decode(DenseTensor<float> scores, string[] keys)

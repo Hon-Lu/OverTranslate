@@ -1057,7 +1057,7 @@ public partial class SettingsPage : UserControl
         }
     }
 
-    private void MangaModelCard_ErrorRaised(object? sender, string message) => ShowError(message);
+    private void ModelsCard_ErrorRaised(object? sender, string message) => ShowError(message);
 
     /// <remarks>
     /// The diagnostics folder rather than the log folder, because the export is what a person coming

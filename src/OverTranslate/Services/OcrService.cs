@@ -109,24 +109,29 @@ public class OcrService : IDisposable
 {
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
 
-    private readonly OnnxOcrEngine _engine = new();
+    private readonly OnnxOcrEngine _engine;
     private readonly MangaOcrEngine? _manga;
 
-    public OcrService()
-    {
-    }
+    public OcrService() => _engine = new();
 
     /// <param name="mangaModels">
     /// Where the downloadable manga models are. With them, Japanese vertical text is read by those
     /// models on the GPU whenever they can be used — see <see cref="RecognizeVerticalAsync"/>.
     /// </param>
-    internal OcrService(MangaModelStore mangaModels) => _manga = new MangaOcrEngine(mangaModels);
+    internal OcrService(MangaModelStore mangaModels, OverOcrModel? overOcr = null)
+    {
+        _engine = new OnnxOcrEngine(overOcr);
+        _manga = new MangaOcrEngine(mangaModels);
+    }
 
     /// <summary>For tests, which hand in a manga engine whose adapter and loads they control.</summary>
-    internal OcrService(MangaOcrEngine manga) => _manga = manga;
+    internal OcrService(MangaOcrEngine manga) : this() => _manga = manga;
 
     /// <summary>The manga models' engine, or null in a build that was not given them.</summary>
     internal MangaOcrEngine? Manga => _manga;
+
+    internal OverOcrModel.Installation? OverOcrFor(string language, bool vertical) =>
+        _engine.OverOcrFor(language, vertical);
 
     /// <param name="layoutMode">
     /// What the user said this capture holds. The only thing it decides here is which thresholds
@@ -138,7 +143,8 @@ public class OcrService : IDisposable
         string sourceLanguage,
         CancellationToken cancellationToken = default,
         bool verticalText = false,
-        CaptureLayoutMode layoutMode = CaptureLayoutMode.General)
+        CaptureLayoutMode layoutMode = CaptureLayoutMode.General,
+        System.Drawing.Point cropOffset = default)
     {
         if (!OcrLanguageRouter.IsSupported(sourceLanguage))
             throw new NotSupportedException(OcrLanguageRouter.GetUnsupportedLanguageMessage(sourceLanguage));
@@ -149,7 +155,7 @@ public class OcrService : IDisposable
         // does not take a parameter for one — see RecognizeVerticalAsync.
         return LevelCrowdedTilts(verticalText
             ? RecognizeVerticalAsync(_engine, bitmap, language, cancellationToken, _manga)
-            : RecognizeAndGroupAsync(_engine, bitmap, language, GroupingProfile.For(layoutMode), cancellationToken));
+            : RecognizeAndGroupAsync(_engine, bitmap, language, GroupingProfile.For(layoutMode), cancellationToken, cropOffset));
     }
 
     // Here, where every path's groups are final — columns and the lines across a vertical page
@@ -296,10 +302,11 @@ public class OcrService : IDisposable
         string sourceLanguage,
         int maxDetectSize,
         float minimumScore,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        bool vertical = false) =>
         _engine.TryDetectTextAsync(
             bitmap, OcrLanguageRouter.Normalize(sourceLanguage), maxDetectSize, minimumScore,
-            cancellationToken);
+            cancellationToken, vertical);
 
     /// <param name="decisions">
     /// Diagnostic only, and null everywhere but OcrHarness. Passed to whichever grouper this mode
@@ -559,15 +566,15 @@ public class OcrService : IDisposable
     /// through pauses and framing until 結束, and 330MB of video memory held for blocks that no
     /// longer read with them is memory a game beside it could have used.
     /// </remarks>
-    internal Task KeepWarmForRealtime(string sourceLanguage, bool vertical)
+    internal Task KeepWarmForRealtime(string sourceLanguage, bool vertical, bool horizontal = false)
     {
         var loads = new List<Task>(2);
 
-        _engine.SetKeepWarm(true);
-        if (!_engine.IsLoaded(sourceLanguage))
+        _engine.SetKeepWarm(true, mixedOrientations: vertical && horizontal);
+        if (!_engine.IsLoaded(sourceLanguage, vertical))
         {
             Log.Info("Loading the OCR model ahead of a realtime session");
-            loads.Add(_engine.PreloadAsync(sourceLanguage));
+            loads.Add(_engine.PreloadAsync(sourceLanguage, vertical));
         }
 
         if (_manga is not null && vertical && ReadsVerticalWithMangaModels(sourceLanguage))
@@ -626,13 +633,14 @@ public class OcrService : IDisposable
     }
 
     private static async Task<List<OcrTextBlock>> RecognizeAndGroupAsync(
-        IOcrEngine engine,
+        OnnxOcrEngine engine,
         Bitmap bitmap,
         string sourceLanguage,
         GroupingProfile profile,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        System.Drawing.Point cropOffset)
     {
-        var blocks = await engine.RecognizeAsync(bitmap, sourceLanguage, cancellationToken);
+        var blocks = await engine.RecognizeCropAsync(bitmap, sourceLanguage, cancellationToken, false, cropOffset);
         blocks = PrepareScreenshotGrouping(bitmap, blocks, profile);
         // After the ink is measured, which has to read the picture inside the upright box.
         return TiltedLayout.Restore(OcrTextBlockGrouper.Group(TiltedLayout.Straighten(blocks), profile));

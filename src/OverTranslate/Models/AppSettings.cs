@@ -366,9 +366,12 @@ public class AppSettings
     /// <remarks>
     /// Only means anything while the models are downloaded: the card shows the switch then and only
     /// then, and a delete or a new download puts it back on — see
-    /// <see cref="Services.MangaModelOptions"/>. Turned off mostly to give a game the video memory.
+    /// <see cref="Services.JapaneseModels"/>. Turned off mostly to give a game the video memory.
     /// </remarks>
     public bool UseMangaModels { get; set; } = true;
+
+    /// <summary>Use the optional horizontal Japanese recognizer when installed.</summary>
+    public bool UseOverOcr { get; set; } = true;
 
     /// <summary>
     /// What the manga models run on. The GPU unless the user picks the CPU on the card; on a

@@ -143,12 +143,13 @@ internal static class PixelArtSmoothing
     /// </summary>
     internal static Reading? ForReading(SKBitmap source)
     {
-        if (Find(source) is not { } grid) return null;
-        return new Reading(
-            RedrawAt(source, grid, ReadingBlock, ReadingBlock, new SKSamplingOptions(SKFilterMode.Linear)),
+        return Find(source) is { } grid ? ForReading(source, grid) : null;
+    }
+
+    internal static Reading ForReading(SKBitmap source, Grid grid) =>
+        new(RedrawAt(source, grid, ReadingBlock, ReadingBlock, new SKSamplingOptions(SKFilterMode.Linear)),
             (double)ReadingBlock / grid.BlockX,
             (double)ReadingBlock / grid.BlockY);
-    }
 
     internal sealed record Reading(SKBitmap Bitmap, double ScaleX, double ScaleY) : IDisposable
     {

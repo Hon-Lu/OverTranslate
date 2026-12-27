@@ -1,0 +1,51 @@
+{
+  "version": "1.0.1",
+  "sources": [
+    {
+      "name": "huggingface",
+      "url": "https://huggingface.co/hon-lu/OverOCR-JA-PP-OCRv6/resolve/v1.0.1/{name}"
+    },
+    {
+      "name": "modelscope",
+      "url": "https://www.modelscope.cn/models/honlu0921/OverOCR-JA-PP-OCRv6/resolve/v1.0.1/{name}"
+    }
+  ],
+  "files": [
+    {
+      "role": "config",
+      "name": "config.json",
+      "size": 539,
+      "sha256": "8320788beb5023e4c0269dc3c49f794f6ccd29d571cc8581595e73ccb8d6cb33"
+    },
+    {
+      "role": "recognizer",
+      "name": "rec.onnx",
+      "size": 21335312,
+      "sha256": "20db6454ef6d89638cf0f8bf581469544e61a0ea9853714b596a88983d217427"
+    },
+    {
+      "role": "dictionary",
+      "name": "dict.txt",
+      "size": 76327,
+      "sha256": "4f0f8971ecb95e3a4d278985d6eaac154413e81fda0b4c941db17389580e9e9b"
+    },
+    {
+      "role": "pixelDetector",
+      "name": "pixel-det.onnx",
+      "size": 506316,
+      "sha256": "814691f4fd8df6ecf973396767a5c7b101c856098bff1318f08de15d426fb026"
+    },
+    {
+      "role": "license",
+      "name": "LICENSE",
+      "size": 11560,
+      "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+    },
+    {
+      "role": "notice",
+      "name": "NOTICE",
+      "size": 1357,
+      "sha256": "d4280e04808c6700be5e118703b369d2b7c8831e168db354bc2d108b28ec08e2"
+    }
+  ]
+}

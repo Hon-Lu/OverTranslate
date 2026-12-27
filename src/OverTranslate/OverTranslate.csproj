@@ -109,6 +109,8 @@
     <!-- English words of two to five letters from SCOWL (tools/build-short-words.py), for RealtimeHiddenText. -->
     <EmbeddedResource Include="Resources\WordLists\english-short-words.txt" LogicalName="OverTranslate.EnglishShortWords.txt" />
     <Resource Include="Resources\Cursors\capture_crosshair.cur" />
+    <Resource Include="Resources\Ocr\JapaneseHorizontal.png" />
+    <Resource Include="Resources\Ocr\JapaneseVertical.png" />
   </ItemGroup>
 
   <ItemGroup>

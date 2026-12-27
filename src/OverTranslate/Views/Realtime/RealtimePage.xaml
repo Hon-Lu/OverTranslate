@@ -108,18 +108,9 @@
                                  Each keeps to its own columns, so a long line in one wraps inside
                                  its block rather than running into the other. -->
 
-                            <!-- What Japanese vertical blocks will be read with. Only for Japanese,
-                                 and not by direction: each block sets its own on the edit layer, so
-                                 the line says what vertical ones get and that horizontal ones use
-                                 the default model. Across both language columns: the sentence is
-                                 longer than one field is wide. Starts at the source picker's left
-                                 edge; wraps only when its block is too narrow. Collapsed when there
-                                 is nothing to say, so the card is its old height. -->
-                            <ctl:MangaModelHintText x:Name="MangaHint" Grid.Row="1" Grid.ColumnSpan="2"
-                                                    Margin="1,6,7,0"
-                                                    ForRealtimePage="True"
-                                                    CollapsesWhenHidden="True"
-                                                    TextWrapping="Wrap"/>
+                            <!-- Each realtime region can have its own direction. -->
+                            <ctl:JapaneseModelHintText x:Name="ModelHint" Grid.Row="1" Grid.ColumnSpan="2"
+                                                       Margin="1,6,7,0" TextWrapping="Wrap"/>
 
                             <!-- The hint stays under its own field rather than under the row: it is
                                  about the service and nothing else, and a warning about a missing

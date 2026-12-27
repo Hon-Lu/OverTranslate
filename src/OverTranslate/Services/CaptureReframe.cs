@@ -52,7 +52,8 @@ internal sealed record CaptureResult(
 internal sealed class CaptureReframe
 {
     internal sealed record Inputs(
-        Rect Selection, string SourceLang, string TargetLang, bool VerticalText, TranslationProvider Provider);
+        Rect Selection, string SourceLang, string TargetLang, bool VerticalText, TranslationProvider Provider,
+        Ocr.OverOcrModel.Installation? Reader = null);
 
     private (Inputs Inputs, CaptureResult Result)? _held;
 

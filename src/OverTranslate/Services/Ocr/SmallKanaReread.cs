@@ -74,11 +74,14 @@ internal static class SmallKanaReread
     /// and the detector's own), and the line-end walk would then throw the grown one away.
     /// MEASURED: merging first lost the く of 恐怖映像じゃなく at one detector size.</remarks>
     internal static TextLine?[]? Reread(
-        TextRecognizer recognizer, IReadOnlyList<SKBitmap> parts, TextLine[] lines, int count)
+        TextRecognizer recognizer, IReadOnlyList<SKBitmap> parts, TextLine[] lines, int count,
+        LineReader reader = LineReader.General)
     {
         var picked = new List<int>();
         for (var i = 0; i < count && i < parts.Count && i < lines.Length; i++)
-            if (parts[i].Width >= parts[i].Height && lines[i].Chars is { } chars && chars.Any(HasSmallTwin))
+            if (parts[i].Width >= parts[i].Height && lines[i].Chars is { } chars &&
+                (reader == LineReader.General ? chars.Any(HasSmallTwin)
+                    : MayChange(chars, lines[i].CharScores, reader == LineReader.OverOcrNativePixel)))
                 picked.Add(i);
         if (picked.Count == 0) return null;
 
@@ -87,7 +90,7 @@ internal static class SmallKanaReread
             .ToArray();
         try
         {
-            var again = RecognizerLines.Read(recognizer, padded);
+            var again = RecognizerLines.Read(recognizer, padded, reader);
             var result = new TextLine?[lines.Length];
             for (var k = 0; k < picked.Count; k++)
                 result[picked[k]] = again[k];
@@ -138,6 +141,20 @@ internal static class SmallKanaReread
         }
 
         return chars is null ? null : (chars, scores!);
+    }
+
+    // Skip a second read when Merge could never use it. Tiny native pixels also benefit
+    // from keeping the first, high-confidence reading instead of adding another margin.
+    private static bool MayChange(string[] chars, float[]? scores, bool nativePixels)
+    {
+        if (scores is null || scores.Length != chars.Length) return false;
+        for (int i = 0; i < chars.Length; i++)
+        {
+            if (chars[i].Length != 1 || (nativePixels && scores[i] >= 0.965f)) continue;
+            int index = Large.IndexOf(chars[i][0]);
+            if (index >= 0 && (i == 0 || Joins(Small[index], chars[i - 1]))) return true;
+        }
+        return false;
     }
 
     private static bool HasSmallTwin(string c) => c.Length == 1 && Large.Contains(c[0]);

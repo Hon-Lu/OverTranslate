@@ -343,7 +343,7 @@ public sealed class MangaVerticalRoutingTests : IDisposable
     public void TheCard_ShowsWhatTheEngineAndTheStoreSay(
         string store, string engine, bool failed, string expected) =>
         Assert.Equal(expected,
-            OverTranslate.Views.Settings.MangaModelCard.StateOf(
+            OverTranslate.Services.JapaneseModels.StateOf(
                 Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(engine), failed).ToString());
 
     [Theory]
@@ -355,6 +355,6 @@ public sealed class MangaVerticalRoutingTests : IDisposable
     public void TheCard_WithAnotherVersionHere_SaysTheModelsWereUpdated(
         string store, string engine, bool failed, string expected) =>
         Assert.Equal(expected,
-            OverTranslate.Views.Settings.MangaModelCard.StateOf(
+            OverTranslate.Services.JapaneseModels.StateOf(
                 Enum.Parse<MangaModelState>(store), Enum.Parse<MangaUnavailable>(engine), failed, otherVersion: true).ToString());
 }

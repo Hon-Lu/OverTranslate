@@ -57,6 +57,8 @@ public partial class ScreenCaptureWindow : Window
 
     public Rect Selection { get; private set; }
     public Bitmap? CroppedBitmap { get; private set; }
+    internal System.Drawing.Rectangle CropPixels { get; private set; }
+    internal Services.Ocr.OverOcrAlignment OcrAlignment { get; } = new();
     public bool HasSelection => _hasSelection;
 
     // Published for Ctrl+C 複製截圖's hook, which reads it from a thread of its own (r2). An int
@@ -506,9 +508,8 @@ public partial class ScreenCaptureWindow : Window
             return false;
 
         CroppedBitmap?.Dispose();
-        CroppedBitmap = _screenshot.Clone(
-            new System.Drawing.Rectangle(bmpX, bmpY, bmpW, bmpH),
-            _screenshot.PixelFormat);
+        CropPixels = new System.Drawing.Rectangle(bmpX, bmpY, bmpW, bmpH);
+        CroppedBitmap = _screenshot.Clone(CropPixels, _screenshot.PixelFormat);
         Selection = new Rect(absPhysX, absPhysY, bmpW, bmpH);
         return true;
     }
