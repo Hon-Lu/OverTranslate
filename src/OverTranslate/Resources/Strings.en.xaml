@@ -961,7 +961,7 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Settings.JapaneseDownloadAll">Download both ({0} MB)</sys:String>
     <sys:String x:Key="S.Settings.JapaneseBothEnabled">Both enabled</sys:String>
     <sys:String x:Key="S.Settings.JapaneseHorizontal">Horizontal Japanese</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · Thin and colored text</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · Higher accuracy</sys:String>
     <sys:String x:Key="S.Settings.JapaneseCpuOnly">CPU only</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVertical">Vertical manga</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">Manga OCR · Fewer missed lines</sys:String>

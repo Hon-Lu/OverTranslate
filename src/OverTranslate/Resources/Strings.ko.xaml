@@ -963,7 +963,7 @@
     <sys:String x:Key="S.Settings.JapaneseDownloadAll">모두 다운로드({0} MB)</sys:String>
     <sys:String x:Key="S.Settings.JapaneseBothEnabled">모두 켜짐</sys:String>
     <sys:String x:Key="S.Settings.JapaneseHorizontal">가로쓰기 일본어</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 가는 글씨·색상</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 정확도 향상</sys:String>
     <sys:String x:Key="S.Settings.JapaneseCpuOnly">CPU 전용</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVertical">세로쓰기 만화</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">만화 모델 · 누락 감소</sys:String>

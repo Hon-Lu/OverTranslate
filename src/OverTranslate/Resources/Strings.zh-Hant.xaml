@@ -984,7 +984,7 @@
     <sys:String x:Key="S.Settings.JapaneseDownloadAll">全部下載（{0} MB）</sys:String>
     <sys:String x:Key="S.Settings.JapaneseBothEnabled">兩者已啟用</sys:String>
     <sys:String x:Key="S.Settings.JapaneseHorizontal">橫排日文</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 細字與彩色字</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 提升辨識準確度</sys:String>
     <sys:String x:Key="S.Settings.JapaneseCpuOnly">僅 CPU</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVertical">直排漫畫</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">漫畫直排模型 · 減少漏句</sys:String>

@@ -963,7 +963,7 @@
     <sys:String x:Key="S.Settings.JapaneseDownloadAll">一括ダウンロード（{0} MB）</sys:String>
     <sys:String x:Key="S.Settings.JapaneseBothEnabled">両方とも有効</sys:String>
     <sys:String x:Key="S.Settings.JapaneseHorizontal">横書きの日本語</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 細字・色付き文字</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · 認識精度を向上</sys:String>
     <sys:String x:Key="S.Settings.JapaneseCpuOnly">CPU のみ</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVertical">縦書きの漫画</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">漫画用 · 読み飛ばしを軽減</sys:String>

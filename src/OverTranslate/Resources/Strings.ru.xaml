@@ -955,7 +955,7 @@
     <sys:String x:Key="S.Settings.JapaneseDownloadAll">Скачать оба ({0} МБ)</sys:String>
     <sys:String x:Key="S.Settings.JapaneseBothEnabled">Обе включены</sys:String>
     <sys:String x:Key="S.Settings.JapaneseHorizontal">Горизонтальный</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · Тонкий и цветной шрифт</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseHorizontalDesc">OverOCR · Читает точнее</sys:String>
     <sys:String x:Key="S.Settings.JapaneseCpuOnly">Только CPU</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVertical">Вертикальная манга</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">Модель для манги · Меньше пропусков</sys:String>
