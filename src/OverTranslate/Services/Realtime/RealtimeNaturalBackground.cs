@@ -223,8 +223,8 @@ internal static class RealtimeNaturalBackground
     /// the original. Falls back to the configured realtime text colour when no convincing foreground
     /// pixels can be separated from the local background.
     /// </summary>
-    public static MediaColor SampleTextColor(Bitmap frame, WpfRect bounds, MediaColor fallback) =>
-        SampleText(frame, bounds, fallback).Text;
+    public static MediaColor SampleTextColor(Bitmap frame, WpfRect bounds, MediaColor fallback, bool tilted = false) =>
+        SampleText(frame, bounds, fallback, tilted).Text;
 
     /// <summary>
     /// The source text's colour as <see cref="SampleTextColor"/> reads it, and the outline drawn
@@ -236,9 +236,9 @@ internal static class RealtimeNaturalBackground
     /// body during sampling. The fitted translation gets its own contrast check on its final
     /// background, which may no longer need that outline.
     /// </remarks>
-    public static SampledText SampleText(Bitmap frame, WpfRect bounds, MediaColor fallback)
+    public static SampledText SampleText(Bitmap frame, WpfRect bounds, MediaColor fallback, bool tilted = false)
     {
-        if (SourceTextColorSampler.Sample(frame, bounds) is not { Text: { } sampled } sample)
+        if (SourceTextColorSampler.Sample(frame, bounds, recoverInk: !tilted) is not { Text: { } sampled } sample)
             return new(fallback, null);
 
         var background = sample.Outline ?? sample.Background;

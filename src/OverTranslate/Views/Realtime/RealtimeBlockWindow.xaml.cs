@@ -2792,7 +2792,8 @@ public partial class RealtimeBlockWindow : Window
     {
         if (!_sampleTextColor || frame is null) return _textBrush;
         var colour = RealtimeNaturalBackground.SampleTextColor(
-            frame, line.Tilt?.SampleArea ?? line.Bounds, _textBrush.Color);
+            frame, line.Tilt?.SampleArea ?? line.Bounds, _textBrush.Color,
+            tilted: line.Tilt is not null);
         return Freeze(new SolidColorBrush(colour));
     }
 

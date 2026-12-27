@@ -42,6 +42,9 @@ internal static class SampledColorReuse
         if (index < 0 || index >= previous.Count) return false;
 
         var earlier = previous[index];
+        // A tilted line samples its own inner strip and skips upright stroke recovery.
+        if ((earlier.Tilt is null) != (candidate.Tilt is null)) return false;
+
         return string.Equals(candidate.OriginalText, earlier.OriginalText, StringComparison.Ordinal) &&
                IsNearlyTheSameBox(candidate.Bounds, earlier.Bounds);
     }

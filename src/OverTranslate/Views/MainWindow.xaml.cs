@@ -1275,7 +1275,7 @@ public partial class MainWindow : Window
                 // the gaps between its upright lines are mostly the page beside it. A row on a
                 // vertical page has its lines one above the other, as any paragraph across does.
                 var (bg, fg, edge) = b.Tilt is { } tilt
-                    ? SourceTextColorSampler.ForCaptureOverlayWithOutline(workBitmap, tilt.SampleArea)
+                    ? SourceTextColorSampler.ForCaptureOverlayWithOutline(workBitmap, tilt.SampleArea, tilted: true)
                     : SourceTextColorSampler.ForCaptureOverlayWithOutline(
                         workBitmap, b.Bounds, b.SourceLineBounds, req.IsVerticalText && !b.RunsAcross);
                 return b with { BackgroundColor = bg, TextColor = fg, TextOutline = edge };
