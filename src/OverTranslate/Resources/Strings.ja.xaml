@@ -996,6 +996,7 @@
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">ダウンロードが完了しませんでした。もう一度お試しください。</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">テーマ</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">システム</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">ライト</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">ダーク</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">表示言語</sys:String>

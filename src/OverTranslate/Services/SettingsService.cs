@@ -155,6 +155,8 @@ public class SettingsService
             return settings;
 
         Apply(settings, root, "");
+        if (settings.Theme is not (ThemeService.Light or ThemeService.Dark or ThemeService.FollowSystem))
+            settings.Theme = ThemeService.FollowSystem;
         migratedConnection = ReadOpenAiProfiles(settings.OpenAi, root);
 
         // Retired options, read as the ones that replaced them — the pickers no longer list them.

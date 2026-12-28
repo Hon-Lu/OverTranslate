@@ -131,7 +131,8 @@ public partial class MainWindow : Window
     public void InitializeApp()
     {
         var helper = new WindowInteropHelper(this);
-        helper.EnsureHandle();
+        var hwnd = helper.EnsureHandle();
+        ThemeService.WatchSystemTheme(HwndSource.FromHwnd(hwnd));
 
         // The service reports every end of playback — natural, failed, or stopped — and the toolbar
         // button has to come back from ⏹ to the speaker whichever it was. Start is reflected on the

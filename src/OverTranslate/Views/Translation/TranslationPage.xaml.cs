@@ -488,7 +488,7 @@ public partial class TranslationPage : UserControl
         if (on)
         {
             StatusText.Text       = LocalizationService.Get("S.Translation.Translating");
-            StatusText.Foreground = (System.Windows.Media.Brush)FindResource("AppAccent");
+            StatusText.SetResourceReference(TextBlock.ForegroundProperty, "AppAccent");
 
             // 翻譯中 has taken the footer, so whatever was sharing it steps aside. Only on the way
             // in: switching off leaves the text for the caller to clear or replace, which is where
@@ -595,9 +595,7 @@ public partial class TranslationPage : UserControl
     private void SetStatus(string text, bool isError)
     {
         StatusText.Text       = text;
-        StatusText.Foreground = isError
-            ? (System.Windows.Media.Brush)FindResource("AppError")
-            : (System.Windows.Media.Brush)FindResource("AppTextSecondary");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, isError ? "AppError" : "AppTextSecondary");
 
         RenderFooter();
     }

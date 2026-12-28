@@ -462,9 +462,7 @@ public partial class RealtimePage : UserControl
         ProviderHint.Text = missingKey
             ? LocalizationService.Get("S.Realtime.NoApiKey")
             : item?.Hint ?? "";
-        ProviderHint.Foreground = missingKey
-            ? (System.Windows.Media.Brush)FindResource("AppError")
-            : (System.Windows.Media.Brush)FindResource("AppTextSecondary");
+        ProviderHint.SetResourceReference(TextBlock.ForegroundProperty, missingKey ? "AppError" : "AppTextSecondary");
     }
 
     // ── 擷取來源 ───────────────────────────────────────────────────────────────
@@ -1291,8 +1289,6 @@ public partial class RealtimePage : UserControl
     private void SetStatus(string text, bool isError)
     {
         StatusText.Text = text;
-        StatusText.Foreground = isError
-            ? (System.Windows.Media.Brush)FindResource("AppError")
-            : (System.Windows.Media.Brush)FindResource("AppTextSecondary");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, isError ? "AppError" : "AppTextSecondary");
     }
 }

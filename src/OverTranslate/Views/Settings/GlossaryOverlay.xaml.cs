@@ -124,6 +124,10 @@ public partial class GlossaryOverlay : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, _) => FitCard();
+        ThemeService.RefreshWhileLoaded(this, () =>
+        {
+            if (BatchLayer.IsVisible) RenderPaste();
+        });
         // A recycled row container may be handed to another entry mid-fade; let the light go with it.
         EntriesBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
         {

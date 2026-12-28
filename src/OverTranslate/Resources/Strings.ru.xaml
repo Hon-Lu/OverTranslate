@@ -988,6 +988,7 @@
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">Загрузка не завершилась. Повторите попытку.</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">Тема</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">Системная</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">Светлая</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">Темная</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">Язык интерфейса</sys:String>

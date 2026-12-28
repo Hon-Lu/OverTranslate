@@ -4,7 +4,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- Default theme loaded first; ThemeService swaps it on startup if Dark is saved -->
+                <!-- Initial resources until ThemeService resolves the saved choice or Windows app theme at startup -->
                 <ResourceDictionary Source="Themes/LightTheme.xaml"/>
                 <ResourceDictionary Source="Themes/SharedStyles.xaml"/>
                 <!-- Likewise the default strings; LocalizationService swaps them on startup, and

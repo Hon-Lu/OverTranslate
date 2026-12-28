@@ -996,6 +996,7 @@
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">다운로드가 완료되지 않았습니다. 다시 시도하세요.</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">테마</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">시스템</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">라이트</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">다크</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">인터페이스 언어</sys:String>

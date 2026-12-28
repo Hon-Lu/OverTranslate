@@ -99,6 +99,7 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
         _block = Math.Max(0, block);
 
         BuildRows();
+        ThemeService.RefreshWhileLoaded(this, () => ApplyPresetColour(ShowsPreset));
         BlockSwitch.IndexChanged += (_, index) => Guard("block switch", () => SelectBlock(index));
 
         SettingsService.Instance.RealtimeProfilesChanged += OnProfilesChanged;
@@ -372,6 +373,16 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
             Render();
         }));
 
+    private void ApplyPresetColour(bool preset)
+    {
+        // A preset's rows are drawn in the secondary colour where the accent would be, as on the page.
+        foreach (var host in new FrameworkElement[] { MainRows, AdvancedRows })
+        {
+            if (preset && TryFindResource("AppTextSecondary") is Brush grey) host.Resources["AppAccent"] = grey;
+            else host.Resources.Remove("AppAccent");
+        }
+    }
+
     private void RenderUnlessDragging()
     {
         if (_closing) return;
@@ -474,12 +485,7 @@ internal partial class RealtimeProfilePanel : Window, IVisibleBounds
         ResetBtn.IsEnabled = !preset && choice.Modified > 0;
         ResetBtn.ToolTip = LocalizationService.Get("S.Realtime.ProfileResetAll");
 
-        // A preset's rows are drawn in the secondary colour where the accent would be, as on the page.
-        foreach (var host in new FrameworkElement[] { MainRows, AdvancedRows })
-        {
-            if (preset && TryFindResource("AppTextSecondary") is Brush grey) host.Resources["AppAccent"] = grey;
-            else host.Resources.Remove("AppAccent");
-        }
+        ApplyPresetColour(preset);
 
         var stored = preset
             ? RealtimePresets.Create(id)
