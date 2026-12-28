@@ -994,6 +994,7 @@ same settings, the same seed usually gives the same output.</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">The download did not finish. Please try again.</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">Theme</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">System</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">Light</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">Dark</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">Interface language</sys:String>

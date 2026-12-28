@@ -1001,6 +1001,7 @@
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">لم يكتمل التنزيل. يُرجى المحاولة مرة أخرى.</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">السمة</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">النظام</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">فاتحة</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">داكنة</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">لغة الواجهة</sys:String>

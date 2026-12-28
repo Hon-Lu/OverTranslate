@@ -100,6 +100,10 @@ public partial class RealtimeProfileOverlay : UserControl
     {
         InitializeComponent();
         BuildRows();
+        ThemeService.RefreshWhileLoaded(this, () =>
+        {
+            if (IsOpen && !_creating) ApplyLock(ShowsPreset);
+        });
 
         _settleTimer.Tick += (_, _) =>
         {

@@ -13,7 +13,6 @@ using Microsoft.Win32;
 using UserControl = System.Windows.Controls.UserControl;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using TextBox = System.Windows.Controls.TextBox;
-using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using Clipboard = System.Windows.Clipboard;
 
@@ -309,8 +308,9 @@ public partial class SettingsPage : UserControl
 
             foreach (var field in _hotkeyFields) ShowStoredShortcut(field, s);
 
-            LightThemeRadio.IsChecked = s.Theme != ThemeService.Dark;
-            DarkThemeRadio.IsChecked  = s.Theme == ThemeService.Dark;
+            SystemThemeRadio.IsChecked = s.Theme == ThemeService.FollowSystem;
+            LightThemeRadio.IsChecked  = s.Theme == ThemeService.Light;
+            DarkThemeRadio.IsChecked   = s.Theme == ThemeService.Dark;
 
             // LocalizationService.Current, not s.UiLanguage: an unset preference is showing the
             // system default right now, and the picker has to agree with what is on screen.
@@ -534,7 +534,7 @@ public partial class SettingsPage : UserControl
     private void FlashSuccess(string message)
     {
         StatusText.Text       = message;
-        StatusText.Foreground = (Brush)FindResource("AppSuccess");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "AppSuccess");
 
         StatusText.BeginAnimation(OpacityProperty, null);
         StatusText.Opacity = 1;
@@ -566,7 +566,7 @@ public partial class SettingsPage : UserControl
         _statusHold.Stop();
         StatusText.BeginAnimation(OpacityProperty, null);
         StatusText.Text       = message;
-        StatusText.Foreground = (Brush)FindResource("AppTextSecondary");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "AppTextSecondary");
         StatusText.Opacity    = 1;
         AutoSaveHint.Opacity  = 0;
     }
@@ -581,7 +581,7 @@ public partial class SettingsPage : UserControl
         _statusHold.Stop();
         StatusText.BeginAnimation(OpacityProperty, null);
         StatusText.Text       = message;
-        StatusText.Foreground = (Brush)FindResource("AppWarning");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "AppWarning");
         StatusText.Opacity    = 1;
         AutoSaveHint.Opacity  = 0;
     }
@@ -591,7 +591,7 @@ public partial class SettingsPage : UserControl
         _statusHold.Stop();
         StatusText.BeginAnimation(OpacityProperty, null);
         StatusText.Text       = message;
-        StatusText.Foreground = (Brush)FindResource("AppError");
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "AppError");
         StatusText.Opacity    = 1;
         AutoSaveHint.Opacity  = 0;
     }
@@ -957,9 +957,10 @@ public partial class SettingsPage : UserControl
     private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        var theme = DarkThemeRadio.IsChecked == true ? ThemeService.Dark : ThemeService.Light;
-        ThemeService.Apply(theme);
+        var theme = sender == LightThemeRadio ? ThemeService.Light
+            : sender == DarkThemeRadio ? ThemeService.Dark : ThemeService.FollowSystem;
         Persist(s => s.Theme = theme);
+        ThemeService.Apply(theme);
     }
 
     private void UiLanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

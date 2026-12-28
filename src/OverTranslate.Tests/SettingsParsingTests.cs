@@ -743,7 +743,7 @@ public class SettingsParsingTests
         var settings = SettingsService.Parse(
             """{"Theme":null,"ApiKey":null,"SourceLanguage":null}""");
 
-        Assert.Equal("Dark", settings.Theme);
+        Assert.Equal("System", settings.Theme);
         Assert.Equal("", settings.ApiKey);
         Assert.Equal(LanguageData.AutomaticSourceLanguage, settings.SourceLanguage);
     }
@@ -756,7 +756,7 @@ public class SettingsParsingTests
     {
         var settings = SettingsService.Parse(json);
 
-        Assert.Equal("Dark", settings.Theme);
+        Assert.Equal("System", settings.Theme);
         Assert.Equal("", settings.ApiKey);
         Assert.Equal(TranslationProvider.Microsoft, settings.Provider);
     }
@@ -766,7 +766,7 @@ public class SettingsParsingTests
     {
         var settings = SettingsService.Parse("{}");
 
-        Assert.Equal("Dark", settings.Theme);
+        Assert.Equal("System", settings.Theme);
         Assert.Equal("Ctrl+Alt+A", settings.HotkeyDisplay);
         Assert.Equal(LanguageData.AutomaticSourceLanguage, settings.SourceLanguage);
         Assert.False(settings.QuickLookup.AutoCopyTranslation);

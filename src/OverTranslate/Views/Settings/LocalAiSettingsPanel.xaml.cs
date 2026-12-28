@@ -67,6 +67,10 @@ public partial class LocalAiSettingsPanel : UserControl
     public LocalAiSettingsPanel()
     {
         InitializeComponent();
+        ThemeService.RefreshWhileLoaded(this, () =>
+        {
+            if (_open) RenderPicker();
+        });
         SourceSwitch.SetLabels("S.LocalAi.SourceDefault", "S.LocalAi.CustomModels");
         SourceSwitch.IndexChanged += SourceSwitch_IndexChanged;
         _save = new DispatcherTimer { Interval = Debounce };

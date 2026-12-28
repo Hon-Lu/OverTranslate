@@ -545,19 +545,26 @@
                                 <TextBlock Text="{DynamicResource S.Settings.Theme}"
                                            Style="{StaticResource FieldLabel}"
                                            Margin="0,14,0,7"/>
-                                <StackPanel Orientation="Horizontal">
+                                <WrapPanel Margin="0,0,0,-6">
+                                    <RadioButton x:Name="SystemThemeRadio"
+                                                 Content="{DynamicResource S.Settings.ThemeSystem}"
+                                                 GroupName="ThemeGroup"
+                                                 Style="{StaticResource ThemeRadioButton}"
+                                                 Margin="0,0,8,6"
+                                                 Checked="ThemeRadio_Checked"/>
                                     <RadioButton x:Name="LightThemeRadio"
                                                  Content="{DynamicResource S.Settings.ThemeLight}"
                                                  GroupName="ThemeGroup"
                                                  Style="{StaticResource ThemeRadioButton}"
+                                                 Margin="0,0,8,6"
                                                  Checked="ThemeRadio_Checked"/>
                                     <RadioButton x:Name="DarkThemeRadio"
                                                  Content="{DynamicResource S.Settings.ThemeDark}"
                                                  GroupName="ThemeGroup"
                                                  Style="{StaticResource ThemeRadioButton}"
-                                                 Margin="0"
+                                                 Margin="0,0,0,6"
                                                  Checked="ThemeRadio_Checked"/>
-                                </StackPanel>
+                                </WrapPanel>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <!-- A heading over the ticks as 介面語言 and 主題 have over theirs: general,

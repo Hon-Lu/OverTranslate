@@ -1017,6 +1017,7 @@
     <sys:String x:Key="S.Settings.MangaModelsErrorOther">下載沒有完成，請再試一次。</sys:String>
 
     <sys:String x:Key="S.Settings.Theme">主題</sys:String>
+    <sys:String x:Key="S.Settings.ThemeSystem">系統</sys:String>
     <sys:String x:Key="S.Settings.ThemeLight">淺色</sys:String>
     <sys:String x:Key="S.Settings.ThemeDark">深色</sys:String>
     <sys:String x:Key="S.Settings.UiLanguage">介面語言</sys:String>

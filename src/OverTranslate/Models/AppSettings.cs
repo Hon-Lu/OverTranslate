@@ -327,7 +327,7 @@ public class AppSettings
     /// </remarks>
     public string TranSmartHost { get; set; } = "";
 
-    public string Theme { get; set; } = "Dark";
+    public string Theme { get; set; } = Services.ThemeService.FollowSystem;
 
     /// <summary>
     /// The version that last started with this file, written at every start that finds a different
