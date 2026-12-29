@@ -71,10 +71,11 @@ internal static class OcrTextBlockGrouper
 
         var sorted = LinesInReadingOrder(blocks, profile, decisions, trace, edges);
 
+        var names = profile.RefuseSpeakerLineStarts && sorted.Count == blocks.Count ? PanelNames(sorted) : null;
         var groups = new List<List<OcrTextBlock>>();
         foreach (var block in sorted)
         {
-            var target = GroupThisLineContinues(groups, block, sorted, profile, decisions, trace);
+            var target = GroupThisLineContinues(groups, block, sorted, profile, decisions, trace, names);
             if (target is not null)
                 target.Add(block);
             else
@@ -84,6 +85,27 @@ internal static class OcrTextBlockGrouper
         trace?.RegisterGroups(groups);
 
         return groups.Select(BuildGroup).ToList();
+    }
+
+    // A panel needs stronger evidence than a dialogue box. Only consider a
+    // single column of intact lines, with several speakers and indented replies.
+    private static HashSet<OcrTextBlock>? PanelNames(List<OcrTextBlock> lines)
+    {
+        if (lines.Count < 6) return null;
+        for (int i = 1; i < lines.Count; i++)
+            if (VerticalOverlapRate(lines[i - 1], lines[i]) >= .6) return null;
+
+        OcrTextBlock? Reply(int i)
+        {
+            var name = lines[i];
+            var message = lines[i + 1];
+            return message.LayoutBounds.Left > name.LayoutBounds.Left &&
+                IsWithinContinuationReach(name, message) && name.Text.Any(char.IsLetter) &&
+                message.Text.Any(char.IsLetter) ? message : null;
+        }
+
+        var names = SpeakerLineStart.ChatNameLines(lines, Reply);
+        return names.Count >= 3 && names.Select(n => n.Text.Trim()).Distinct().Skip(1).Any() ? names : null;
     }
 
     /// <summary>
@@ -129,7 +151,7 @@ internal static class OcrTextBlockGrouper
         // NothingLiesBetween looks. After the same-line merge, so that the several readings of one
         // line the detector framed separately are judged as the one box it hands on.
         var sameLineMerged = HorizontalRubyLines.Drop(
-            MergeSameLineFragments(blocks, decisions, trace, profile, edges));
+            MergeSameLineFragments(blocks, decisions, trace, profile, edges), trace);
         var sorted = sameLineMerged
             .OrderBy(block => block.LayoutBounds.Y)
             .ThenBy(block => block.LayoutBounds.X)
@@ -864,7 +886,8 @@ internal static class OcrTextBlockGrouper
         IReadOnlyList<OcrTextBlock> lines,
         GroupingProfile profile,
         List<NextLineDecision>? decisions,
-        GroupingTrace? trace)
+        GroupingTrace? trace,
+        HashSet<OcrTextBlock>? names)
     {
         List<OcrTextBlock>? best = null;
         var bestAlignment = double.PositiveInfinity;
@@ -884,7 +907,7 @@ internal static class OcrTextBlockGrouper
             if (!NothingLiesBetween(previous, current, lines))
                 continue;
 
-            if (!CanJoinNextLine(group, current, profile, decisions, trace, lines))
+            if (!CanJoinNextLine(group, current, profile, decisions, trace, lines, names))
                 continue;
 
             var avgHeight = (previous.LayoutBounds.Height + current.LayoutBounds.Height) / 2.0;
@@ -1032,7 +1055,8 @@ internal static class OcrTextBlockGrouper
         GroupingProfile profile,
         List<NextLineDecision>? decisions,
         GroupingTrace? trace,
-        IReadOnlyList<OcrTextBlock> lines)
+        IReadOnlyList<OcrTextBlock> lines,
+        HashSet<OcrTextBlock>? names)
     {
         var previous = group[^1];
         var paragraphFinal = IsEstablishedParagraphFinalLine(group, current, profile);
@@ -1043,6 +1067,8 @@ internal static class OcrTextBlockGrouper
         if (joined && paragraphFinal &&
             TextSizeRatio(previous, current) < Math.Min(MinTextSizeRatio, profile.TightlySetMinTextSizeRatio))
             rule = "paragraph final line";
+        if (joined && names is not null && (names.Contains(previous) || names.Contains(current)))
+            (joined, rule) = (false, "chat name");
         if (joined && HasUnresolvedRowFragment(previous, current, lines))
             (joined, rule) = (false, "unresolved row fragment");
         if (decisions is null)
@@ -1299,6 +1325,8 @@ internal static class OcrTextBlockGrouper
         // shapes they describe also look like evidence. Asked afterwards they would never be
         // reached: a colon is already read as a clause carrying on, and a bulleted line under a
         // longer one is already the shape of a paragraph's last line.
+        if (profile == GroupingProfile.General && SpeakerLineStart.SeparateCaptions(previousText, currentText))
+            return (false, "separate captions");
         if (StartsWithListBullet(currentText))
             return (false, "list bullet");
 

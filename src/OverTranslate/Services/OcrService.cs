@@ -321,9 +321,8 @@ public class OcrService : IDisposable
     /// <inheritdoc cref="GroupRealtime(List{OcrTextBlock}, double, Realtime.RealtimeBlockMode, GroupingTrace?, List{OcrTextBlockGrouper.NextLineDecision}?)"/>
     /// <param name="profile">The block's mode: its layout, and the figures each grouper runs on.</param>
     /// <param name="edges">
-    /// The frame the blocks were read from, for the panel grouper to tell a panel's frame between
-    /// two boxes on a row — see <see cref="Ocr.PanelEdges"/>. Only the panel grouper asks: the
-    /// dialogue grouper joins whole rows into passages and is left as it was measured.
+    /// The frame for checking panel edges between boxes on a row. Modes that group dialogue
+    /// also use it to check for speech balloon outlines.
     /// </param>
     internal static List<OcrTextBlock> GroupRealtime(List<OcrTextBlock> blocks, double frameHeight,
         Realtime.ResolvedProfile profile, GroupingTrace? trace = null,
@@ -364,8 +363,9 @@ public class OcrService : IDisposable
         // The dialogue grouper has rules of its own and does not go through OcrTextBlockGrouper,
         // so the readings have to be taken out for it separately. See Ocr.HorizontalRubyLines.
         return Realtime.DialogueTextGrouper.Group(
-            Ocr.HorizontalRubyLines.Drop(filtered), trace, decisions, profile.MaxStackGap,
-            merge: profile.Merge == Realtime.RealtimeMerge.Merged);
+            Ocr.HorizontalRubyLines.Drop(filtered, trace, Realtime.DialogueTextGrouper.CouldShareRow),
+            trace, decisions, profile.MaxStackGap,
+            merge: profile.Merge == Realtime.RealtimeMerge.Merged, edges: edges);
     }
 
     /// <summary>
@@ -641,9 +641,27 @@ public class OcrService : IDisposable
         System.Drawing.Point cropOffset)
     {
         var blocks = await engine.RecognizeCropAsync(bitmap, sourceLanguage, cancellationToken, false, cropOffset);
-        blocks = PrepareScreenshotGrouping(bitmap, blocks, profile);
-        // After the ink is measured, which has to read the picture inside the upright box.
-        return TiltedLayout.Restore(OcrTextBlockGrouper.Group(TiltedLayout.Straighten(blocks), profile));
+        return GroupCapture(bitmap, blocks, profile);
+    }
+
+    internal static List<OcrTextBlock> GroupCapture(Bitmap bitmap, List<OcrTextBlock> blocks, GroupingProfile profile)
+    {
+        // Measure the ink before straightening, while the bounds still match the picture.
+        var lines = TiltedLayout.Straighten(PrepareScreenshotGrouping(bitmap, blocks, profile));
+        if (profile == GroupingProfile.General)
+        {
+            var writing = HorizontalRubyLines.Drop(lines, out var owners);
+            var balloons = SpeechBalloons.Find(writing, bitmap);
+            if (balloons is null) return TiltedLayout.Restore(OcrTextBlockGrouper.Group(lines, profile));
+            var trace = new GroupingTrace();
+            var baseline = OcrTextBlockGrouper.Group(lines, profile, null, trace);
+            var groups = GroupingTrace.WithMembers(baseline, trace);
+            if (SpeechBalloons.Replace(groups, balloons, lines, owners).Count == 0)
+                return TiltedLayout.Restore(baseline);
+            return TiltedLayout.Restore(groups.Select(g => g.Output)
+                .OrderBy(b => b.LayoutBounds.Top).ThenBy(b => b.LayoutBounds.Left).ToList());
+        }
+        return TiltedLayout.Restore(OcrTextBlockGrouper.Group(lines, profile));
     }
 
     /// <summary>

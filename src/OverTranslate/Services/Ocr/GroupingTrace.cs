@@ -2,6 +2,9 @@ using OverTranslate.Services;
 
 namespace OverTranslate.Services.Ocr;
 
+/// <summary>One group as a grouper built it, with the detected blocks it was built from.</summary>
+internal sealed record TextGroup(OcrTextBlock Output, IReadOnlyList<OcrTextBlock> Members, bool Traced = true);
+
 /// <summary>
 /// Names every line one grouping pass saw, so that a diagnostic can say which lines it is talking
 /// about rather than quoting their text.
@@ -19,7 +22,7 @@ namespace OverTranslate.Services.Ocr;
 /// <para>Identity is by reference, not by value: two blocks with the same text and the same box are
 /// two lines on the page, and a record's own equality would fold them into one.</para>
 ///
-/// <para>Diagnostic only, and null in the app. Nothing here is read by any rule.</para>
+/// <para>Auto layout and balloon replacement also use this map to retain source ownership.</para>
 /// </remarks>
 internal sealed class GroupingTrace
 {
@@ -28,7 +31,7 @@ internal sealed class GroupingTrace
 
     private readonly Dictionary<object, string> _blockIds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<object, string> _lineIds = new(ReferenceEqualityComparer.Instance);
-    private readonly List<(OcrTextBlock Line, IReadOnlyList<string> Sources)> _pendingLines = [];
+    private readonly Dictionary<OcrTextBlock, IReadOnlyList<string>> _pendingLines = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The blocks as the engine read them, before any same-line merging.</summary>
     public List<Line> Blocks { get; } = [];
@@ -38,6 +41,41 @@ internal sealed class GroupingTrace
 
     /// <summary>Each final group as the ids of the lines in it.</summary>
     public List<IReadOnlyList<string>> Groups { get; } = [];
+
+    /// <summary>Keep the exact sources of a group, even when another group overlaps it.</summary>
+    internal static List<TextGroup> WithMembers(List<OcrTextBlock> outputs, GroupingTrace trace)
+    {
+        var blocks = trace.Blocks.ToDictionary(line => line.Id, line => line.Block);
+        var sources = trace.Lines.ToDictionary(line => line.Id, line => line.SourceIds);
+        var groups = new List<TextGroup>(outputs.Count);
+        for (int i = 0; i < outputs.Count; i++)
+        {
+            var members = new List<OcrTextBlock>();
+            bool traced = i < trace.Groups.Count && trace.Groups[i].Count > 0;
+            if (traced)
+                foreach (var line in trace.Groups[i])
+                {
+                    if (!sources.TryGetValue(line, out var ids) || ids.Count == 0) { traced = false; break; }
+                    foreach (var id in ids)
+                    {
+                        if (blocks.TryGetValue(id, out var block)) members.Add(block);
+                        else traced = false;
+                    }
+                }
+
+            // A group without a complete trace still has text. Keep it, but never infer
+            // membership from box centres or exchange it for a balloon.
+            groups.Add(new TextGroup(outputs[i], traced ? members : [outputs[i]], traced));
+        }
+        return groups;
+    }
+
+    /// <summary>The writing pass retains the source IDs of every line it copies.</summary>
+    internal void ReplaceLine(OcrTextBlock previous, OcrTextBlock current)
+    {
+        if (_blockIds.TryGetValue(previous, out var id)) _blockIds[current] = id;
+        if (_pendingLines.TryGetValue(previous, out var sources)) _pendingLines[current] = sources;
+    }
 
     public void RegisterBlocks(IReadOnlyList<OcrTextBlock> blocks)
     {
@@ -55,17 +93,17 @@ internal sealed class GroupingTrace
     /// build them, and ids handed out there run down the page in no particular order.
     /// </summary>
     public void RegisterLine(OcrTextBlock line, IReadOnlyList<OcrTextBlock> sources) =>
-        _pendingLines.Add((line, sources.Select(BlockId).ToList()));
+        _pendingLines[line] = sources.Select(BlockId).ToList();
 
     /// <summary>Numbers the lines in the order the next-line rules are about to see them.</summary>
     public void OrderLines(IReadOnlyList<OcrTextBlock> order)
     {
         foreach (var line in order)
         {
-            var pending = _pendingLines.FirstOrDefault(candidate => ReferenceEquals(candidate.Line, line));
+            _pendingLines.TryGetValue(line, out var sources);
             var id = $"L{Lines.Count}";
             _lineIds[line] = id;
-            Lines.Add(new Line(id, line, pending.Sources ?? []));
+            Lines.Add(new Line(id, line, sources ?? []));
         }
     }
 

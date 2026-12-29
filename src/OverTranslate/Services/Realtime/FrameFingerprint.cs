@@ -71,6 +71,68 @@ internal sealed class FrameFingerprint
 
     internal FrameFingerprint(byte[] cells) => _cells = cells;
 
+    // A wide label owns two consecutive grids. Capture omits fully clipped grids,
+    // so a count mismatch makes the owner of every remaining grid uncertain.
+    internal FrameFingerprint? ForLabel(List<int> owners, int index)
+    {
+        const int cells = CellsX * TextBandCellsY;
+        if (_cells.Length != owners.Count * cells) return null;
+        int first = owners.IndexOf(index);
+        if (first < 0) return null;
+        int end = owners.LastIndexOf(index) + 1;
+        return new FrameFingerprint(_cells[(first * cells)..(end * cells)]);
+    }
+
+    // Replacing a glyph both adds and removes strokes. Count each tight source row alone,
+    // or an edit gets diluted across the group. In the smallest of eight measured edits
+    // 9 cells got lighter and 7 darker by over 40 levels. A one-way fade does not qualify.
+    internal (bool Moved, bool Settled) RowEdit(
+        FrameFingerprint? recorded, FrameFingerprint? lastPoll, FrameFingerprint? interrupted = null,
+        Span<bool> editedGrids = default)
+    {
+        editedGrids.Clear();
+        // A change to the whole band gives no row to isolate. Wait for all of them.
+        if (recorded is null) return (true, IsIdenticalTo(lastPoll));
+        if (recorded._cells.Length != _cells.Length) return default;
+        if (interrupted?._cells.Length != _cells.Length) interrupted = null;
+        const int cells = CellsX * TextBandCellsY;
+        const int contrast = 40;
+        const int minimumPerDirection = 4;
+        // Only single labels supply grid votes. Count strokes in the middle six rows,
+        // but keep checking all eight for motion before the reader is allowed to run.
+        int margin = editedGrids.IsEmpty ? 0 : CellsX;
+        bool Edited(FrameFingerprint frame, int start)
+        {
+            int lighter = 0, darker = 0;
+            for (int i = start + margin; i < start + cells - margin; i++)
+            {
+                int delta = frame._cells[i] - recorded._cells[i];
+                if (delta > contrast) lighter++;
+                if (delta < -contrast) darker++;
+            }
+            return lighter >= minimumPerDirection && darker >= minimumPerDirection &&
+                (lighter + darker) * 100 > (cells - 2 * margin) * ChangedCellPercent;
+        }
+
+        // A row that interrupted confirmation still needs a fresh read, even when it
+        // returns to the same pixels. Motion on unrelated rows must not hold it up.
+        bool moved = false;
+        for (int start = 0; start + cells <= _cells.Length; start += cells)
+        {
+            bool edited = Edited(this, start);
+            if (!edited && (interrupted is null || !Edited(interrupted, start))) continue;
+            // Capture skips fully clipped grids. Never assign a vote to the wrong label.
+            if (edited && editedGrids.Length * cells == _cells.Length) editedGrids[start / cells] = true;
+
+            // Wait for every edited row to settle, ignoring flicker elsewhere.
+            moved = true;
+            if (lastPoll is null || lastPoll._cells.Length != _cells.Length) return (true, false);
+            for (int i = start; i < start + cells; i++)
+                if (Math.Abs(_cells[i] - lastPoll._cells[i]) > CellTolerance) return (true, false);
+        }
+        return (moved, moved);
+    }
+
     /// <param name="areas">
     /// Sub-rectangles to summarise, in bitmap coordinates; null or empty summarises the whole bitmap.
     /// </param>
@@ -359,8 +421,13 @@ internal sealed class FrameFingerprint
 
     private static byte[] Summarise(BitmapData data, Rectangle area, int cellsX, int cellsY, int step)
     {
-        var totals = new long[cellsX * cellsY];
-        var counts = new int[cellsX * cellsY];
+        // A text strip needs at most 3 KiB for both scratch grids. The whole frame is larger.
+        const int maxStackCells = 256;
+        int length = cellsX * cellsY;
+        Span<long> totals = length <= maxStackCells ? stackalloc long[length] : new long[length];
+        Span<int> counts = length <= maxStackCells ? stackalloc int[length] : new int[length];
+        totals.Clear();
+        counts.Clear();
 
         for (int y = area.Top; y < area.Bottom; y += step)
         {

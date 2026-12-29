@@ -4,12 +4,14 @@ namespace OverTranslate.Services.Realtime;
 
 /// <summary>
 /// Temporal evidence across passes. Both modes follow unchanged words to where they now are and
-/// take a short new ending once it has been read twice; only dialogue also settles every change
-/// with one more read.
+/// confirm a short ending or a change inside a group of short rows. Only dialogue also settles
+/// every change with one more read.
 /// </summary>
-internal sealed class DialogueReadingTracker
+internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
 {
-    private Dictionary<(int Index, string Text), (string Text, Rect Bounds)> _pending = new();
+    // An ending only needs the block's position. An edit also needs the same source rows.
+    private readonly record struct Pending(string Text, Rect Bounds, IReadOnlyList<Rect>? Rows);
+    private Dictionary<(int Index, string Text), Pending> _pending = new();
     private OcrTextBlock[] _placed = [];
     private Dictionary<(int Index, string Text), Rect> _pendingPlacement = new();
     private bool _settleRead;
@@ -20,8 +22,7 @@ internal sealed class DialogueReadingTracker
         (_settleRead || _pending.Count > 0 || _pendingPlacement.Count > 0);
 
     /// <summary>
-    /// Whether a moved or resized box is waiting for a second reading. One of the two
-    /// confirmations a panel asks for; the other is <see cref="HasPendingEnding"/>.
+    /// Whether a moved or resized box is waiting for a second reading.
     /// </summary>
     public bool HasPendingPlacement => _pendingPlacement.Count > 0;
 
@@ -55,7 +56,7 @@ internal sealed class DialogueReadingTracker
     {
         _confirmationInFlight = false;
         var result = RealtimeReadingMerge.Merge(shown, read);
-        int confirmed = ConfirmEndings(result, read);
+        int confirmed = ConfirmText(result, read);
         // One final read even if the last few appearing glyphs were too small to change the
         // frame fingerprint. Once an unchanged reading confirms it, the idle path is free again.
         _settleRead = result.Changed || confirmed > 0;
@@ -69,7 +70,7 @@ internal sealed class DialogueReadingTracker
 
     /// <summary>
     /// The panel's merge: its own per-line reading policy, plus the same placement following and
-    /// the same sentence-ending confirmation as dialogue. What it does not take is dialogue's settle
+    /// the same text confirmation as dialogue. What it does not take is dialogue's settle
     /// read after every change — a panel line with nothing pending costs no extra read.
     /// </summary>
     /// <remarks>
@@ -85,7 +86,7 @@ internal sealed class DialogueReadingTracker
         _confirmationInFlight = false;
         _settleRead = false;
         var result = RealtimeReadingMerge.Merge(shown, read);
-        int confirmed = ConfirmEndings(result, read);
+        int confirmed = ConfirmText(result, read);
         bool moved = FollowPlacement(result);
         if (result.Changed || confirmed > 0 || moved)
             _placed = result.Blocks.ToArray();
@@ -94,16 +95,24 @@ internal sealed class DialogueReadingTracker
     }
 
     /// <summary>Whether a longer ending of a shown line is waiting for a second reading.</summary>
-    public bool HasPendingEnding => _pending.Count > 0;
+    public bool HasPendingEnding => _pending.Count > 0 && _pending.Values.Any(p => p.Rows is null);
 
-    /// <summary>
-    /// Takes a longer ending of a held line once the same ending has been read twice running, in
-    /// the same place, with confidence; remembers it as pending otherwise. Returns how many lines
-    /// were taken.
-    /// </summary>
-    private int ConfirmEndings(ReadingMerge result, IReadOnlyList<OcrTextBlock> read)
+    /// <summary>A second OCR result is needed before replacing words within a group.</summary>
+    public bool HasPendingShortRowChange => _pending.Count > 0 && _pending.Values.Any(p => p.Rows is not null);
+
+    // A glyph that changed again cannot confirm the preceding reading. An ending that
+    // was still being typed, or a pending placement, has its own evidence.
+    internal bool ForgetShortRowChanges()
     {
-        var pending = new Dictionary<(int Index, string Text), (string Text, Rect Bounds)>();
+        int before = _pending.Count;
+        foreach (var (key, candidate) in _pending)
+            if (candidate.Rows is not null) _pending.Remove(key);
+        return _pending.Count != before;
+    }
+
+    private int ConfirmText(ReadingMerge result, IReadOnlyList<OcrTextBlock> read)
+    {
+        var pending = new Dictionary<(int Index, string Text), Pending>();
         int confirmed = 0;
         for (int i = 0; i < read.Count; i++)
         {
@@ -111,23 +120,81 @@ internal sealed class DialogueReadingTracker
             var next = read[i];
             if (TextSimilarity.IsSameWording(old.Text, next.Text) || (next.Confidence ?? 1) < 0.8)
                 continue;
-            // Exact prefix, not fuzzy similarity: do not turn every OCR correction into growth.
-            var prefix = Compact(old.Text);
+            var shown = Compact(old.Text);
             var full = Compact(next.Text);
-            if (prefix.Length == 0 || full.Length <= prefix.Length || !full.StartsWith(prefix, StringComparison.Ordinal))
-                continue;
+            if (shown.Length == 0 || full.Length == 0 || shown == full) continue;
+
+            // Preserve the existing exact-prefix rule for a sentence being typed out.
+            IReadOnlyList<Rect>? rows = null;
+            if (!full.StartsWith(shown, StringComparison.Ordinal))
+            {
+                if (next.Confidence is not { } score || score + RealtimeReadingMerge.MinConfidenceGain < old.Confidence ||
+                    !WatchesShortRows(next) || !IsShortRowChange(shown, full, next.Lines.Count))
+                    continue;
+                rows = next.Lines;
+            }
+
             var key = (i, old.Text);
             if (_pending.TryGetValue(key, out var previous) && previous.Text == full &&
-                !Moved(previous.Bounds, next.Bounds))
+                !Moved(previous.Bounds, next.Bounds) && SameRows(previous.Rows, rows))
             {
                 result.Blocks[i] = next;
                 result.Lines[i] = new RenderedLine(next.Text, next.Confidence ?? 1);
                 confirmed++;
             }
-            else pending[key] = (full, next.Bounds);
+            else pending[key] = new Pending(full, next.Bounds, rows);
         }
         _pending = pending;
         return confirmed;
+    }
+
+    // Joining short rows can make a one-word change small enough for the whole sentence's
+    // re-reading tolerance. The grouped block retains the source boxes but no text boundaries.
+    // Require stacked rows averaging below that tolerance's length floor, with the edit confined
+    // to at most one average row. A lost tail or punctuation wobble is not enough.
+    internal bool WatchesShortRows(OcrTextBlock block)
+    {
+        if (!confirmShortRows || block.ReadAs == RealtimeBlockMode.Panel || block.Tilt is not null ||
+            block.SourceLineBounds is not { Count: >= 2 } rows ||
+            block.Text.Count(c => !char.IsWhiteSpace(c)) >= TextSimilarity.MinLengthForTolerance * rows.Count) return false;
+
+        // Compare centres, as SpeechBalloons does. Tightly spaced rows can overlap by 60%
+        // of their height. They must still line up, not be adjacent pieces of a sloping line.
+        for (int i = 1; i < rows.Count; i++)
+        {
+            var a = rows[i - 1];
+            var b = rows[i];
+            double height = Math.Max(a.Height, b.Height);
+            double dy = b.Top - a.Top + (b.Height - a.Height) / 2;
+            double dx = b.Left - a.Left + (b.Width - a.Width) / 2;
+            double overlap = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);
+            if (height <= 0 || Math.Min(a.Height, b.Height) < .6 * height ||
+                Math.Min(a.Width, b.Width) <= 0 || overlap < .5 * Math.Min(a.Width, b.Width) ||
+                dy < .4 * height || (dy < .6 * height && Math.Abs(dx) > .35 * height)) return false;
+        }
+        return true;
+    }
+
+    private static bool IsShortRowChange(string shown, string read, int rowCount)
+    {
+        int length = Math.Max(shown.Length, read.Length);
+        if (length >= TextSimilarity.MinLengthForTolerance * rowCount ||
+            shown.StartsWith(read, StringComparison.Ordinal)) return false;
+
+        int start = 0, a = shown.Length, b = read.Length;
+        while (start < a && start < b && shown[start] == read[start]) start++;
+        while (a > start && b > start && shown[a - 1] == read[b - 1]) { a--; b--; }
+        return Math.Max(a - start, b - start) <= (length + rowCount - 1) / rowCount &&
+            !shown[start..a].Where(char.IsLetterOrDigit).SequenceEqual(read[start..b].Where(char.IsLetterOrDigit));
+    }
+
+    private static bool SameRows(IReadOnlyList<Rect>? previous, IReadOnlyList<Rect>? next)
+    {
+        if (previous is null || next is null) return previous is null && next is null;
+        if (previous.Count != next.Count) return false;
+        for (int i = 0; i < previous.Count; i++)
+            if (Moved(previous[i], next[i])) return false;
+        return true;
     }
 
     /// <summary>

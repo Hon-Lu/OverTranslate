@@ -211,6 +211,92 @@ public class RealtimeAutoLayoutTests
                 Assert.Contains(word, auto);
     }
 
+    // The last line's centre lies inside, on, or just beyond the first two rows' box.
+    // The split can change as grouping improves. Each word must survive in reading order.
+    [Theory]
+    [InlineData(124)]
+    [InlineData(125)]
+    [InlineData(126)]
+    public void AnOverlappingLastLineSurvivesInReadingOrder(int lastTop)
+    {
+        var groups = Auto(
+        [
+            Block("return?", 29, lastTop, 49, 34),
+            Block("When", 20, 82, 69, 32),
+            Block("will you", 28, 105, 56, 37),
+        ], 220);
+
+        Assert.Equal("When will you return?", string.Join(" ", groups.Select(group => group.Text)));
+    }
+
+    [Fact]
+    public void ARepeatedWordInADifferentRowIsNotADuplicate()
+    {
+        var groups = Auto(
+        [
+            Block("Again!", 20, 82, 69, 32),
+            Block("again", 28, 105, 56, 37),
+            Block("again", 29, 125, 49, 34),
+        ]);
+
+        Assert.Equal("Again! again again", string.Join(" ", groups.Select(group => group.Text)));
+    }
+
+    [Fact]
+    public void ReadingsAboveTheFirstRowGoWithTheirPassageExactlyOnce()
+    {
+        var groups = Auto(
+        [
+            Block("ほん", 333, 190, 45, 20, OcrLayoutScript.Cjk),
+            Block("とう", 400, 190, 45, 20, OcrLayoutScript.Cjk),
+            Block("本当なの？", 320, 210, 250, 46, OcrLayoutScript.Cjk),
+            Block("知らなかった！", 320, 262, 250, 46, OcrLayoutScript.Cjk),
+            Block("Exit", 900, 410, 56, 35),
+        ]);
+
+        Assert.Equal(["本当なの？知らなかった！", "Exit"], groups.Select(group => group.Text));
+        Assert.Equal(190, groups[0].Bounds.Top);
+        Assert.Equal(210, groups[0].LayoutBounds.Top);
+    }
+
+    [Fact]
+    public void ReadingOnAnItemTitleDoesNotTurnOtherLabelsIntoAPassage()
+    {
+        const OcrLayoutScript jp = OcrLayoutScript.Cjk;
+        var groups = Auto(
+        [
+            Block("せいそうたいけん", 104, 79, 275, 35, jp),
+            Block("星霜の大剣", 103, 108, 277, 62, jp),
+            Block("しゅとく", 110, 221, 102, 36, jp),
+            Block("第三階層西の祭壇", 104, 273, 328, 46, jp),
+            Block("こうげき", 105, 364, 109, 39, jp),
+            Block("248", 102, 416, 75, 49) with { LayoutGlyphHeight = 24.5 },
+            Block("たいけん　やいば", 505, 493, 176, 32, jp),
+            Block("きた", 300, 497, 43, 26, jp),
+            Block("鍛えられた大剣。刃が光る。", 105, 510, 1004, 55, jp),
+        ]);
+
+        Assert.Contains(groups, g => g.Text == "しゅとく");
+        Assert.Contains(groups, g => g.Text == "第三階層西の祭壇");
+        Assert.DoesNotContain(groups, g => g.Text.Contains("せいそうたいけん"));
+    }
+
+    [Fact]
+    public void UnclaimedKanaStillJoinTheirOwnRowBeforeThePanelChecksForReadings()
+    {
+        // はい alone looks like a reading of 国語. The panel joins はい、次へ first.
+        var groups = Auto(
+        [
+            Block("Why?", 20, 82, 69, 32),
+            Block("today", 28, 105, 56, 37),
+            Block("はい", 420, 254, 33, 16, OcrLayoutScript.Cjk),
+            Block("、次へ", 454, 254, 50, 16, OcrLayoutScript.Cjk),
+            Block("国語", 400, 268, 240, 36, OcrLayoutScript.Cjk),
+        ]);
+
+        Assert.Equal(["Why? today", "はい、次へ", "国語"], groups.Select(group => group.Text));
+    }
+
     /// <summary>A frame with no passage in it is the panel grouper's own answer, in its order.</summary>
     [Fact]
     public void AFrameWithoutAPassageIsThePanelGroupersAnswer()

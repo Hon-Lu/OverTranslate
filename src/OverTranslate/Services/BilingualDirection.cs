@@ -148,6 +148,36 @@ internal static class BilingualDirection
         };
     }
 
+    // Only compare unambiguous captions. Han and kana can be part of one
+    // Japanese sentence. A foreign name or an unsupported script vetoes a cut.
+    internal static bool DifferentCaptionScripts(string first, string second)
+    {
+        static CaptionScript? OnlyScript(string text)
+        {
+            CaptionScript? script = null;
+            int letters = 0;
+            foreach (var rune in text.EnumerateRunes())
+            {
+                if (!Rune.IsLetter(rune)) continue;
+                int v = rune.Value;
+                CaptionScript? next = IsLatin(v) ? CaptionScript.Latin :
+                    IsHangul(v) ? CaptionScript.Hangul :
+                    IsHan(v) || IsKana(v) ? CaptionScript.HanOrKana : null;
+                if (next is null || (script is not null && script != next)) return null;
+                script = next;
+                letters++;
+            }
+            // A single Latin token can be a name or an acronym on a line of
+            // its own. Require a word boundary in scripts that mark it.
+            if (script == CaptionScript.Latin && !text.Trim().Any(char.IsWhiteSpace)) return null;
+            return letters >= 4 ? script : null;
+        }
+
+        return OnlyScript(first) is { } a && OnlyScript(second) is { } b && a != b;
+    }
+
+    private enum CaptionScript { Latin, Hangul, HanOrKana }
+
     private readonly record struct ScriptTally(
         int Han, int Kana, int Hangul, int Latin, int Cyrillic, int Greek, int Arabic);
 

@@ -61,6 +61,10 @@ internal static class HorizontalRubyLines
     /// </remarks>
     private const double SmallerThanTheWriting = 0.75;
 
+    // A padded detection can be twice as tall as another line set in the same type.
+    // The measured readings were at most 0.67 of their writing by glyph height.
+    private const double ComparableGlyphHeight = 0.83;
+
     /// <summary>
     /// How far into its base line a reading's box may reach, as a fraction of that line's height.
     /// </summary>
@@ -99,8 +103,16 @@ internal static class HorizontalRubyLines
     /// reading sits BESIDE the writing and removing it really does move the columns apart; here it
     /// sits in the leading, where nothing is measured.
     /// </remarks>
-    internal static List<OcrTextBlock> Drop(List<OcrTextBlock> lines)
+    internal static List<OcrTextBlock> Drop(List<OcrTextBlock> lines, GroupingTrace? trace = null,
+        Func<Rect, Rect, bool>? adjacent = null) => Drop(lines, out _, trace, trackOwners: false, adjacent);
+
+    /// <summary>As above, optionally tracking the retained line each input belongs to.</summary>
+    /// <remarks>Null owners mean the input was returned unchanged or tracking was not requested.</remarks>
+    internal static List<OcrTextBlock> Drop(
+        List<OcrTextBlock> lines, out OcrTextBlock[]? owners, GroupingTrace? trace = null, bool trackOwners = true,
+        Func<Rect, Rect, bool>? adjacent = null)
     {
+        owners = null;
         if (lines.Count < 2) return lines;
 
         // Which line each one is a reading of, or -1 to leave it on the page. The nearest one it
@@ -119,8 +131,16 @@ internal static class HorizontalRubyLines
             {
                 if (i == j || !IsReadingOf(lines[i], lines[j])) continue;
                 annotates[i] = Nearer(lines, annotates[i], j);
-                found = true;
             }
+
+            if (annotates[i] < 0) continue;
+            // The dialogue pass sees raw fragments. はい beside 、次へ is part of that
+            // row, even when はい alone looks like a reading of the kanji below.
+            if (adjacent is not null && lines.Any(other =>
+                !ReferenceEquals(lines[i], other) && InlineFragment(lines[i], other, lines[annotates[i]], adjacent)))
+                annotates[i] = -1;
+            else
+                found = true;
         }
 
         if (!found) return lines;
@@ -130,12 +150,46 @@ internal static class HorizontalRubyLines
             if (annotates[i] >= 0)
                 bounds[annotates[i]] = Rect.Union(bounds[annotates[i]], lines[i].Bounds);
 
+        if (trackOwners) owners = new OcrTextBlock[lines.Count];
         var writing = new List<OcrTextBlock>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
             if (annotates[i] < 0)
-                writing.Add(lines[i] with { Bounds = bounds[i] });
+            {
+                // Keep the writing pass separate from the raw panel blocks, even
+                // when a line's bounds did not grow. Auto counts zones by identity.
+                var line = lines[i] with { Bounds = bounds[i] };
+                trace?.ReplaceLine(lines[i], line);
+                writing.Add(line);
+                if (owners is not null) owners[i] = line;
+            }
+
+        // A reading can precede its writing in the input. Resolve it once every base has
+        // its final instance, including any extra room to cover the reading.
+        if (owners is not null)
+            for (var i = 0; i < lines.Count; i++)
+                if (annotates[i] >= 0)
+                    owners[i] = owners[annotates[i]];
 
         return writing;
+    }
+
+    private static bool InlineFragment(OcrTextBlock reading, OcrTextBlock other, OcrTextBlock writing,
+        Func<Rect, Rect, bool> adjacent)
+    {
+        var a = reading.LayoutBounds;
+        var b = other.LayoutBounds;
+        if (a.Left > b.Left) (a, b) = (b, a);
+        if (!adjacent(a, b) || a.Right - b.Left > Math.Min(a.Height, b.Height)) return false;
+        if (!IsHiraganaOnly(other.Text)) return true;
+
+        // Two small readings often annotate separate words on a long line
+        // or a kanji label. A pair of two-kana pieces needs a close join too
+        // (はい + そう, in contrast to spaced ほん and とう above 本当).
+        int first = reading.Text.Count(char.IsLetter);
+        int second = other.Text.Count(char.IsLetter);
+        if (Math.Min(first, second) < 2 || (a.Width + b.Width) * 3 < writing.LayoutBounds.Width ||
+            !writing.Text.Any(LayoutScriptDetection.IsKana)) return false;
+        return Math.Max(first, second) > 2 || b.Left - a.Right <= Math.Min(a.Height, b.Height) * .5;
     }
 
     /// <summary>Of two lines this could be a reading of, the one directly beneath it.</summary>
@@ -159,6 +213,10 @@ internal static class HorizontalRubyLines
             return false;
 
         if (a.Height > b.Height * SmallerThanTheWriting)
+            return false;
+
+        if (reading.LayoutGlyphHeight is > 0 && writing.LayoutGlyphHeight is > 0 &&
+            reading.LayoutGlyphHeight.Value >= writing.LayoutGlyphHeight.Value * ComparableGlyphHeight)
             return false;
 
         // Above it, and touching: see AgainstTheWriting for why there is no slack above zero.

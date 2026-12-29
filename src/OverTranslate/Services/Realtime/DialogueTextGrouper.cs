@@ -42,6 +42,7 @@ internal static class DialogueTextGrouper
     /// The widest gap between stacked rows, in line heights — <see cref="MaxStackGap"/>, which every
     /// mode reads with (see <see cref="ResolvedProfile"/>).
     /// </param>
+    /// <param name="edges">Optional frame evidence for local balloon boundaries.</param>
     /// <param name="merge">
     /// 合併, 語句合併's last value: stacked lines join regardless of size and alignment, and across a
     /// short item beside one of them — see <see cref="NextRowMerging"/> and <see cref="AsideOnly"/>.
@@ -52,7 +53,7 @@ internal static class DialogueTextGrouper
         GroupingTrace? trace = null,
         List<OcrTextBlockGrouper.NextLineDecision>? decisions = null,
         double maxStackGap = MaxStackGap,
-        bool merge = false)
+        bool merge = false, PanelEdges? edges = null)
     {
         if (trace is not null && trace.Blocks.Count == 0) trace.RegisterBlocks(input);
         if (input.Count <= 1)
@@ -62,6 +63,10 @@ internal static class DialogueTextGrouper
             trace?.RegisterGroups(input.Select(b => (IReadOnlyList<OcrTextBlock>)new[] { b }).ToList());
             return input.ToList();
         }
+        var balloons = SpeechBalloons.Find(input, edges?.Frame, maxStackGap: maxStackGap,
+            allowSideBySideCaptions: true);
+        var candidates = balloons is null ? null :
+            new HashSet<OcrTextBlock>(balloons.SelectMany(b => b), ReferenceEqualityComparer.Instance);
         var rows = new List<List<OcrTextBlock>>();
         foreach (var block in input.OrderBy(b => b.LayoutBounds.X).ThenBy(b => b.LayoutBounds.Y))
         {
@@ -80,6 +85,7 @@ internal static class DialogueTextGrouper
         // The other lines of each line's row: what 合併 may stack across (AsideOnly), and what
         // 整段 may (StacksBesideItems).
         var besides = new Dictionary<OcrTextBlock, List<OcrTextBlock>>(ReferenceEqualityComparer.Instance);
+        var rowSegments = new List<(List<OcrTextBlock> Row, List<List<OcrTextBlock>> Segments)>();
         foreach (var row in rows)
         {
             var segments = new List<List<OcrTextBlock>>();
@@ -90,7 +96,17 @@ internal static class DialogueTextGrouper
                 var block = row[k];
                 var joinsRow = segments.Count > 0 && Adjacent(segments[^1][^1].LayoutBounds, block.LayoutBounds);
                 string? refused = null;
-                if (joinsRow && items && SpacedItems(segments[^1][^1], block))
+                // Keep a substantial neighbouring line across an outline apart.
+                // A short prefix or suffix still goes through normal segmentation.
+                if (joinsRow && candidates is not null &&
+                    candidates.Contains(block) != candidates.Contains(segments[^1][^1]) &&
+                    (IndependentLine(candidates.Contains(block) ? segments[^1][^1] : block) ||
+                     CompleteBeside(segments[^1][^1], block)))
+                {
+                    joinsRow = false;
+                    refused = "balloon";
+                }
+                else if (joinsRow && items && SpacedItems(segments[^1][^1], block))
                 {
                     joinsRow = false;
                     refused = "row-items";
@@ -107,6 +123,17 @@ internal static class DialogueTextGrouper
             // Single-character detections need a real text fragment as an anchor. Joining only
             // isolated symbols would manufacture enough length to evade the downstream filter.
             segments = segments.SelectMany(s => s.Count > 1 && s.All(b => b.Text.Count(c => !char.IsWhiteSpace(c)) < 2)
+                ? s.Select(b => new List<OcrTextBlock> { b }) : new[] { s }).ToList();
+            rowSegments.Add((row, segments));
+        }
+
+        // Check the actual segments, including the item and column decisions.
+        // A detector can cut a suffix well outside the apparent balloon.
+        var reserved = balloons is null ? null : SpeechBalloons.ReserveWholeRows(
+            balloons, rowSegments.SelectMany(r => r.Segments), static b => b);
+        foreach (var (row, parts) in rowSegments)
+        {
+            var segments = reserved is null ? parts : parts.SelectMany(s => s.Count > 1 && reserved.Contains(s[0])
                 ? s.Select(b => new List<OcrTextBlock> { b }) : new[] { s }).ToList();
             var rowLines = new List<OcrTextBlock>();
             foreach (var segment in segments)
@@ -127,7 +154,10 @@ internal static class DialogueTextGrouper
             foreach (var line in rowLines)
                 besides[line] = rowLines.Where(other => !ReferenceEquals(other, line)).ToList();
         }
-        var chatNames = ChatNameLines(lines, joinedLines, maxStackGap);
+        var resolved = lines.Where(l => !l.Unresolved).Select(l => l.Block)
+            .OrderBy(b => b.LayoutBounds.Y).ThenBy(b => b.LayoutBounds.X).ToList();
+        var chatNames = SpeakerLineStart.ChatNameLines(resolved, i => resolved.Skip(i + 1)
+            .FirstOrDefault(b => NextRow(resolved[i].LayoutBounds, b.LayoutBounds, maxStackGap, out _)), joinedLines);
         var groups = new List<List<OcrTextBlock>>();
         var open = new List<bool>();
         trace?.OrderLines(lines.OrderBy(l => l.Block.LayoutBounds.Y).ThenBy(l => l.Block.LayoutBounds.X).Select(l => l.Block).ToList());
@@ -135,7 +165,8 @@ internal static class DialogueTextGrouper
         {
             int target = -1;
             double nearest = double.MaxValue;
-            bool stacks = merge || !line.Unresolved || StacksBesideItems(line.Block, besides[line.Block], lines);
+            bool stacks = reserved?.Contains(line.Block) != true &&
+                (merge || !line.Unresolved || StacksBesideItems(line.Block, besides[line.Block], lines));
             for (int i = 0; stacks && i < groups.Count; i++)
             {
                 if (!open[i]) continue;
@@ -167,6 +198,11 @@ internal static class DialogueTextGrouper
                 {
                     joins = false;
                     rule = "numeric-line";
+                }
+                if (joins && SpeakerLineStart.SeparateCaptions(groups[i][^1].Text, line.Block.Text))
+                {
+                    joins = false;
+                    rule = "separate captions";
                 }
                 if (joins && SpeakerLineStart.OpensUnmistakably(line.Block.Text))
                 {
@@ -201,57 +237,24 @@ internal static class DialogueTextGrouper
             if (target < 0) { groups.Add([line.Block]); open.Add(stacks); }
             else groups[target].Add(line.Block);
         }
+        // Wait until the whole stack is known. A line break inside either
+        // language is not by itself evidence for a change of speaker.
+        for (int i = groups.Count - 1; i >= 0; i--)
+        {
+            var rowsInGroup = groups[i];
+            if (!SpeakerLineStart.PairedCaptions(rowsInGroup)) continue;
+            groups.Insert(i + 1, [rowsInGroup[2], rowsInGroup[3]]);
+            rowsInGroup.RemoveRange(2, 2);
+        }
+
+        if (balloons is { Count: > 0 })
+        {
+            groups.RemoveAll(g => reserved!.Contains(g[0]));
+            groups.AddRange(balloons);
+            groups = groups.OrderBy(g => g[0].LayoutBounds.Y).ThenBy(g => g[0].LayoutBounds.X).ToList();
+        }
         trace?.RegisterGroups(groups);
         return groups.Select(OcrTextBlockGrouper.BuildGroup).ToList();
-    }
-
-    /// <summary>
-    /// The name lines of a chat log that puts each speaker on a line of its own, without a colon
-    /// (PSO2's chat window): kept apart from the message under them and from the one above.
-    /// </summary>
-    /// <remarks>
-    /// <para>Geometry cannot find them on its own. A name sits 0.07–0.43 heights left of its
-    /// message, inside the range a dialogue box's own short first lines reach, and #341 already
-    /// leaves that layout joined. What a subtitle or a dialogue box never has is the same short
-    /// line again and again: Rossa twice and Hatsune Miku three times in one window, System over
-    /// every notice. So the frame has to show that first — at least three name-shaped lines whose
-    /// text recurs — and only then is every name-shaped line taken for a name.</para>
-    ///
-    /// <para>Name-shaped: one detected block, under half as wide as the line it would continue
-    /// into, no closing punctuation or opening bracket, and starting at that line's left edge or a
-    /// little left of it.</para>
-    /// </remarks>
-    private static HashSet<OcrTextBlock> ChatNameLines(
-        List<(OcrTextBlock Block, bool Unresolved)> lines, HashSet<OcrTextBlock> joinedLines, double maxStackGap)
-    {
-        var names = new HashSet<OcrTextBlock>(ReferenceEqualityComparer.Instance);
-        var ordered = lines.Where(l => !l.Unresolved).Select(l => l.Block)
-            .OrderBy(b => b.LayoutBounds.Y).ThenBy(b => b.LayoutBounds.X).ToList();
-        for (int i = 0; i < ordered.Count; i++)
-        {
-            var name = ordered[i];
-            if (joinedLines.Contains(name)) continue;
-            var message = ordered.Skip(i + 1).FirstOrDefault(b => NextRow(name.LayoutBounds, b.LayoutBounds, maxStackGap, out _));
-            if (message is not null && NameOverMessage(name, message)) names.Add(name);
-        }
-        int recurring = names.GroupBy(b => b.Text.Trim()).Where(g => g.Count() >= 2).Sum(g => g.Count());
-        if (recurring < 2) { names.Clear(); return names; }
-        // A name over a message shorter than itself (Hatsune Miku over Rawr~!) is not name-shaped,
-        // but it is the name already seen elsewhere in the window.
-        var known = names.Select(b => b.Text.Trim()).ToHashSet();
-        foreach (var line in ordered)
-            if (!joinedLines.Contains(line) && known.Contains(line.Text.Trim())) names.Add(line);
-        return names;
-    }
-
-    private static bool NameOverMessage(OcrTextBlock name, OcrTextBlock message)
-    {
-        Rect a = name.LayoutBounds, b = message.LayoutBounds;
-        double height = Math.Max(a.Height, b.Height);
-        var text = name.Text.Trim();
-        return text.Length > 0 && text.Count(c => !char.IsWhiteSpace(c)) <= 15 && a.Width < b.Width * 0.75 &&
-            !SpeakerLabelEnds.Contains(text[^1]) && !SpeakerLabelOpens.Contains(text[0]) &&
-            b.Left - a.Left >= -height * 0.2 && b.Left - a.Left <= height * 0.6;
     }
 
     private static bool SameRow(Rect a, Rect b) =>
@@ -259,8 +262,16 @@ internal static class DialogueTextGrouper
         Math.Abs((a.Top + a.Bottom - b.Top - b.Bottom) / 2) <= Math.Max(a.Height, b.Height) * 0.35;
 
     private static bool Adjacent(Rect a, Rect b) =>
-        SameRow(a, b) && LineMeasure.HeightsWithin(a, b, RowHeightRatio) &&
-        b.Left - a.Right <= Math.Max(a.Height, b.Height) * 1.5;
+        SameRow(a, b) && LineMeasure.HeightsWithin(a, b, RowHeightRatio) && WithinRowGap(a, b);
+
+    // A partial overlap or a shorter word can be enough to keep the text
+    // without being enough to join it. The row builder decides that later.
+    internal static bool CouldShareRow(Rect a, Rect b) =>
+        LineMeasure.HeightsWithin(a, b, .5) &&
+        Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top) >= Math.Min(a.Height, b.Height) * .5 &&
+        WithinRowGap(a, b);
+
+    private static bool WithinRowGap(Rect a, Rect b) => b.Left - a.Right <= Math.Max(a.Height, b.Height) * 1.5;
 
     /// <summary>
     /// A row of separate short items — a status screen's tabs or slot labels — rather than one
@@ -302,6 +313,21 @@ internal static class DialogueTextGrouper
 
     // Measured labels reach 1.95 heights; a 0.9-height gap is under the narrowest label gap, 0.95.
     private static bool ShortItem(Rect r) => r.Width <= r.Height * 2.2;
+
+    // A short ending in a balloon can sit beside another complete sentence.
+    // A single letter may be a suffix, and a Latin stop may be an abbreviation.
+    private static bool CompleteBeside(OcrTextBlock left, OcrTextBlock right)
+    {
+        static bool Complete(string text) => SpeakerLineStart.EndsSentence(text) &&
+            text.Count(char.IsLetter) >= 2 && (text[^1] != '.' || RealtimeAutoLayout.IsCjk(text[^2]));
+
+        var a = left.LayoutBounds;
+        var b = right.LayoutBounds;
+        return b.Left - a.Right >= .75 * Math.Max(a.Height, b.Height) && Complete(left.Text) && Complete(right.Text);
+    }
+
+    private static bool IndependentLine(OcrTextBlock block) =>
+        !ShortItem(block.LayoutBounds) && block.Text.Count(char.IsLetter) >= 3;
 
     // Only a word starts an item. A status row's HP and EP are short and set apart from their
     // numbers too (Dragon Quest XI, Trails of Cold Steel), and cutting a label from its value turns
@@ -607,14 +633,10 @@ internal static class DialogueTextGrouper
         Rect a = previous.LayoutBounds, b = current.LayoutBounds;
         double height = Math.Max(a.Height, b.Height);
         var text = previous.Text.Trim();
-        return text.Length > 0 && a.Width < b.Width * 0.5 &&
-            !SpeakerLabelEnds.Contains(text[^1]) && !SpeakerLabelOpens.Contains(text[0]) &&
+        return SpeakerLineStart.CouldBeLabel(text) && a.Width < b.Width * 0.5 &&
             a.Left <= b.Left - height * 0.4 &&
             Math.Abs((a.Left + a.Right - b.Left - b.Right) / 2) >= height * 1.5;
     }
-
-    private const string SpeakerLabelEnds = ".!?؟،؛。！？…‥\"”」』)）~～♪♥,、，;；";
-    private const string SpeakerLabelOpens = "「『“\"＂（(";
 
     // The two verdicts, in the record the harness already knows how to print. "row" puts the
     // HORIZONTAL gap in VerticalGap and the vertical overlap in LeftDelta, because that is what the

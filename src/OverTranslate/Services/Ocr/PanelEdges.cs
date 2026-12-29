@@ -38,6 +38,8 @@ namespace OverTranslate.Services.Ocr;
 /// </remarks>
 internal sealed class PanelEdges(Bitmap frame)
 {
+    internal Bitmap Frame => frame;
+
     /// <summary>How far apart the two columns of an edge are, in pixels.</summary>
     /// <remarks>
     /// Two rather than one so a frame drawn with a soft, scaled or compressed edge still has a full

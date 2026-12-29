@@ -47,6 +47,69 @@ internal static class SpeakerLineStart
 
     private static readonly Regex[] StrictPatterns = [Timestamp, Channel, Handle, LatinName, CjkName];
 
+    internal static bool EndsSentence(string text) =>
+        text.Length > 0 && text[^1] is '.' or '!' or '?' or '。' or '！' or '？';
+
+    /// <summary>Both speakers or both languages must have finished a sentence.</summary>
+    internal static bool SeparateCaptions(string previous, string current)
+    {
+        static bool Speaker(string s) => s.Length > 2 && (s[0] is '-' or '–' or '—') &&
+            char.IsWhiteSpace(s[1]) && s.Any(char.IsLetter);
+
+        previous = previous.Trim();
+        current = current.Trim();
+        return EndsSentence(previous) && EndsSentence(current) &&
+            ((Speaker(previous) && Speaker(current)) || BilingualDirection.DifferentCaptionScripts(previous, current));
+    }
+
+    /// <summary>Two wrapped captions in a single, already stackable column.</summary>
+    internal static bool PairedCaptions(IReadOnlyList<OcrTextBlock> rows)
+    {
+        if (rows.Count != 4 || EndsSentence(rows[0].Text.TrimEnd()) || !EndsSentence(rows[1].Text.TrimEnd()) ||
+            EndsSentence(rows[2].Text.TrimEnd()) || !EndsSentence(rows[3].Text.TrimEnd())) return false;
+        if (!rows.All(row => row.Text.Any(char.IsLetter)) ||
+            !BilingualDirection.DifferentCaptionScripts(rows[0].Text + " " + rows[1].Text, rows[2].Text + " " + rows[3].Text))
+            return false;
+
+        var height = rows.Max(r => r.LayoutBounds.Height);
+        var overlap = rows.Min(r => r.LayoutBounds.Right) - rows.Max(r => r.LayoutBounds.Left);
+        return rows.All(r => r.LayoutBounds.Height >= height * .65) &&
+            overlap >= rows.Min(r => r.LayoutBounds.Width) * .45;
+    }
+
+    private const string SpeakerLabelEnds = ".!?؟،؛。！？…‥\"”」』)）~～♪♥,、，;；";
+    private const string SpeakerLabelOpens = "「『“\"＂（(";
+
+    internal static bool CouldBeLabel(string text) =>
+        text.Length > 0 && !SpeakerLabelEnds.Contains(text[^1]) && !SpeakerLabelOpens.Contains(text[0]);
+
+    // One short name above a longer message is also the start of a wrapped
+    // sentence. Require the same name twice, then recognise it over a short reply too.
+    internal static HashSet<OcrTextBlock> ChatNameLines(List<OcrTextBlock> ordered,
+        Func<int, OcrTextBlock?> messageAfter, HashSet<OcrTextBlock>? joinedLines = null)
+    {
+        var names = new HashSet<OcrTextBlock>(ReferenceEqualityComparer.Instance);
+        var known = new HashSet<string>();
+        bool repeated = false;
+        for (int i = 0; i + 1 < ordered.Count; i++)
+        {
+            var name = ordered[i];
+            var text = name.Text.Trim();
+            if (joinedLines?.Contains(name) == true || !CouldBeLabel(text) ||
+                text.Count(c => !char.IsWhiteSpace(c)) > 15 || messageAfter(i) is not { } message) continue;
+            var a = name.LayoutBounds;
+            var b = message.LayoutBounds;
+            double height = Math.Max(a.Height, b.Height);
+            if (a.Width >= b.Width * .75 || b.Left - a.Left < -height * .2 || b.Left - a.Left > height * .6) continue;
+            names.Add(name);
+            if (!known.Add(text)) repeated = true;
+        }
+        if (!repeated) { names.Clear(); return names; }
+        foreach (var line in ordered)
+            if (joinedLines?.Contains(line) != true && known.Contains(line.Text.Trim())) names.Add(line);
+        return names;
+    }
+
     public static bool Opens(string text) => Patterns.Any(pattern => pattern.IsMatch(text));
 
     /// <summary>As <see cref="Opens"/>, but a bare name has to look like a name, not a clause.</summary>

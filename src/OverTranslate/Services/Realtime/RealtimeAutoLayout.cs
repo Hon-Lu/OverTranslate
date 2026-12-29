@@ -30,9 +30,6 @@ namespace OverTranslate.Services.Realtime;
 /// </remarks>
 internal static class RealtimeAutoLayout
 {
-    /// <summary>One group as a grouper built it, with the detected blocks it was built from.</summary>
-    internal sealed record TextGroup(OcrTextBlock Output, IReadOnlyList<OcrTextBlock> Members);
-
     /// <summary>A group only the dialogue grouper made, and whether it was taken for a passage.</summary>
     internal sealed record Candidate(TextGroup Group, Shape Shape, bool Passage);
 
@@ -88,8 +85,8 @@ internal static class RealtimeAutoLayout
     /// <inheritdoc cref="Group(IReadOnlyList{OcrTextBlock})"/>
     /// <param name="rules">The block's mode's figures — see <see cref="ResolvedProfile.Auto"/>.</param>
     /// <param name="edges">
-    /// The frame, for the panel grouper to ask about the frames between boxes on a row — see
-    /// <see cref="PanelEdges"/>. Null groups on the boxes alone.
+    /// The frame for checking panel edges and speech balloon outlines.
+    /// Null groups on the boxes alone.
     /// </param>
     internal static List<OcrTextBlock> Group(IReadOnlyList<OcrTextBlock> blocks, AutoRules rules, PanelEdges? edges = null) =>
         Read(blocks, rules, edges).Groups;
@@ -105,11 +102,12 @@ internal static class RealtimeAutoLayout
         var input = blocks.ToList();
         var dialogueTrace = new GroupingTrace();
         var panelTrace = new GroupingTrace();
-        var dialogue = Members(
-            DialogueTextGrouper.Group(HorizontalRubyLines.Drop(input), dialogueTrace, null, rules.MaxStackGap),
-            dialogueTrace, input);
-        var panel = Members(
-            OcrTextBlockGrouper.Group(input, rules.PanelGrouping, null, panelTrace, edges), panelTrace, input);
+        var writing = HorizontalRubyLines.Drop(input, out var owners, adjacent: DialogueTextGrouper.CouldShareRow);
+        var dialogue = GroupingTrace.WithMembers(
+            DialogueTextGrouper.Group(writing, dialogueTrace, null, rules.MaxStackGap),
+            dialogueTrace);
+        var panel = GroupingTrace.WithMembers(
+            OcrTextBlockGrouper.Group(input, rules.PanelGrouping, null, panelTrace, edges), panelTrace);
 
         int zones = CountZones(input, dialogue, panel);
         bool sparse = zones <= rules.SparseZones;
@@ -143,17 +141,35 @@ internal static class RealtimeAutoLayout
         {
             var claimed = new HashSet<OcrTextBlock>(ReferenceEqualityComparer.Instance);
             foreach (var passage in passages) claimed.UnionWith(passage.Members);
-            // And whatever else sits inside a passage: the readings printed over its kanji, which
-            // the dialogue grouper took out before it grouped. Left for the panel grouper they
-            // would come back as lines of their own, with the writing they belong to gone.
-            var rest = input
-                .Where(block => !claimed.Contains(block) &&
-                    !passages.Any(passage => passage.Output.LayoutBounds.Contains(Centre(block.LayoutBounds))))
-                .ToList();
+            // A reading belongs to the writing it annotates. Leave all other source blocks
+            // to the panel grouper, even when a passage covers their centres.
+            var rest = new List<OcrTextBlock>();
+            for (int i = 0; i < input.Count; i++)
+                if (!claimed.Contains(owners?[i] ?? input[i]))
+                    rest.Add(input[i]);
             var restTrace = new GroupingTrace();
-            kept = [.. passages, .. Members(
-                OcrTextBlockGrouper.Group(rest, rules.PanelGrouping, null, restTrace, edges), restTrace, rest)];
+            kept = [.. passages, .. GroupingTrace.WithMembers(
+                OcrTextBlockGrouper.Group(rest, rules.PanelGrouping, null, restTrace, edges), restTrace)];
             kept = [.. kept.OrderBy(group => First(group).Y).ThenBy(group => First(group).X)];
+        }
+
+        // Complete the normal reading first so a balloon never makes an adjacent
+        // column look empty, changing the grouping of unrelated rows.
+        var balloons = SpeechBalloons.Find(writing, edges?.Frame, rules.Lettering, rules.MaxStackGap,
+            allowSideBySideCaptions: true);
+        if (balloons is not null)
+        {
+            var additions = SpeechBalloons.Replace(kept, balloons, input, owners);
+            if (additions.Count > 0)
+            {
+                candidates.RemoveAll(c => c.Passage && !kept.Contains(c.Group));
+                kept = [.. kept.OrderBy(group => First(group).Y).ThenBy(group => First(group).X)];
+            }
+            foreach (var g in additions)
+            {
+                passages.Add(g);
+                candidates.Add(new Candidate(g, Describe(g.Members), true));
+            }
         }
 
         var groups = kept
@@ -296,63 +312,6 @@ internal static class RealtimeAutoLayout
         return zones;
     }
 
-    /// <summary>Each group with the detected blocks it was built from.</summary>
-    /// <remarks>
-    /// <para>From the grouper's own trace, which is exact wherever it has an entry. It does not
-    /// always: a line the grouper rebuilt on the way — around the readings printed over kanji, for
-    /// one — is not the line it registered, and the group made of it traces back to nothing. Met on
-    /// a dialogue box with furigana, where a group with no members had no rows to measure and the
-    /// pass threw.</para>
-    ///
-    /// <para>So a group the trace cannot account for takes the blocks that lie inside it and
-    /// belong to no other group, and one that still has none stands for itself. Every group the
-    /// grouper returned is kept whatever the trace says: a group dropped here would be text read
-    /// off the screen and never shown.</para>
-    /// </remarks>
-    private static List<TextGroup> Members(
-        List<OcrTextBlock> outputs, GroupingTrace trace, IReadOnlyList<OcrTextBlock> input)
-    {
-        var blocks = trace.Blocks.ToDictionary(line => line.Id, line => line.Block);
-        var sources = trace.Lines.ToDictionary(line => line.Id, line => line.SourceIds);
-        var members = new List<List<OcrTextBlock>>(outputs.Count);
-        var traced = new bool[outputs.Count];
-        var taken = new HashSet<OcrTextBlock>(ReferenceEqualityComparer.Instance);
-        for (int i = 0; i < outputs.Count; i++)
-        {
-            var own = new List<OcrTextBlock>();
-            traced[i] = i < trace.Groups.Count && trace.Groups[i].Count > 0;
-            if (i < trace.Groups.Count)
-                foreach (var line in trace.Groups[i])
-                {
-                    if (!sources.TryGetValue(line, out var ids) || ids.Count == 0) { traced[i] = false; continue; }
-                    foreach (var id in ids)
-                    {
-                        if (blocks.TryGetValue(id, out var block)) own.Add(block);
-                        else traced[i] = false;
-                    }
-                }
-            taken.UnionWith(own);
-            members.Add(own);
-        }
-
-        var groups = new List<TextGroup>(outputs.Count);
-        for (int i = 0; i < outputs.Count; i++)
-        {
-            if (!traced[i])
-                foreach (var block in input)
-                    if (!taken.Contains(block) && outputs[i].LayoutBounds.Contains(Centre(block.LayoutBounds)))
-                    {
-                        members[i].Add(block);
-                        taken.Add(block);
-                    }
-            groups.Add(new TextGroup(outputs[i], members[i].Count > 0 ? members[i] : [outputs[i]]));
-        }
-        return groups;
-    }
-
-    private static System.Windows.Point Centre(Rect bounds) =>
-        new(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
-
     private static bool Contains(TextGroup outer, TextGroup inner)
     {
         foreach (var member in inner.Members)
@@ -467,7 +426,7 @@ internal static class RealtimeAutoLayout
     private const string Terminal = "!?؟،؛。！？…‥、，~～";
     private const string Closing = "\"'”’」』)）";
 
-    private static bool IsCjk(char c) =>
+    internal static bool IsCjk(char c) =>
         c is >= '぀' and <= 'ヿ' or >= '一' and <= '鿿' or >= '가' and <= '힣';
 
     // Kana and Han: writing set without spaces, where a word count says nothing.
