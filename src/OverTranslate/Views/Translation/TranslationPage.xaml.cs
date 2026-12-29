@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using NLog;
 using OverTranslate.Models;
 using OverTranslate.Services;
+using OverTranslate.Views.Controls;
 // UseWindowsForms puts System.Windows.Forms in the implicit usings, so these names collide
 using UserControl = System.Windows.Controls.UserControl;
 using Button = System.Windows.Controls.Button;
@@ -35,6 +36,8 @@ public partial class TranslationPage : UserControl
 
     // The TTS button currently driving playback (so a second click stops instead of replaying).
     private Button? _ttsActiveBtn;
+    private int _speechRequest;
+    private bool _actionStatus;
 
     /// <summary>
     /// The language the engine said the source was in, or empty.
@@ -76,6 +79,15 @@ public partial class TranslationPage : UserControl
         _suppressAuto = false;
 
         _tts.StateChanged += OnTtsStateChanged;
+        DictionaryView.SpeakRequested += async (button, word, language) => await ToggleTtsAsync(button, word, language);
+        DictionaryView.CopyRequested += CopyDictionaryText;
+        Unloaded += (_, _) => StopSpeech();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Escape || !_tts.IsActive) return;
+            StopSpeech();
+            e.Handled = true;
+        };
 
         // Attach after initial values are set so initialization doesn't save or auto-translate
         SourceTextBox.TextChanged    += SourceTextBox_TextChanged;
@@ -130,7 +142,7 @@ public partial class TranslationPage : UserControl
 
         // Losing the language mid-sentence would otherwise leave the source playing with no way to
         // stop it, since the button that stops it is the one being disabled.
-        if (!available && ReferenceEquals(_ttsActiveBtn, SrcTtsBtn)) _tts.Stop();
+        if (!available && ReferenceEquals(_ttsActiveBtn, SrcTtsBtn)) StopSpeech();
 
         SrcTtsBtn.IsEnabled = available;
 
@@ -303,13 +315,18 @@ public partial class TranslationPage : UserControl
         if (_suppressAuto) return;
 
         _debounce.Stop();
+        // Supersede now: a response during the debounce must not restore actions for old input.
+        _request.Supersede();
+        if (TranslatingBar.Visibility == Visibility.Visible)
+        {
+            SetTranslating(false);
+            SetStatus("", isError: false);
+        }
         ClearDictionaryResult();
         if (string.IsNullOrWhiteSpace(SourceTextBox.Text))
         {
-            _request.Supersede(); // cancel any in-flight result
             TranslatedTextBox.Text = "";
             _lastDone = null;
-            SetTranslating(false);
             SetStatus("", isError: false);
             ShowRetry(false);
             return;
@@ -435,7 +452,6 @@ public partial class TranslationPage : UserControl
     {
         if (sourceLang.Length == 0 || !DictionaryLookupEligibility.IsEligible(text)) return;
 
-        DictionaryView.Clear();
         DictionaryLoadingBar.Visibility = Visibility.Visible;
         DictionaryHost.Visibility = Visibility.Visible;
 
@@ -446,7 +462,7 @@ public partial class TranslationPage : UserControl
             if (!_request.IsCurrent(seq)) return;
 
             DictionaryLoadingBar.Visibility = Visibility.Collapsed;
-            DictionaryView.Show(result);
+            DictionaryView.Show(result, sourceLang, targetLang);
             if (result?.HasContent != true)
                 DictionaryView.ShowMessage("S.Dictionary.NoResult");
             DictionaryHost.Visibility = Visibility.Visible;
@@ -467,6 +483,11 @@ public partial class TranslationPage : UserControl
 
     private void ClearDictionaryResult()
     {
+        StopSpeech();
+        ClearActionStatus();
+        // A rapid edit and undo still needs to restore the card we just removed.
+        if (DictionaryHost.Visibility == Visibility.Visible) _lastDone = null;
+        DictionaryScroller.ScrollToTop();
         DictionaryLoadingBar.Visibility = Visibility.Collapsed;
         DictionaryView.Clear();
         DictionaryHost.Visibility = Visibility.Collapsed;
@@ -504,39 +525,68 @@ public partial class TranslationPage : UserControl
         => await ToggleTtsAsync(TgtTtsBtn, TranslatedTextBox.Text,
                                 LanguageData.GetValidTargetCode(TgtLangBox.SelectedValue as string));
 
-    // Click the same button while it's speaking → stop. Click the other → switch playback to it.
+    private void CopyDictionaryText(string text)
+    {
+        try
+        {
+            ClipboardWriter.SetText(text);
+            SetStatus(LocalizationService.Get("S.Toast.Copied"), isError: false);
+        }
+        catch (ClipboardBusyException)
+        {
+            SetStatus(LocalizationService.Get("S.Main.CopyTextFailedBody"), isError: true);
+        }
+        _actionStatus = true;
+    }
+
+    private void ClearActionStatus()
+    {
+        if (_actionStatus) SetStatus("", isError: false);
+    }
+
+    // The main panes and all the entries share one player, including while fetching audio.
     private async Task ToggleTtsAsync(Button btn, string text, string lang)
     {
-        if (_tts.IsActive && _ttsActiveBtn == btn) { _tts.Stop(); return; }
+        if (_tts.IsActive && _ttsActiveBtn == btn) { StopSpeech(); return; }
         if (string.IsNullOrWhiteSpace(text)) return;
 
-        _ttsActiveBtn = btn;
-        UpdateTtsIcons();           // show ⏹ immediately on click (don't wait for the fetch)
+        var request = ++_speechRequest;
+        ClearActionStatus();
+        SetActiveSpeaker(btn);
         try { await _tts.SpeakAsync(text, lang); }
         catch (Exception ex)
         {
+            if (_speechRequest != request) return;
+            SetActiveSpeaker(null);
             SetStatus(LocalizationService.Format("S.Translation.SpeakFailed", TtsService.FailureText(ex, lang)), isError: true);
+            _actionStatus = true;
         }
     }
 
-    // StateChanged only needs to handle "stopped/ended/failed" — start is reflected on click.
-    private void OnTtsStateChanged(object? sender, EventArgs e)
+    private void StopSpeech()
     {
-        if (!_tts.IsActive) { _ttsActiveBtn = null; UpdateTtsIcons(); }
+        _speechRequest++;
+        if (_tts.IsActive) _tts.Stop();
     }
 
-    /// <summary>Speaker when idle, stop while this button is the one playing.</summary>
-    /// <remarks>
-    /// Icon-font glyphs rather than the emoji these used to be, so that they share a vertical axis
-    /// with the clear button beside them — see the comment on the 原文 header in the XAML.
-    /// </remarks>
-    private const string SpeakerGlyph = Views.Controls.TtsGlyphs.Speak;
-    private const string StopGlyph = Views.Controls.TtsGlyphs.Stop;
-
-    private void UpdateTtsIcons()
+    private void OnTtsStateChanged(object? sender, EventArgs e)
     {
-        SrcTtsBtn.Content = ReferenceEquals(_ttsActiveBtn, SrcTtsBtn) ? StopGlyph : SpeakerGlyph;
-        TgtTtsBtn.Content = ReferenceEquals(_ttsActiveBtn, TgtTtsBtn) ? StopGlyph : SpeakerGlyph;
+        if (!_tts.IsActive) SetActiveSpeaker(null);
+    }
+
+    private void SetActiveSpeaker(Button? button)
+    {
+        if (_ttsActiveBtn is { } previous)
+        {
+            previous.Content = TtsGlyphs.Speak;
+            DictionaryResultView.LabelAction(previous);
+        }
+        _ttsActiveBtn = button;
+        if (button != null)
+        {
+            button.Content = TtsGlyphs.Stop;
+            DictionaryResultView.LabelAction(button);
+        }
     }
 
     /// <summary>
@@ -559,6 +609,7 @@ public partial class TranslationPage : UserControl
         _suppressAuto = true;
         _debounce.Stop();
         _request.Supersede();
+        ClearDictionaryResult();
 
         SourceTextBox.Text     = sourceText;
         TranslatedTextBox.Text = translatedText;
@@ -589,11 +640,14 @@ public partial class TranslationPage : UserControl
     {
         _debounce.Stop();
         _request.Supersede();
+        StopSpeech();
+        _tts.StateChanged -= OnTtsStateChanged;
         _tts.Dispose();
     }
 
     private void SetStatus(string text, bool isError)
     {
+        _actionStatus = false;
         StatusText.Text       = text;
         StatusText.SetResourceReference(TextBlock.ForegroundProperty, isError ? "AppError" : "AppTextSecondary");
 

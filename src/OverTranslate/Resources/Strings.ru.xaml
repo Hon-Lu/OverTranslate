@@ -175,6 +175,9 @@
 
     <!-- ── Rich dictionary ── -->
     <sys:String x:Key="S.Dictionary.Alternatives">Другие варианты перевода</sys:String>
+    <sys:String x:Key="S.Dictionary.SpeakEntry">Озвучить «{0}»</sys:String>
+    <sys:String x:Key="S.Dictionary.StopEntry">Остановить озвучивание «{0}»</sys:String>
+    <sys:String x:Key="S.Dictionary.CopyEntry">Скопировать «{0}»</sys:String>
     <sys:String x:Key="S.Dictionary.NoResult">Словарная статья для этого слова не найдена.</sys:String>
     <sys:String x:Key="S.Dictionary.Unavailable">Словарная статья для этого слова не найдена.</sys:String>
     <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">Прилагательное</sys:String>

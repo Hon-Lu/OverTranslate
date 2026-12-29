@@ -181,6 +181,9 @@
 
     <!-- ── Rich dictionary ── -->
     <sys:String x:Key="S.Dictionary.Alternatives">ترجمات أخرى</sys:String>
+    <sys:String x:Key="S.Dictionary.SpeakEntry">قراءة «{0}» بصوت عالٍ</sys:String>
+    <sys:String x:Key="S.Dictionary.StopEntry">إيقاف قراءة «{0}»</sys:String>
+    <sys:String x:Key="S.Dictionary.CopyEntry">نسخ «{0}»</sys:String>
     <sys:String x:Key="S.Dictionary.NoResult">لم يُعثر على مدخل مطابق لهذا المصطلح في القاموس.</sys:String>
     <sys:String x:Key="S.Dictionary.Unavailable">لم يُعثر على مدخل مطابق لهذا المصطلح في القاموس.</sys:String>
     <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">صفة</sys:String>

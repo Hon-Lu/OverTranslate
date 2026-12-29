@@ -175,6 +175,9 @@
 
     <!-- ── Rich dictionary ── -->
     <sys:String x:Key="S.Dictionary.Alternatives">More translations</sys:String>
+    <sys:String x:Key="S.Dictionary.SpeakEntry">Read “{0}” aloud</sys:String>
+    <sys:String x:Key="S.Dictionary.StopEntry">Stop reading “{0}”</sys:String>
+    <sys:String x:Key="S.Dictionary.CopyEntry">Copy “{0}”</sys:String>
     <sys:String x:Key="S.Dictionary.NoResult">No matching dictionary entry was found for this term.</sys:String>
     <sys:String x:Key="S.Dictionary.Unavailable">No matching dictionary entry was found for this term.</sys:String>
     <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">Adjective</sys:String>

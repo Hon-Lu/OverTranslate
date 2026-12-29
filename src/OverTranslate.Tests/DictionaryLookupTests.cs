@@ -306,5 +306,8 @@ public class DictionaryLookupTests
             .Single(element => (string?)element.Attribute(x + "Name") == "DictionaryView");
 
         Assert.Equal("DictionaryResultView", dictionary.Name.LocalName);
+        // Quick lookup shares the card but must keep its existing display-only template.
+        Assert.Equal(relativePath.Contains("TranslationPage") ? "True" : null,
+            (string?)dictionary.Attribute("IsInteractive"));
     }
 }

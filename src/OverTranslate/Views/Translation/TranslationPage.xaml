@@ -240,6 +240,7 @@
                                                  Foreground="{DynamicResource AppAccent}"/>
 
                                     <controls:DictionaryResultView x:Name="DictionaryView"
+                                                                   IsInteractive="True"
                                                                    Grid.Row="1"
                                                                    Margin="14,12,14,8"/>
                                 </Grid>
