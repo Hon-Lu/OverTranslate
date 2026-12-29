@@ -73,13 +73,11 @@ public class TtsService : IDisposable
         };
         player.MediaFailed += (_, e) =>
         {
+            if (!ReferenceEquals(_player, player)) return;
             Log.Warn(e.ErrorException, "TTS playback failed, discarding player");
+            _player = null;
             player.Close();
-            if (ReferenceEquals(_player, player))
-            {
-                _player = null;
-                DeleteCurrentFile();
-            }
+            DeleteCurrentFile();
             SetActive(false);
         };
 
@@ -90,10 +88,12 @@ public class TtsService : IDisposable
     /// <summary>Stops playback and releases the file the player was holding. UI thread only.</summary>
     private void ClosePlayer()
     {
-        if (_player != null)
+        if (_player is { } player)
         {
-            _player.Stop();
-            _player.Close();
+            // A queued end/failure from an interrupted word must not stop its replacement.
+            _player = null;
+            player.Stop();
+            player.Close();
         }
         DeleteCurrentFile();
     }
@@ -115,9 +115,10 @@ public class TtsService : IDisposable
     private static string NewTempFile() =>
         Path.Combine(Path.GetTempPath(), $"{TempPrefix}{Guid.NewGuid():N}.mp3");
 
-    private void DeleteCurrentFile()
+    private void DeleteCurrentFile() => DeleteFile(Interlocked.Exchange(ref _currentFile, null));
+
+    private static void DeleteFile(string? file)
     {
-        var file = Interlocked.Exchange(ref _currentFile, null);
         if (file == null) return;
         try { File.Delete(file); }
         catch (Exception ex) { Log.Debug(ex, "Could not delete TTS temp file {File}", file); }
@@ -179,21 +180,25 @@ public class TtsService : IDisposable
         }
 
         var provider = SpeechProviders.Resolve(SettingsService.Instance.Current);
+        string? pendingFile = null;
         try
         {
             // The token reaches the request itself, so 停止 aborts the download rather than only
             // discarding it when it arrives.
             var (audio, _) = await Synthesizers[provider].SynthesizeAsync(text, language, token);
 
-            var file = NewTempFile();
-            await File.WriteAllBytesAsync(file, audio, token);
+            pendingFile = NewTempFile();
+            await File.WriteAllBytesAsync(pendingFile, audio, token);
 
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
+                // Stop may have won after the write, before this continuation ran.
+                token.ThrowIfCancellationRequested();
                 DeleteCurrentFile();
-                _currentFile = file;
+                _currentFile = pendingFile;
+                pendingFile = null;
                 var player = EnsurePlayer();
-                player.Open(new Uri(file));
+                player.Open(new Uri(_currentFile));
                 player.Play();
             });
         }
@@ -212,6 +217,11 @@ public class TtsService : IDisposable
             // Writing the file, or the player: not the service's doing, but the same to the user.
             SetActive(false);
             throw new SpeechFailedException(SpeechProviders.Display(provider), SpeechFailure.Unavailable, ex.Message, ex);
+        }
+        finally
+        {
+            // A cancelled write can leave a partial file that never reached the player.
+            DeleteFile(pendingFile);
         }
     }
 

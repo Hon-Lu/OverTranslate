@@ -175,6 +175,9 @@
 
     <!-- ── Rich dictionary ── -->
     <sys:String x:Key="S.Dictionary.Alternatives">其他翻译</sys:String>
+    <sys:String x:Key="S.Dictionary.SpeakEntry">朗读“{0}”</sys:String>
+    <sys:String x:Key="S.Dictionary.StopEntry">停止朗读“{0}”</sys:String>
+    <sys:String x:Key="S.Dictionary.CopyEntry">复制“{0}”</sys:String>
     <sys:String x:Key="S.Dictionary.NoResult">该词查无对应的词典数据。</sys:String>
     <sys:String x:Key="S.Dictionary.Unavailable">该词查无对应的词典数据。</sys:String>
     <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">形容词</sys:String>

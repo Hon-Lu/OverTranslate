@@ -176,6 +176,9 @@
 
     <!-- ── Rich dictionary ── -->
     <sys:String x:Key="S.Dictionary.Alternatives">다른 번역</sys:String>
+    <sys:String x:Key="S.Dictionary.SpeakEntry">‘{0}’ 읽어주기</sys:String>
+    <sys:String x:Key="S.Dictionary.StopEntry">‘{0}’ 읽기 중지</sys:String>
+    <sys:String x:Key="S.Dictionary.CopyEntry">‘{0}’ 복사</sys:String>
     <sys:String x:Key="S.Dictionary.NoResult">이 단어에 해당하는 사전 정보를 찾지 못했습니다.</sys:String>
     <sys:String x:Key="S.Dictionary.Unavailable">이 단어에 해당하는 사전 정보를 찾지 못했습니다.</sys:String>
     <sys:String x:Key="S.Dictionary.PartOfSpeech.Adjective">형용사</sys:String>

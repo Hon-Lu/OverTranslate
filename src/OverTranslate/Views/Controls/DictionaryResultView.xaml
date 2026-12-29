@@ -1,10 +1,110 @@
 <UserControl x:Class="OverTranslate.Views.Controls.DictionaryResultView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OverTranslate.Views.Controls"
+             xmlns:models="clr-namespace:OverTranslate.Models"
              Visibility="Collapsed">
     <UserControl.Resources>
+        <Style x:Key="DictionarySelection" TargetType="TextBoxBase">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="CaretBrush" Value="Transparent"/>
+            <Setter Property="IsUndoEnabled" Value="False"/>
+            <Setter Property="AllowDrop" Value="False"/>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Text_PreviewMouseLeftButtonDown"/>
+            <Setter Property="AutoWordSelection" Value="False"/>
+            <Setter Property="IsInactiveSelectionHighlightEnabled" Value="True"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ContextMenu" Value="{x:Null}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AppAccent}"/>
+            <Setter Property="SelectionOpacity" Value="0.35"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBoxBase">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Background="Transparent"
+                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <!-- Enable Shift+arrow selection while focused. A visible inactive caret
+                     otherwise survives in every previously selected read-only field. -->
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="IsReadOnlyCaretVisible" Value="True"/>
+                    <Setter Property="CaretBrush" Value="{DynamicResource AppTextPrimary}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The lookup popup uses the same localized labels but must not gain focusable editors. -->
+        <Style x:Key="DictionaryLabel" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <TextBlock Text="{TemplateBinding Content}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInteractive, RelativeSource={RelativeSource AncestorType=local:DictionaryResultView}}" Value="True">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ContentControl">
+                                <TextBox Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                                         FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                                         FontWeight="{TemplateBinding FontWeight}" Foreground="{TemplateBinding Foreground}"
+                                         Style="{StaticResource DictionarySelection}" TextWrapping="Wrap"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="InteractiveEntry">
+            <Grid Margin="0,3,0,4" Initialized="Entry_Initialized" PreviewKeyDown="Entry_PreviewKeyDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse x:Name="Bullet" Width="4" Height="4" Margin="1,8,0,0"
+                         HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Fill="{DynamicResource AppTextSecondary}" Opacity="0.6"/>
+                <RichTextBox Grid.Column="1" x:Name="EntryText" Style="{StaticResource DictionarySelection}"
+                             FontFamily="{DynamicResource AppFont}" FontSize="11"
+                             Foreground="{DynamicResource AppTextSecondary}" VerticalAlignment="Top"/>
+                <Button Grid.Column="2" x:Name="SpeakEntry" Style="{DynamicResource IconButton}"
+                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                        Width="30" Height="26" VerticalAlignment="Top" Margin="4,0,0,0"
+                        Content="{x:Static local:TtsGlyphs.Speak}" Click="SpeakEntry_Click"
+                        Loaded="Action_Loaded"/>
+                <Button Grid.Column="3" Style="{DynamicResource IconButton}"
+                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                        Width="30" Height="26" VerticalAlignment="Top"
+                        Content="&#xE8C8;" Click="CopyEntry_Click"
+                        Loaded="Action_Loaded"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="EntryText" Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Bullet" Property="Fill" Value="{DynamicResource AppAccent}"/>
+                    <Setter TargetName="Bullet" Property="Opacity" Value="1"/>
+                    <Setter TargetName="Bullet" Property="Height" Value="12"/>
+                    <Setter TargetName="Bullet" Property="Margin" Value="1,4,0,0"/>
+                </Trigger>
+                <Trigger SourceName="SpeakEntry" Property="Content" Value="{x:Static local:TtsGlyphs.Stop}">
+                    <Setter TargetName="SpeakEntry" Property="Foreground" Value="{DynamicResource AppAccent}"/>
+                    <Setter TargetName="Bullet" Property="Fill" Value="{DynamicResource AppAccent}"/>
+                    <Setter TargetName="Bullet" Property="Opacity" Value="1"/>
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <Style x:Key="OptionalDictionaryText" TargetType="TextBlock">
-            <Setter Property="Visibility" Value="Visible"/>
             <Style.Triggers>
                 <Trigger Property="Text" Value="">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -14,68 +114,79 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="DictionaryPartOfSpeechText" TargetType="TextBlock">
-            <Setter Property="Text" Value="{Binding PartOfSpeechLabel}"/>
+        <Style x:Key="OptionalDictionaryLabel" TargetType="ContentControl" BasedOn="{StaticResource DictionaryLabel}">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+                <Trigger Property="Content" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="Content" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="DictionaryPartOfSpeechText" TargetType="ContentControl" BasedOn="{StaticResource DictionaryLabel}">
+            <Setter Property="Content" Value="{Binding PartOfSpeechLabel}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="ADJ">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adjective}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adjective}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="ADJECTIVE">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adjective}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adjective}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="ADV">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adverb}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adverb}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="ADVERB">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adverb}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Adverb}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="ARTICLE">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Article}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Article}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="CONJ">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Conjunction}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Conjunction}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="CONJUNCTION">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Conjunction}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Conjunction}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="DET">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Determiner}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Determiner}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="DETERMINER">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Determiner}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Determiner}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="EXCLAMATION">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Interjection}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Interjection}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="INTERJECTION">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Interjection}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Interjection}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="MODAL">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.ModalVerb}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.ModalVerb}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="NOUN">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Noun}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Noun}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="PHRASE">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Phrase}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Phrase}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="PREP">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Preposition}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Preposition}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="PREPOSITION">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Preposition}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Preposition}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="PRON">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Pronoun}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Pronoun}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="PRONOUN">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Pronoun}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Pronoun}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="VERB">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Verb}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Verb}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding PartOfSpeechLabel}" Value="OTHER">
-                    <Setter Property="Text" Value="{DynamicResource S.Dictionary.PartOfSpeech.Other}"/>
+                    <Setter Property="Content" Value="{DynamicResource S.Dictionary.PartOfSpeech.Other}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -96,33 +207,33 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{DynamicResource S.Dictionary.Alternatives}"
+            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                <ContentControl Content="{DynamicResource S.Dictionary.Alternatives}" Style="{StaticResource DictionaryLabel}"
                            FontFamily="{DynamicResource AppFont}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource AppTextSecondary}"/>
-                <TextBlock Text="{Binding Headword}"
-                           Style="{StaticResource OptionalDictionaryText}"
+                <ContentControl Content="{Binding Headword}"
+                           Style="{StaticResource OptionalDictionaryLabel}"
                            FontFamily="{DynamicResource AppFont}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource AppTextPrimary}"
                            Margin="8,0,0,0"/>
-                <TextBlock Text="{Binding Pronunciation}"
-                           Style="{StaticResource OptionalDictionaryText}"
+                <ContentControl Content="{Binding Pronunciation}"
+                           Style="{StaticResource OptionalDictionaryLabel}"
                            FontFamily="{DynamicResource AppFont}"
                            FontSize="11"
                            Foreground="{DynamicResource AppTextSecondary}"
                            Margin="6,0,0,0"/>
-            </StackPanel>
+            </WrapPanel>
 
             <Border Grid.Column="1"
                     Background="{DynamicResource AppButtonHoverBg}"
                     CornerRadius="6"
                     Padding="7,3"
                     Margin="10,0,0,0">
-                <TextBlock Text="{Binding Service}"
+                <ContentControl Content="{Binding Service}" Style="{StaticResource DictionaryLabel}"
                            FontFamily="{DynamicResource AppFont}"
                            FontSize="10"
                            Foreground="{DynamicResource AppTextSecondary}"/>
@@ -133,7 +244,7 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Margin="0,0,0,12">
-                        <TextBlock Style="{StaticResource DictionaryPartOfSpeechText}"
+                        <ContentControl Style="{StaticResource DictionaryPartOfSpeechText}"
                                    FontFamily="{DynamicResource AppFont}"
                                    FontSize="10"
                                    FontWeight="SemiBold"
@@ -141,8 +252,17 @@
                                    Margin="0,0,0,5"/>
 
                         <ItemsControl ItemsSource="{Binding Entries}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsInteractive, RelativeSource={RelativeSource AncestorType=local:DictionaryResultView}}" Value="True">
+                                            <Setter Property="ItemTemplate" Value="{StaticResource InteractiveEntry}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.Resources>
+                                <DataTemplate DataType="{x:Type models:DictionaryEntryData}">
                                     <Grid Margin="0,3,0,4">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="12"/>
@@ -184,7 +304,7 @@
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
+                            </ItemsControl.Resources>
                         </ItemsControl>
                     </StackPanel>
                 </DataTemplate>
