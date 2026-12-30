@@ -20,6 +20,121 @@ internal static partial class CpuTextMask
             TryKeyline(gray, box, glyph, mask);
     }
 
+    // A thin outline can be closer to a horizontal caption than its mask's halo.
+    // Accept only a flat, light fill enclosed on all four sides, with a complete
+    // strip of untouched paper between the type and the frame. Never copy a
+    // colour across a textured or illustrated panel.
+    private static bool TryFramedRow(ImageBuffer source, ImageBuffer gray, CpuTextRegion line)
+    {
+        if (line.X < 0 || line.Y < 1 || line.X + line.Width >= gray.Width ||
+            line.Y + line.Height >= gray.Height) return false;
+        int left = (int)Math.Floor(line.X), right = (int)Math.Ceiling(line.X + line.Width);
+        int top = (int)Math.Floor(line.Y) - 1, bottom = (int)Math.Ceiling(line.Y + line.Height);
+        int reach = (int)Math.Ceiling(line.Height / 2);
+        if (left < reach || right > gray.Width - reach || top < 0 || bottom >= gray.Height) return false;
+
+        var sample = source.RowSpan(top).Slice(3 * ((left + right) / 2), 3);
+        if (sample[0] < 200 || sample[1] < 200 || sample[2] < 200) return false;
+        int start = left + reach, width = right - left - 2 * reach;
+        if (!Rule(top - 1, -1) || !Rule(bottom + 1, 1)) return false;
+
+        int insideLeft = left, insideRight = right;
+        for (int y = top; y <= bottom; y++)
+        {
+            var row = gray.RowSpan(y);
+            int a = AfterStroke(row, left - reach, 1);
+            int b = AfterStroke(row, right + reach - 1, -1);
+            if (a < 0 || b < 0) return false;
+            insideLeft = Math.Max(insideLeft, a);
+            insideRight = Math.Min(insideRight, b + 1);
+        }
+
+        int plain = 0, ink = 0, written = 0;
+        for (int y = top; y <= bottom; y++)
+        {
+            int runs = 0, length = 0;
+            var row = source.RowSpan(y);
+            for (int x = insideLeft; x < insideRight; x++)
+            {
+                var pixel = row.Slice(3 * x, 3);
+                if (pixel.SequenceEqual(sample))
+                {
+                    plain++;
+                    length = 0;
+                    continue;
+                }
+                if (x < insideLeft + 2 || x >= insideRight - 2 || y == top || y == bottom ||
+                    Math.Abs(pixel[0] - pixel[1]) > 26 || Math.Abs(pixel[1] - pixel[2]) > 26) return false;
+                if (++length > line.Height * 1.25) return false;
+                if (length == 1) runs++;
+                if (pixel[1] < 120) ink++;
+            }
+            if (runs >= 4) written++;
+        }
+        int area = (bottom - top + 1) * (insideRight - insideLeft);
+        if (plain < area * .5 || ink < area * .04 || written < line.Height * .4) return false;
+
+        int clearLeft = SkipIndicator(insideLeft + 2, 1);
+        int clearRight = SkipIndicator(insideRight - 3, -1);
+        for (int y = top + 1; y < bottom; y++)
+        {
+            var pixels = source.RowSpan(y);
+            for (int x = clearLeft; x <= clearRight; x++)
+                sample.CopyTo(pixels.Slice(3 * x, 3));
+        }
+        return true;
+
+        // A small, vertically centred indicator next to the frame may be
+        // included in the detection. Keep it if a clear column separates it
+        // from the caption. A full-height letter or low punctuation stays in.
+        int SkipIndicator(int edge, int step)
+        {
+            byte paper = gray.RowSpan(top)[edge];
+            bool found = false;
+            for (int i = 0; i < reach; i++)
+            {
+                int x = edge + step * i;
+                bool blank = true;
+                for (int y = top + 1; y < bottom; y++)
+                {
+                    if (gray.RowSpan(y)[x] == paper) continue;
+                    if (Math.Abs(2 * y - top - bottom) > line.Height * .36) return edge;
+                    blank = false;
+                }
+                if (blank && found) return x;
+                if (!blank) found = true;
+            }
+            return edge;
+        }
+
+        bool Rule(int y, int step)
+        {
+            // A thin line surrounded by flat light paper can enclose a
+            // slightly different fill. Keep the ordinary mask on dark panels.
+            for (int i = 0; i < reach && (uint)y < (uint)gray.Height; i++, y += step)
+            {
+                if (gray.RowSpan(y).Slice(start, width).IndexOfAnyInRange((byte)120, byte.MaxValue) >= 0) continue;
+                for (int j = 0; j < reach / 2; j++)
+                {
+                    y += step;
+                    if ((uint)y >= (uint)gray.Height) break;
+                    var outer = gray.RowSpan(y).Slice(start, width);
+                    if (outer[0] >= 200 && outer.IndexOfAnyExcept(outer[0]) < 0) return true;
+                }
+                return false;
+            }
+            return false;
+        }
+
+        int AfterStroke(ReadOnlySpan<byte> row, int x, int step)
+        {
+            int limit = x + step * (reach + reach / 2);
+            while (x != limit && row[x] >= 120) x += step;
+            while (x != limit && row[x] < 200) x += step;
+            return x == limit ? -1 : x;
+        }
+    }
+
     // A horizontal line on clean paper, separated from a darker panel by a narrow white
     // gap. Growing the ordinary mask over that gap gives the panel a path into the type.
     // Require the gap, the wide transition beyond it and clean margins on all other sides.
@@ -29,7 +144,7 @@ internal static partial class CpuTextMask
         if (line.Within is not null || line.Height is < 12 or > 108 || line.Width < 4 * line.Height ||
             box.Width * (long)box.Height > 400_000 || box.Top == 0 || box.Bottom >= gray.Height) return false;
 
-        if (TryPanelBelowArc(source, gray, box)) return true;
+        if (TryPanelBelowArc(source, gray, box) || TryFramedRow(source, gray, line)) return true;
 
         int bottom = (int)Math.Floor(line.Y + line.Height);
         int limit = Math.Min(gray.Height - 1, bottom + Math.Clamp((int)(line.Height * .28), 4, 18));

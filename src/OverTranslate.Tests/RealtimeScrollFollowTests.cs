@@ -95,7 +95,10 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
         public void Read(long pass, Bitmap frame, List<OcrTextBlock> blocks)
         {
             Follow.Track(pass, blocks, frame, Follow.BeginRead());
-            Follow.Publish(pass, [.. blocks.Select(block => new TranslatedBlock(block.Text, "譯" + block.Text, block.Bounds))], 0);
+            Follow.Publish(pass, [.. blocks.Select(block => new TranslatedBlock(block.Text, "譯" + block.Text, block.Bounds)
+            {
+                DetectedRow = System.Windows.Rect.Inflate(block.Bounds, 0, 4),
+            })], 0);
         }
     }
 
@@ -120,6 +123,32 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
         Assert.True(screen.Follow.TakeReadAfresh());
         screen.Poll(next);
         Assert.False(screen.Follow.PictureAtRest);
+    }
+
+    [Fact]
+    public void A_single_pixel_scroll_is_distinct_from_a_new_reading()
+    {
+        using var page = new Page();
+        var screen = new Screen();
+        using var start = page.View(0);
+        using var offset = page.View(1);
+        screen.Poll(start);
+        screen.Read(1, start, page.Read(0));
+        var before = screen.Shown;
+        Assert.All(before, line => Assert.False(line.FollowedMotion));
+        screen.Poll(offset);
+        Assert.NotEmpty(screen.Shown);
+        Assert.All(screen.Shown.Zip(before), pair =>
+        {
+            Assert.Equal(pair.Second.Bounds.Top - 1, pair.First.Bounds.Top);
+            Assert.True(pair.First.FollowedMotion);
+        });
+        screen.Poll(start);
+        Assert.All(screen.Shown.Zip(before), pair =>
+        {
+            Assert.Equal(pair.Second.Bounds, pair.First.Bounds);
+            Assert.True(pair.First.FollowedMotion);
+        });
     }
 
     [Fact]
@@ -185,6 +214,7 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
                 Assert.Equal(was.TranslatedText, now.TranslatedText);
                 Assert.Equal(was.Bounds.Top - top, now.Bounds.Top);
                 Assert.Equal(was.Bounds.Left, now.Bounds.Left);
+                Assert.Equal(System.Windows.Rect.Inflate(now.Bounds, 0, 4), now.DetectedRow);
             }
         }
 
@@ -294,6 +324,7 @@ public class RealtimeScrollFollowTests(ITestOutputHelper output)
 
         Assert.Equal(before.Count, screen.Shown.Count);
         Assert.All(before.Zip(screen.Shown), pair => Assert.Equal(pair.First.Bounds.Left + 60, pair.Second.Bounds.Left));
+        Assert.All(screen.Shown, line => Assert.Equal(System.Windows.Rect.Inflate(line.Bounds, 0, 4), line.DetectedRow));
     }
 
     [Fact]

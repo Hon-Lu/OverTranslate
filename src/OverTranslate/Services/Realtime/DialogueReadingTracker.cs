@@ -13,7 +13,8 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
     private readonly record struct Pending(string Text, Rect Bounds, IReadOnlyList<Rect>? Rows);
     private Dictionary<(int Index, string Text), Pending> _pending = new();
     private OcrTextBlock[] _placed = [];
-    private Dictionary<(int Index, string Text), Rect> _pendingPlacement = new();
+    private readonly record struct Placement(Rect Bounds, bool DetectionOnly = false);
+    private Dictionary<(int Index, string Text), Placement> _pendingPlacement = new();
     private bool _settleRead;
     private int _confirmationReads;
     private bool _confirmationInFlight;
@@ -222,7 +223,7 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
     private bool FollowPlacement(ReadingMerge result)
     {
         bool moved = false;
-        var placement = new Dictionary<(int Index, string Text), Rect>();
+        var placement = new Dictionary<(int Index, string Text), Placement>();
         var clearMoves = new List<Vector>();
         for (int i = 0; _placed.Length == result.Blocks.Count && i < result.Blocks.Count; i++)
         {
@@ -238,7 +239,8 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
             var b = block.Bounds;
             var (dx, dy, lineTolerance, shifted, nudged, resized) = Compare(previous, block);
             var key = (i, block.Text);
-            bool hasCandidate = _pendingPlacement.TryGetValue(key, out var candidate);
+            bool hasCandidate = _pendingPlacement.TryGetValue(key, out var pending) && !pending.DetectionOnly;
+            var candidate = pending.Bounds;
             // Confirm size independently of position: a moving subtitle can hold a stable new
             // size without ever returning to the same coordinates.
             bool sizeConfirmed = resized && hasCandidate && SameSize(candidate, b);
@@ -249,7 +251,7 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
             if (sizeConfirmed || (!resized && shifted) || nudgeConfirmed) moved = true;
             else
             {
-                if (resized || nudged) placement[key] = b;
+                if (resized || nudged) placement[key] = new Placement(b);
                 // Keep the accepted size and font metrics, but let the whole layout follow its
                 // new center immediately. Frozen child-line coordinates would still misplace text.
                 var held = previous with { Text = block.Text, Confidence = block.Confidence };
@@ -263,6 +265,26 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
                         Tilt = held.Tilt?.Offset(dx, dy),
                     };
                     moved = true;
+                }
+                else if (!resized && !nudged && Math.Abs(dx) <= 2 && Math.Abs(dy) <= 2 &&
+                    RealtimeRowEdges.DetectedRow(block) is { } row &&
+                    row.Top <= previous.Bounds.Top && row.Bottom >= previous.Bounds.Bottom &&
+                    row.Left <= previous.Bounds.Left + 2 && row.Right >= previous.Bounds.Right - 2 &&
+                    row.Height <= 2 * previous.Bounds.Height &&
+                    row.Height > (RealtimeRowEdges.DetectedRow(previous) ?? previous.Bounds).Height + 2)
+                {
+                    // A CJK row may be capped by the character pitch while
+                    // the detector has found its tails. Require a repeat and
+                    // keep the accepted wording, font and anchor unchanged.
+                    if (pending.DetectionOnly && Math.Abs(candidate.Top - row.Top) <= 1 &&
+                        Math.Abs(candidate.Bottom - row.Bottom) <= 1)
+                    {
+                        // Only the vertical extent is new. Do not inherit a
+                        // one-pixel horizontal wobble from either detection.
+                        held = held with { LayoutBounds = new Rect(held.Bounds.X, row.Y, held.Bounds.Width, row.Height) };
+                        moved = true;
+                    }
+                    else placement[key] = new Placement(row, DetectionOnly: true);
                 }
                 result.Blocks[i] = held;
             }

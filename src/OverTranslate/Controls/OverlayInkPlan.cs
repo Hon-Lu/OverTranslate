@@ -21,19 +21,24 @@ internal sealed class OverlayInkPlan
     private readonly GlyphOutline[] _labels;
     private readonly Color _source;
     private readonly Border _surface;
+    private readonly Rect _sampleBounds;
     private OverlayInk? _last;
+    private OverlayInkPlan? _otherRow;
     private byte[]? _mask;
     private int _width, _height;
 
-    private OverlayInkPlan(Border surface, GlyphOutline[] labels, Color source)
+    private OverlayInkPlan(Border surface, GlyphOutline[] labels, Color source, Rect? sampleBounds)
     {
         _surface = surface;
+        _sampleBounds = sampleBounds ?? new Rect(surface.RenderSize);
         _labels = labels;
         _source = source;
     }
 
+    internal OverlayInk? Displayed => _last;
+
     public static OverlayInkPlan? Create(Border surface, IEnumerable<FrameworkElement> elements,
-        BitmapSource? underneath = null, OverlayInkPlan? previous = null)
+        BitmapSource? underneath = null, OverlayInk? previous = null, Rect? sampleBounds = null)
     {
         // Arrange only the new children, just as their Canvas will. In particular a
         // Viewbox's final scale and a turned line's actual angle are now available.
@@ -48,7 +53,7 @@ internal sealed class OverlayInkPlan
         }
         if (labels.Count == 0 || labels[0].Label.Foreground is not SolidColorBrush body) return null;
 
-        var plan = new OverlayInkPlan(surface, [.. labels], body.Color);
+        var plan = new OverlayInkPlan(surface, [.. labels], body.Color, sampleBounds);
         if (surface is BalloonSurface paper && root is not null && labels.Count == 1 &&
             surface.Background is ImageBrush { ImageSource: BitmapSource image } &&
             double.IsFinite(Canvas.GetTop(root)))
@@ -62,7 +67,7 @@ internal sealed class OverlayInkPlan
                 plan._mask = null;
             }
         }
-        if (previous?._last is { } held && previous.Matches(labels))
+        if (previous is { } held)
         {
             // Rebuilding a neighbouring line also recreates this group. Carry
             // only its displayed ink, never a mask tied to its old geometry.
@@ -73,12 +78,13 @@ internal sealed class OverlayInkPlan
         return plan;
     }
 
-    private bool Matches(List<GlyphOutline> labels)
+    // The second row started with the first row's ink. A contrast check on
+    // either backing may have added a rim. Keep it on both rows from now on.
+    internal void JoinFirstRow(OverlayInkPlan first)
     {
-        if (labels.Count != _labels.Length) return false;
-        for (int i = 0; i < labels.Count; i++)
-            if (labels[i].Label.Text != _labels[i].Label.Text) return false;
-        return true;
+        _otherRow = first;
+        first._otherRow = this;
+        if (_last is { } ink) first.PaintRow(ink);
     }
 
     private static void Arrange(FrameworkElement element)
@@ -136,6 +142,12 @@ internal sealed class OverlayInkPlan
 
     private void Paint(OverlayInk chosen)
     {
+        PaintRow(chosen);
+        _otherRow?.PaintRow(chosen);
+    }
+
+    private void PaintRow(OverlayInk chosen)
+    {
         if (chosen == _last) return;
         foreach (var label in _labels) label.Paint(chosen);
         _last = chosen;
@@ -153,25 +165,32 @@ internal sealed class OverlayInkPlan
         if (_mask is null) BuildMask(image);
         if (_surface is BalloonSurface paper)
             image = paper.Protect(image, _mask!, _width, _height, source);
-        return Evaluate(image, (brush as SolidColorBrush)?.Color ?? default, source);
+        var choice = Evaluate(image, (brush as SolidColorBrush)?.Color ?? default, source);
+        // A mostly transparent backing may show both dark and light content
+        // through the same word. If a rim is needed, separate it from the
+        // face itself so the word can be read over either part.
+        if (brush is SolidColorBrush { Color.A: < 128 } && choice.Edge is { } edge &&
+            OverlayTextColor.ContrastRatio(choice.Text, edge) < OverlayTextColor.MinimumContrast)
+            return choice with { Edge = edge == Colors.White ? Colors.Black : Colors.White, FineRim = edge == Colors.White };
+        return choice;
     }
 
     private void BuildMask(BitmapSource image)
     {
         // A stretched, even single-pixel, brush can be the first frame. Keep
         // enough resolution for the laid-out strokes when caching their mask.
-        _width = Math.Clamp((Math.Max(image.PixelWidth, (int)_surface.RenderSize.Width) + 1) / 2, 1, 512);
-        _height = Math.Clamp((Math.Max(image.PixelHeight, (int)_surface.RenderSize.Height) + 1) / 2, 1, 384);
+        _width = Math.Clamp((Math.Max(image.PixelWidth, (int)_sampleBounds.Width) + 1) / 2, 1, 512);
+        _height = Math.Clamp((Math.Max(image.PixelHeight, (int)_sampleBounds.Height) + 1) / 2, 1, 384);
         if (_surface is BalloonSurface && (long)image.PixelWidth * image.PixelHeight <= BalloonSurface.MaxPixels)
         {
             _width = image.PixelWidth;
             _height = image.PixelHeight;
         }
-        double sx = _width / _surface.RenderSize.Width, sy = _height / _surface.RenderSize.Height;
+        double sx = _width / _sampleBounds.Width, sy = _height / _sampleBounds.Height;
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            context.PushTransform(new ScaleTransform(sx, sy));
+            context.PushTransform(new MatrixTransform(sx, 0, 0, sy, -_sampleBounds.X * sx, -_sampleBounds.Y * sy));
             foreach (var item in _labels)
             {
                 var label = item.Label;

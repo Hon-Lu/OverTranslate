@@ -19,6 +19,7 @@ internal static class RealtimeCpuBackground
         using var source = ImageBuffer.Uninitialized(frame.Width, frame.Height, PixelType.U8C3);
         Transfer(bitmap, source, toImage: true);
         using var mask = CpuTextMask.Prepare(source, regions, token);
+        InkGaps.Add(source, mask, blocks, token);
         using var repaired = CpuHoleRepair.Repair(source, mask, token);
         coverage?.Measure(mask, source, bitmap, blocks, repaired.Image);
         coverage?.FindTiltedPaper(bitmap, repaired.Image, blocks);
@@ -83,6 +84,9 @@ internal static class RealtimeCpuBackground
         private readonly Dictionary<System.Windows.Rect, Rectangle> _outer = [];
         // Only drawn rows are repaired. Omitted rows still own their pixels.
         internal IReadOnlyList<TranslatedBlock>? Obstacles { get; init; }
+        // Realtime clips one brush to these strips. A screenshot instead
+        // creates a separate visual for each terminal dot, never for a strip.
+        internal bool IncludeRowEdges { get; init; }
         private Dictionary<System.Windows.Rect, List<Rectangle>>? _ends;
         internal IReadOnlyList<Rectangle> Ends(System.Windows.Rect read) =>
             _ends is not null && _ends.TryGetValue(read, out var found) ? found : [];
@@ -146,12 +150,17 @@ internal static class RealtimeCpuBackground
                 {
                     var read = block.Bounds;
                     if (read.IsEmpty || !double.IsFinite(read.X + read.Y + read.Width + read.Height) ||
-                        read.Height < 18 || read.Width < 10 || read.Left < -1e6 || read.Top < -1e6 ||
+                        read.Height < 10 || read.Width < 10 || read.Left < -1e6 || read.Top < -1e6 ||
                         read.Right > 1e6 || read.Bottom > 1e6 || block.Tilt is not null ||
                         string.IsNullOrWhiteSpace(block.TranslatedText)) continue;
                     var box = Rectangle.Intersect(frame, Rectangle.FromLTRB((int)Math.Floor(read.Left),
                         (int)Math.Floor(read.Top), (int)Math.Ceiling(read.Right), (int)Math.Ceiling(read.Bottom)));
-                    if (box.Width < 10 || box.Height < 18) continue;
+                    if (box.Width < 10 || box.Height < 10) continue;
+                    if (read.Height < 18 || box.Height < 18)
+                    {
+                        IncludeDescenders();
+                        continue;
+                    }
                     if (box.Width >= 48 && box.Height >= 30 && box.Width * (long)box.Height <= 350000 &&
                         finished != null && (HasCurvedSides(box, finished, frame, 10, out int paperWidth) ||
                             box.Width >= box.Height * 3 && HasCurvedSides(box, finished, frame, 4, out paperWidth)))
@@ -167,6 +176,7 @@ internal static class RealtimeCpuBackground
                         if (reach == box) continue;
                         var all = Obstacles ?? blocks;
                         if (Obstacles is null && Alone(block, reach, all)) _outer[read] = reach;
+                        else if (reach.Bottom > box.Bottom) IncludeDescenders();
                         // Without room to extend a whole patch, cover only a
                         // confirmed end dot. Capture may hide a neighbour
                         // later, without asking for a new repair.
@@ -196,6 +206,12 @@ internal static class RealtimeCpuBackground
                         if (other is null) _paper.Add(read);
                         else if (!RealtimeHiddenText.NothingToTranslate(block.OriginalText))
                             (neighbours ??= new(ReferenceEqualityComparer.Instance))[block] = other;
+                    }
+                    void IncludeDescenders()
+                    {
+                        if (!IncludeRowEdges || finished is null || block.ReadAs == RealtimeBlockMode.Subtitle) return;
+                        if (RealtimeRowEdges.Repaired(prepared, finished, box, block, Obstacles ?? blocks) is { } parts)
+                            (_ends ??= [])[read] = parts;
                     }
                 }
 
@@ -421,7 +437,7 @@ internal static class RealtimeCpuBackground
         return true;
     }
 
-    private static unsafe void Transfer(Bitmap frame, Rectangle crop, ImageBuffer image)
+    internal static unsafe void Transfer(Bitmap frame, Rectangle crop, ImageBuffer image)
     {
         var data = frame.LockBits(crop, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
         try

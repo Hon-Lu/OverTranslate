@@ -557,12 +557,13 @@ internal sealed class RealtimeScrollFollow
 
             var text = shown.Texts[i];
             if (text.Gone || Hidden(text)) continue;
-            drawn.Add(text.Dx == 0 && text.Dy == 0 ? lines[i] : MovedBy(lines[i], text.Dx, text.Dy));
+            drawn.Add(text.Dx == 0 && text.Dy == 0 && !text.Pushed
+                ? lines[i] : MovedBy(lines[i], text.Dx, text.Dy, text.Pushed));
         }
         _draw(drawn, shown.Generation);
     }
 
-    private static TranslatedBlock MovedBy(TranslatedBlock line, int dx, int dy)
+    private static TranslatedBlock MovedBy(TranslatedBlock line, int dx, int dy, bool pushed)
     {
         System.Windows.Rect Move(System.Windows.Rect bounds)
         {
@@ -573,6 +574,8 @@ internal sealed class RealtimeScrollFollow
         return line with
         {
             Bounds = Move(line.Bounds),
+            FollowedMotion = pushed,
+            DetectedRow = line.DetectedRow is { } detected ? Move(detected) : null,
             SourceLineBounds = line.SourceLineBounds?.Select(Move).ToArray(),
             Tilt = line.Tilt?.Offset(dx, dy),
         };

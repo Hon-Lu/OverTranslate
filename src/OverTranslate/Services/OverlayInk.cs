@@ -6,6 +6,9 @@ namespace OverTranslate.Services;
 /// <summary>One face and, only if needed, one continuous rim for a translated block.</summary>
 internal readonly record struct OverlayInk(Color Text, Color? Edge = null)
 {
+    // A contour recoloured for a transparent band must keep its footprint.
+    internal bool FineRim { get; init; }
+
     private const double Minimum = OverlayTextColor.MinimumContrast;
 
     private static readonly double[] Linear = Enumerable.Range(0, 256)
