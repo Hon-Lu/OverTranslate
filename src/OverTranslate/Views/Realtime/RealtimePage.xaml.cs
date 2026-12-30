@@ -142,6 +142,8 @@ public partial class RealtimePage : UserControl
     {
         InitializeComponent();
 
+        FitLanguageLabel(SrcLangBox);
+        FitLanguageLabel(TgtLangBox);
         BindPickers();
 
         ApplyPageDefaults();
@@ -294,6 +296,28 @@ public partial class RealtimePage : UserControl
         // Nothing to steer to when even window capture is missing: the feature does not exist on
         // this machine, which RenderState says once in the footer rather than twice in the tiles.
         WindowModeRadio.IsEnabled = WgcCapability.SupportsWindowMode;
+    }
+
+    // Only the closed label needs to fit the three-column layout. Keep the original
+    // item templates for the searchable lists, including the source pack's download hint.
+    private static void FitLanguageLabel(System.Windows.Controls.ComboBox box)
+    {
+        box.Loaded += (_, _) => Refresh();
+        box.SizeChanged += (_, _) => Refresh();
+        box.SelectionChanged += (_, _) => Refresh();
+
+        void Refresh()
+        {
+            if (box.SelectedItem is not LangItem item || box.ActualWidth <= 0 ||
+                box.Template?.FindName("ContentSite", box) is not ContentPresenter site) return;
+
+            var label = new TextBlock { Text = item.Display, FontFamily = box.FontFamily, FontSize = box.FontSize };
+            label.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (label.DesiredSize.Width > box.ActualWidth - site.Margin.Left - site.Margin.Right)
+                site.SetResourceReference(ContentPresenter.ContentTemplateProperty, "ShortLanguageName");
+            else
+                site.ClearValue(ContentPresenter.ContentTemplateProperty);
+        }
     }
 
     /// <summary>

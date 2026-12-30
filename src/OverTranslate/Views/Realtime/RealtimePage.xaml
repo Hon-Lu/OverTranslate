@@ -30,6 +30,11 @@
                      three unrelated questions and pushed everything below them a screenful lower,
                      which matters on a page whose real work — the three steps — is underneath. -->
                 <Border Style="{StaticResource CardBorder}">
+                    <Border.Resources>
+                        <DataTemplate x:Key="ShortLanguageName">
+                            <TextBlock Text="{Binding ShortName}" FontFamily="{DynamicResource AppFont}"/>
+                        </DataTemplate>
+                    </Border.Resources>
                     <StackPanel>
                         <!-- Card headings on this page: RealtimeCardTitle, 設定's CardTitle a step down. -->
                         <TextBlock Text="{DynamicResource S.Realtime.TranslationSettings}" Style="{StaticResource RealtimeCardTitle}"/>
@@ -110,7 +115,7 @@
 
                             <!-- Each realtime region can have its own direction. -->
                             <ctl:JapaneseModelHintText x:Name="ModelHint" Grid.Row="1" Grid.ColumnSpan="2"
-                                                       Margin="1,6,7,0" TextWrapping="Wrap"/>
+                                                       Margin="1,6,7,0" TextWrapping="Wrap" LineHeight="16"/>
 
                             <!-- The hint stays under its own field rather than under the row: it is
                                  about the service and nothing else, and a warning about a missing

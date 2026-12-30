@@ -54,8 +54,8 @@ public partial class JapaneseModelsCard : UserControl
         }
         BothEnabled.Visibility = horizontal == JapaneseModelState.Ready && vertical == JapaneseModelState.Ready
             ? Visibility.Visible : Visibility.Collapsed;
-        HorizontalRow.Render(horizontal, bothMissing, accessible);
-        VerticalRow.Render(vertical, bothMissing, accessible);
+        HorizontalRow.Render(horizontal, accessible);
+        VerticalRow.Render(vertical, accessible);
     }
 
     private static bool CanDownload(JapaneseModelState state) =>

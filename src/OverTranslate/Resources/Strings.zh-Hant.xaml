@@ -385,6 +385,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">在畫面上選取翻譯區域，文字變更時會自動翻譯並顯示在畫面上，適用於影片或遊戲畫面等。</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">翻譯設定</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">橫排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">直排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">橫排與直排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">{0}已套用日文增強模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">{0}目前使用預設模型，可在{1}下載日文增強模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">{0}的日文增強模型下載中，暫用預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">{0}的日文增強模型需在{1}重新下載，暫用預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">{0}的日文增強模型已停用，目前使用預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">{0}的日文增強模型無法使用，已切回預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">{0}已套用日文增強模型</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0}，{1}{2}，暫用預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">橫排{0}、直排{1}，目前都用預設模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">尚未下載</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">下載中</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">需要更新</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">已停用</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">無法使用</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">來源語言</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">請選擇來源語言</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">目標語言</sys:String>
@@ -992,7 +1009,7 @@
     <sys:String x:Key="S.Settings.JapaneseVertical">直排漫畫</sys:String>
     <sys:String x:Key="S.Settings.JapaneseVerticalDesc">漫畫直排模型 · 減少漏句</sys:String>
     <sys:String x:Key="S.Settings.JapaneseEnabled">已啟用</sys:String>
-    <sys:String x:Key="S.Settings.JapaneseSourceHint">來源選「日文」才會套用。「自動」使用通用模型。</sys:String>
+    <sys:String x:Key="S.Settings.JapaneseSourceHint">來源選「日文」才套用。「自動」使用通用模型。</sys:String>
     <sys:String x:Key="S.Settings.MangaModels">漫畫直排模型</sys:String>
     <sys:String x:Key="S.Settings.ModelsLocationHint">模型存放位置可至設定頁的「進階設定」進行修改。</sys:String>
     <sys:String x:Key="S.Settings.MangaModelsDesc2">需 1 GB 以上 VRAM，建議 2 GB。</sys:String>

@@ -150,6 +150,11 @@ public partial class ShellWindow : Window
         // opens the service panel more than once.
         ServiceSettings.Closed += (_, _) => _settingsPage.RefreshServiceTiles();
         Glossary.Closed += (_, _) => _settingsPage.RefreshGlossaryRow();
+        _realtimePage.ModelHint.SettingsRequested += (_, _) =>
+        {
+            Navigate(ShellPage.Settings);
+            _settingsPage.ScrollToSection(SettingsSection.Models);
+        };
         _realtimePage.ObsSettingsButton.Click += (_, _) => ObsSettings.Open();
         ObsSettings.Closed += (_, _) =>
         {

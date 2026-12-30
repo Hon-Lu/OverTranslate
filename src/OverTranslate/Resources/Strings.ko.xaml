@@ -379,6 +379,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">화면에서 영역을 지정하면 글자가 바뀔 때마다 번역해 화면 위에 표시합니다. 영상이나 게임 화면에 적합합니다.</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">번역 설정</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">가로쓰기</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">세로쓰기</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">가로쓰기와 세로쓰기</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">{0}에 일본어 강화 모델을 사용합니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">{0}에 기본 모델을 사용 중이며, {1}에서 일본어 강화 모델을 다운로드할 수 있습니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">{0}용 일본어 강화 모델을 다운로드하는 동안 기본 모델을 사용합니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">{1}에서 {0}용 일본어 강화 모델을 다시 다운로드할 때까지 기본 모델을 사용합니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">{0}용 일본어 강화 모델이 꺼져 있어 기본 모델을 사용합니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">{0}용 일본어 강화 모델을 사용할 수 없어 기본 모델로 전환했습니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">{0}에는 일본어 강화 모델을 사용하고</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0} {1}에는 기본 모델을 사용합니다(강화 모델 {2}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">가로쓰기({0})와 세로쓰기({1})에 기본 모델을 사용합니다.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">다운로드 전</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">다운로드 중</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">업데이트 필요</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">꺼짐</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">사용 불가</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">원본 언어</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">원본 언어를 선택하세요</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">번역할 언어</sys:String>

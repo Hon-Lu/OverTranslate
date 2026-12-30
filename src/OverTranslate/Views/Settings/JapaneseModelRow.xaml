@@ -9,7 +9,7 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="42*" MaxWidth="176"/>
-                    <ColumnDefinition Width="58*" MinWidth="158"/>
+                    <ColumnDefinition Width="58*" MinWidth="188"/>
                 </Grid.ColumnDefinitions>
                 <Border x:Name="Preview" FlowDirection="LeftToRight" RenderOptions.BitmapScalingMode="HighQuality">
                     <Border.Style>
@@ -36,17 +36,15 @@
                     </WrapPanel>
                     <TextBlock x:Name="Description" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
                                Foreground="{DynamicResource AppTextSecondary}"/>
-                    <Grid x:Name="DeviceRow" Margin="0,7,0,0" Grid.IsSharedSizeScope="True"
+                    <Grid x:Name="DeviceRow" Margin="0,4,0,-4" Grid.IsSharedSizeScope="True"
                           HorizontalAlignment="Left" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Viewbox StretchDirection="DownOnly">
-                            <ctl:SegmentedSwitch x:Name="DeviceSwitch"
-                                                 AutomationProperties.Name="{DynamicResource S.Settings.MangaModelsDevice}"
-                                                 SelectionChanged="DeviceSwitch_SelectionChanged"/>
-                        </Viewbox>
+                        <ctl:SegmentedSwitch x:Name="DeviceSwitch"
+                                             AutomationProperties.Name="{DynamicResource S.Settings.MangaModelsDevice}"
+                                             SelectionChanged="DeviceSwitch_SelectionChanged"/>
                         <Border x:Name="DeviceInfo" Grid.Column="1" Width="22" Background="Transparent"
                                 ToolTipService.InitialShowDelay="200" Focusable="True">
                             <Path Data="{StaticResource InfoMarkGeometry}" StrokeThickness="1.15"
@@ -56,7 +54,13 @@
                     </Grid>
                     <Grid Margin="0,8,0,0" MinHeight="28">
                         <Button x:Name="Download" HorizontalAlignment="Left" Click="Download_Click"
-                                Height="29" Padding="10,0" FontSize="12"/>
+                                Height="29">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ToolbarSubtleAccentButton}">
+                                    <Setter Property="Foreground" Value="{DynamicResource AppAccentPressed}"/>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Grid x:Name="Progress" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

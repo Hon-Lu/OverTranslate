@@ -381,6 +381,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">اختر مناطق من الشاشة لتُعاد ترجمتها كلما تغيّر النص — للفيديو والألعاب وكل ما يتحرك باستمرار.</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">الترجمة</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">النص الأفقي</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">النص العمودي</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">النص الأفقي والعمودي</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">يُستخدم نموذج اليابانية المحسّن لقراءة {0}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">يُستخدم النموذج الافتراضي لقراءة {0}، ويمكنك تنزيل نموذج اليابانية المحسّن من {1}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">يُستخدم النموذج الافتراضي لقراءة {0} ريثما يكتمل تنزيل نموذج اليابانية المحسّن.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">يُستخدم النموذج الافتراضي لقراءة {0} حتى تعيد تنزيل نموذج اليابانية المحسّن من {1}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">نموذج اليابانية المحسّن معطّل لقراءة {0}، لذا يُستخدم النموذج الافتراضي.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">تعذّر استخدام نموذج اليابانية المحسّن لقراءة {0}، فتم التبديل إلى النموذج الافتراضي.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">يُستخدم نموذج اليابانية المحسّن لقراءة {0}</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0}، والنموذج الافتراضي لقراءة {1} (النموذج المحسّن {2}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">يُستخدم النموذج الافتراضي للنص الأفقي (النموذج المحسّن {0}) والعمودي (النموذج المحسّن {1}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">لم يُنزّل بعد</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">قيد التنزيل</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">يحتاج إلى تحديث</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">معطّل</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">غير متاح</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">اللغة المصدر</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">اختر اللغة المصدر</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">اللغة الهدف</sys:String>

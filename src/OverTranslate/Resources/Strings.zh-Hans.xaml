@@ -375,6 +375,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">在画面上选取翻译区域，文字变化时会自动翻译并显示在画面上，适用于视频或游戏画面等。</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">翻译设置</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">横排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">竖排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">横排和竖排</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">{0}已应用日语增强模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">{0}当前使用默认模型，可在{1}中下载日语增强模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">正在下载{0}的日语增强模型，暂时使用默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">{0}的日语增强模型需要在{1}中重新下载，暂时使用默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">{0}的日语增强模型已停用，当前使用默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">{0}的日语增强模型不可用，已切回默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">{0}已应用日语增强模型</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0}，{1}{2}，暂时使用默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">横排{0}，竖排{1}，当前均使用默认模型。</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">尚未下载</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">正在下载</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">需要更新</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">已停用</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">不可用</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">源语言</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">请选择源语言</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">目标语言</sys:String>
