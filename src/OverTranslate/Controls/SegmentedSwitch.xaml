@@ -13,13 +13,15 @@
 
          A third part is there for the choices of three (譯文對齊: 自動｜置中｜靠左) and folded away
          otherwise: its column joins the shared width only once it is given words — see SetLabels. -->
-    <Border Style="{StaticResource SegmentedTray}">
+    <Border x:Name="Tray" Style="{StaticResource SegmentedTray}">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="SegmentedSwitchHalf"/>
                 <ColumnDefinition x:Name="SecondColumn" Width="Auto" SharedSizeGroup="SegmentedSwitchHalf"/>
                 <ColumnDefinition x:Name="ThirdColumn" Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Border x:Name="CompactTray" Grid.ColumnSpan="2" Visibility="Collapsed"
+                    Style="{StaticResource SegmentedTray}" Height="25" Margin="-2,0" CornerRadius="6"/>
             <Border x:Name="Thumb"
                     Grid.Column="0"
                     Background="{DynamicResource AppAccent}"

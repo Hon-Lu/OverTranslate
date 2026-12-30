@@ -6,8 +6,7 @@ using OverTranslate.Services.Ocr;
 
 namespace OverTranslate.Controls;
 
-/// <summary>One direction in capture, both in realtime. Neither surface needs the model's
-/// product name or a clickable link over the user's selection.</summary>
+/// <summary>One passive hint over the capture selection, a combined hint on the realtime page.</summary>
 public sealed class JapaneseModelHintText : TextBlock
 {
     private bool _vertical;
@@ -33,6 +32,8 @@ public sealed class JapaneseModelHintText : TextBlock
         };
     }
 
+    internal event EventHandler? SettingsRequested;
+
     public void Show(bool vertical, string? sourceLanguage)
     {
         _vertical = vertical;
@@ -53,19 +54,48 @@ public sealed class JapaneseModelHintText : TextBlock
     private void Render()
     {
         Inlines.Clear();
+        IsHitTestVisible = false;
         if (_realtime)
         {
-            AddHint(vertical: false);
-            AddHint(vertical: true);
+            var hint = RealtimeJapaneseHint.Create(JapaneseModels.State(vertical: false),
+                JapaneseModels.State(vertical: true), _sourceLanguage);
+            if (hint is { } message) AddRealtimeHint(message);
         }
-        else AddHint(_vertical);
+        else AddCaptureHint(_vertical);
         Visibility = Inlines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void AddHint(bool vertical)
+    private void AddRealtimeHint(RealtimeJapaneseHint hint)
     {
-        var hint = JapaneseModelHints.For(JapaneseModels.State(vertical), _sourceLanguage, _realtime,
-            SettingsService.Instance.Current.Capture.ShowModelHint);
+        var sentence = new Span();
+        sentence.SetResourceReference(ForegroundProperty, hint.Brush);
+        var parts = hint.Text.Split(RealtimeJapaneseHint.InlineSlot, 2);
+        sentence.Inlines.Add(new Run("✦ " + parts[0]));
+        if (parts.Length == 2)
+        {
+            if (hint.LinkSettings)
+            {
+                var settings = new Hyperlink(new Run(LocalizationService.Get("S.Shell.Settings")));
+                settings.SetResourceReference(ForegroundProperty, "AppAccent");
+                settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+                sentence.Inlines.Add(settings);
+                IsHitTestVisible = true;
+            }
+            else
+            {
+                var applied = new Run(hint.AppliedClause);
+                applied.SetResourceReference(ForegroundProperty, "MangaHintApplied");
+                sentence.Inlines.Add(applied);
+            }
+            sentence.Inlines.Add(new Run(parts[1]));
+        }
+        Inlines.Add(sentence);
+    }
+
+    private void AddCaptureHint(bool vertical)
+    {
+        var hint = JapaneseModelHints.For(JapaneseModels.State(vertical), _sourceLanguage, realtime: false,
+            showCaptureHint: SettingsService.Instance.Current.Capture.ShowModelHint);
         if (hint == JapaneseModelHint.None) return;
 
         var model = LocalizationService.Get(vertical ? "S.Ocr.JapaneseVertical" : "S.Ocr.JapaneseHorizontal");
@@ -82,7 +112,6 @@ public sealed class JapaneseModelHintText : TextBlock
         };
         var run = new Run("✦ " + LocalizationService.Format(key, model));
         run.SetResourceReference(ForegroundProperty, brush);
-        if (Inlines.Count != 0) Inlines.Add(new LineBreak());
         Inlines.Add(run);
     }
 }

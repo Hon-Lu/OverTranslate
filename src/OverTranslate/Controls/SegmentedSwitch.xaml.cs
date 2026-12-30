@@ -65,6 +65,19 @@ public partial class SegmentedSwitch : UserControl
         set => SelectedIndex = value ? 1 : 0;
     }
 
+    /// <summary>The device picker keeps the full radio targets beyond its smaller painted tray.</summary>
+    internal void UseCompactPair()
+    {
+        Tray.Style = null;
+        Tray.Padding = new Thickness(2, 0, 2, 0);
+        CompactTray.Visibility = Visibility.Visible;
+        Thumb.Height = 21;
+        Thumb.CornerRadius = new CornerRadius(4);
+        FirstRadio.MinWidth = SecondRadio.MinWidth = 68;
+        FirstRadio.Height = SecondRadio.Height = 36;
+        FirstRadio.FontSize = SecondRadio.FontSize = 12;
+    }
+
     /// <summary>The words on the two halves, as string resource keys.</summary>
     public void SetLabels(string firstKey, string secondKey)
     {

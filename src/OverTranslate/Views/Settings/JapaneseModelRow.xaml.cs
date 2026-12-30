@@ -43,10 +43,13 @@ public partial class JapaneseModelRow : UserControl
             vertical ? "S.Settings.JapaneseVerticalDesc" : "S.Settings.JapaneseHorizontalDesc");
         CpuBadge.Visibility = vertical ? Visibility.Collapsed : Visibility.Visible;
         if (vertical)
+        {
             DeviceSwitch.SetLabels("S.Settings.MangaModelsDeviceGpu", "S.Settings.MangaModelsDeviceCpu");
+            DeviceSwitch.UseCompactPair();
+        }
     }
 
-    internal void Render(JapaneseModelState state, bool bothMissing, bool accessible)
+    internal void Render(JapaneseModelState state, bool accessible)
     {
         Visibility = state == JapaneseModelState.Hidden ? Visibility.Collapsed : Visibility.Visible;
         if (state == JapaneseModelState.Hidden) return;
@@ -60,7 +63,6 @@ public partial class JapaneseModelRow : UserControl
         var name = LocalizationService.Get(_vertical ? "S.Settings.JapaneseVertical" : "S.Settings.JapaneseHorizontal");
         if (missing)
         {
-            Download.Style = (Style)FindResource(bothMissing ? "FlatButton" : "AccentButton");
             Download.IsEnabled = accessible;
             Download.Content = state == JapaneseModelState.Failed
                 ? LocalizationService.Get("S.Settings.MangaModelsRetry")

@@ -372,6 +372,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">Выберите области экрана — они будут переводиться заново при каждом изменении текста. Для видео, игр и всего, что постоянно меняется.</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">Перевод</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">горизонтального текста</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">вертикального текста</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">горизонтального и вертикального текста</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">Для {0} используется улучшенное распознавание японского.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">Для {0} используется стандартная модель, а улучшенные модели для японского можно скачать в разделе «{1}».</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">Для {0} используется стандартная модель, пока загружается улучшенная.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">Для {0} используется стандартная модель до обновления в разделе «{1}».</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">Для {0} используется стандартная модель, так как улучшенное распознавание отключено.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">Для {0} используется стандартная модель, так как улучшенное распознавание недоступно.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">Для {0} используется улучшенная модель</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0}, а для {1} — стандартная ({2}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">По горизонтали {0}, по вертикали {1}, поэтому в обоих случаях используется стандартная модель.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">модель не скачана</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">модель загружается</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">требуется обновление</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">модель отключена</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">модель недоступна</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">Язык оригинала</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">Выберите язык оригинала</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">Язык перевода</sys:String>

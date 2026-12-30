@@ -375,6 +375,23 @@
     <sys:String x:Key="S.Realtime.Subtitle">Pick regions of the screen and they are re-translated whenever the text changes — for video, games and anything else that keeps moving.</sys:String>
 
     <sys:String x:Key="S.Realtime.TranslationSettings">Translation</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseHorizontal">horizontal text</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseVertical">vertical text</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseBoth">horizontal and vertical text</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseApplied">Using enhanced Japanese recognition for {0}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMissing">Download enhanced Japanese OCR in {1} to replace the default model for {0}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDownloading">Using the default model for {0} while the enhanced Japanese model downloads.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseOutdated">Using the default model for {0} until you update the Japanese model in {1}.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseDisabled">Using the default model for {0} because enhanced Japanese recognition is off.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseUnavailable">Using the default model for {0} because enhanced Japanese recognition is unavailable.</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseAppliedClause">Using enhanced Japanese recognition for {0}</sys:String>
+    <sys:String x:Key="S.Realtime.JapanesePartial">{0} and the default model for {1} ({2}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseMixed">Using the default model for horizontal text ({0}) and vertical text ({1}).</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonMissing">not downloaded</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDownloading">downloading</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonOutdated">update required</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonDisabled">disabled</sys:String>
+    <sys:String x:Key="S.Realtime.JapaneseReasonUnavailable">unavailable</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguage">Source language</sys:String>
     <sys:String x:Key="S.Realtime.SourceLanguagePrompt">Choose a source language</sys:String>
     <sys:String x:Key="S.Realtime.TargetLanguage">Target language</sys:String>
