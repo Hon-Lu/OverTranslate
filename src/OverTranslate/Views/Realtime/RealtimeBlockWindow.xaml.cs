@@ -649,14 +649,14 @@ public partial class RealtimeBlockWindow : Window
         // under the bands is not asked to erase it either.
         HashSet<int> leftOut = [.. Enumerable.Range(0, _lines.Count)
             .Where(index => _lines[index].Hidden || !DrawableBox.Holds(_lines[index]))];
-        var visuals = BuildVisuals(canvasWidth, canvasHeight, frame, leftOut).ToList();
+        var visuals = BuildVisuals(canvasWidth, canvasHeight, frame, leftOut);
         if (leftOut.Count > 0)
         {
             var covered = leftOut.Where(index => visuals.Any(visual => Covers(visual, _lines[index]))).ToList();
             if (covered.Count > 0)
             {
                 leftOut.ExceptWith(covered);
-                visuals = BuildVisuals(canvasWidth, canvasHeight, frame, leftOut).ToList();
+                visuals = BuildVisuals(canvasWidth, canvasHeight, frame, leftOut);
             }
         }
         // Read by the refresh off this thread, so it is handed a set nothing changes afterwards.
@@ -743,7 +743,8 @@ public partial class RealtimeBlockWindow : Window
     /// </param>
     private readonly record struct LineVisual(
         Border? Background, Border Text, System.Drawing.Rectangle PatchBounds,
-        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate = null, bool JoinsPrevious = false);
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate = null, bool JoinsPrevious = false,
+        TranslatedBlock? FixedGroup = null);
 
     /// <param name="Replate">
     /// How a vertical line's plate is painted again from a new repair; null for a patch that is a
@@ -781,7 +782,6 @@ public partial class RealtimeBlockWindow : Window
         if (line.Tilt is { } tilt)
             return BuildTiltedLine(line, tilt, canvasWidth, canvasHeight, frame, repairedFrame);
 
-        double left = line.Bounds.X / _dpiX;
         double sourceWidth = line.Bounds.Width / _dpiX;
         double sourceHeight = line.Bounds.Height / _dpiY;
         if (sourceWidth <= 0 || sourceHeight <= 0) return null;
@@ -950,21 +950,37 @@ public partial class RealtimeBlockWindow : Window
             }
         }
 
-        double scrimWidth = Math.Min(canvasWidth, Math.Max(textWidth, sourceWidth) + ScrimPaddingX * 2);
-
-        // A union of loose Latin detection boxes still includes the first/last row's padding.
-        // Compact each row around its own center before taking the vertical span; keep the gap.
+        // Keep the gaps between grouped rows, without the loose padding above and below Latin text.
         var coverage = isGrouped ? GroupedCoverage(line) : line.Bounds;
-        double coverHeight = isGrouped ? coverage.Height / _dpiY : lineHeight;
-        double scrimHeight = Math.Max(coverHeight, textHeight) + ScrimPaddingY * 2;
+        var band = BandBounds(coverage, isGrouped ? coverage.Height / _dpiY : lineHeight,
+            textWidth, textHeight, canvasWidth, canvasHeight, alignment);
+        return DrawBand(line, canvasWidth, canvasHeight, frame, repairedFrame, alignment, paper,
+            band, fontSize, wrapped, inBalloon);
+    }
 
-        // The scrim covers the source, so it grows around the source's own centre — horizontally as
-        // well as vertically — rather than hanging off its top-left corner.
-        double scrimLeft = RealtimeBandPlacement.Left(left, sourceWidth, scrimWidth, canvasWidth, alignment, ScrimPaddingX);
-        double scrimTop = Math.Clamp(
-            coverage.Y / _dpiY + coverage.Height / _dpiY / 2 - scrimHeight / 2,
-            0, Math.Max(0, canvasHeight - scrimHeight));
+    private Rect BandBounds(Rect coverage, double coverHeight, double textWidth, double textHeight,
+        double canvasWidth, double canvasHeight, SourceAlignment? alignment)
+    {
+        double sourceWidth = coverage.Width / _dpiX;
+        double width = Math.Min(canvasWidth, Math.Max(textWidth, sourceWidth) + ScrimPaddingX * 2);
+        double height = Math.Max(coverHeight, textHeight) + ScrimPaddingY * 2;
+        double left = RealtimeBandPlacement.Left(
+            coverage.X / _dpiX, sourceWidth, width, canvasWidth, alignment, ScrimPaddingX);
+        double top = Math.Clamp(coverage.Y / _dpiY + coverage.Height / _dpiY / 2 - height / 2,
+            0, Math.Max(0, canvasHeight - height));
+        return new Rect(left, top, width, height);
+    }
 
+    private static (double X, double Y) BandGuard(double sourceHeight) => (
+        Math.Clamp(sourceHeight * 0.20, MinNaturalGuardX, 20),
+        Math.Clamp(sourceHeight * 0.40, MinNaturalGuardY, 26));
+
+    private LineVisual DrawBand(TranslatedBlock line, double canvasWidth, double canvasHeight,
+        System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame, SourceAlignment? alignment,
+        System.Drawing.Size? paper, Rect band, double fontSize, bool wrapped, bool inBalloon)
+    {
+        double scrimLeft = band.Left, scrimTop = band.Top, scrimWidth = band.Width, scrimHeight = band.Height;
+        double sourceHeight = line.Bounds.Height / _dpiY;
         // The band's own geometry, which is also what the repaired patch falls back to. The guard
         // below only exists to hold the repair, so with 進階選項 off these stay as they are and the
         // background is the band this window has always drawn.
@@ -976,8 +992,7 @@ public partial class RealtimeBlockWindow : Window
 
         if (_naturalBackground)
         {
-            double naturalGuardX = Math.Clamp(sourceHeight * 0.20, MinNaturalGuardX, 20);
-            double naturalGuardY = Math.Clamp(sourceHeight * 0.40, MinNaturalGuardY, 26);
+            var (naturalGuardX, naturalGuardY) = BandGuard(sourceHeight);
             double guardLeft = Math.Max(0, scrimLeft - naturalGuardX);
             double guardTop = Math.Max(0, scrimTop - naturalGuardY);
             double guardRight = Math.Min(canvasWidth, scrimLeft + scrimWidth + naturalGuardX);
@@ -1261,7 +1276,7 @@ public partial class RealtimeBlockWindow : Window
     }
 
     /// <param name="leftOut">The lines not drawn, by index — see Rebuild.</param>
-    private IEnumerable<LineVisual> BuildVisuals(
+    private List<LineVisual> BuildVisuals(
         double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame, IReadOnlySet<int> leftOut)
     {
         // Omitted blocks still reserve their space. A distant hidden
@@ -1270,6 +1285,174 @@ public partial class RealtimeBlockWindow : Window
             (_orientation == RealtimeTextOrientation.Vertical || _mode != RealtimeBlockMode.Subtitle)
                 ? new RealtimeCpuBackground.RepairCoverage { Obstacles = leftOut.Count == 0 ? null : _lines } : null;
         using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut), coverage: coverage) : null;
+        var visuals = BuildRows(canvasWidth, canvasHeight, frame, leftOut, repairedFrame, coverage).ToList();
+        if (_fixedFontSize is { } size && visuals.Count > 1 && _orientation == RealtimeTextOrientation.Horizontal &&
+            visuals.Any(v => v.FixedGroup is not null) && !_layoutLines.Any(b => b.Tilt is not null))
+            RewrapCrowdedGroups(visuals, size, canvasWidth, canvasHeight, frame, repairedFrame, coverage);
+
+        return visuals;
+    }
+
+    // A fixed-size paragraph that grew into a neighbour can sometimes lose a row by
+    // wrapping a little wider. Both paragraphs may need to change together. Keep the
+    // source covered, its centre fixed and a margin from every other source and band.
+    private void RewrapCrowdedGroups(List<LineVisual> visuals, double size, double width, double height,
+        System.Drawing.Bitmap? frame, System.Drawing.Bitmap? repairedFrame, RealtimeCpuBackground.RepairCoverage? coverage)
+    {
+        Rect Source(TranslatedBlock b) => new(b.Bounds.X / _dpiX, b.Bounds.Y / _dpiY,
+            b.Bounds.Width / _dpiX, b.Bounds.Height / _dpiY);
+        static double MidX(Rect r) => r.X + r.Width / 2;
+
+        bool HitsSource(TranslatedBlock line, Rect band)
+        {
+            // Hidden lines have no visual. Like Covers, check the original rows too.
+            band.Inflate(1, 1);
+            // A natural repair reaches beyond the text. Covering a hidden number
+            // with its guard would make DrawFrame bring the number back as a label.
+            var patch = band;
+            if (repairedFrame is not null)
+            {
+                var (x, y) = BandGuard(line.Bounds.Height / _dpiY);
+                patch.Inflate(x, y);
+            }
+            patch.Scale(_dpiX, _dpiY);
+            band.Scale(_dpiX, _dpiY);
+            foreach (var b in _layoutLines)
+            {
+                if (ReferenceEquals(b, line)) continue;
+                var area = b.Hidden ? patch : band;
+                if (area.IntersectsWith(b.Bounds)) return true;
+                if (b.SourceLineBounds is { } rows)
+                    foreach (var row in rows)
+                        if (area.IntersectsWith(row)) return true;
+            }
+            return false;
+        }
+
+        static bool Clear(int i, Rect band, Rect[] others)
+        {
+            band.Inflate(1, 1);
+            for (int j = 0; j < others.Length; j++)
+                if (i != j && band.IntersectsWith(others[j])) return false;
+            return true;
+        }
+
+        var original = visuals.Select(v => new Rect(Canvas.GetLeft(v.Text), Canvas.GetTop(v.Text),
+            v.Text.Width, v.Text.Height)).ToArray();
+        List<(int Index, double Room)>? crowded = null;
+        for (int i = 0; i < visuals.Count; i++)
+        {
+            if (visuals[i].FixedGroup is not { } line) continue;
+            var source = Source(line);
+            var old = original[i];
+            double x = MidX(old);
+            if (old.Height <= source.Height || old.Height >= height || Math.Abs(x - MidX(source)) > 0.01) continue;
+            bool touches = false;
+            double room = Math.Min(x, width - x);
+            for (int j = 0; j < original.Length; j++)
+            {
+                if (i == j) continue;
+                var other = original[j];
+                touches |= old.IntersectsWith(other);
+                if (other.Bottom <= source.Top || other.Top >= source.Bottom ||
+                    (other.Left < old.Right && other.Right > old.Left)) continue;
+                // Shortening the paragraph cannot clear a row alongside its source.
+                room = Math.Min(room, Math.Max(other.Left - x, x - other.Right) - 2);
+            }
+            if (touches && 2 * room > old.Width && !HitsSource(line, source))
+                (crowded ??= []).Add((i, 2 * room - old.Width));
+        }
+        if (crowded is null) return;
+
+        // If two otherwise viable trials compete, give the taller paragraph priority.
+        // Break ties by location so changing the reading order cannot move a band.
+        crowded.Sort((a, b) =>
+        {
+            var x = original[a.Index];
+            var y = original[b.Index];
+            return (x.Height, x.Top, x.Left).CompareTo((y.Height, y.Top, y.Left));
+        });
+        var typeface = new Typeface(_textFont, FontStyles.Normal, _textWeight, FontStretches.Normal);
+        var chosen = original.ToArray();
+        var trials = original.ToArray();
+        var atLimit = new Rect?[original.Length];
+
+        int BlockedTrial()
+        {
+            int conflict = -1;
+            foreach (var (i, _) in crowded)
+            {
+                if (trials[i] == chosen[i]) continue;
+                var band = Rect.Inflate(trials[i], 1, 1);
+                for (int j = 0; j < trials.Length; j++)
+                {
+                    if (i == j || !band.IntersectsWith(trials[j])) continue;
+                    // Neither version of the other band leaves enough space. Reject this
+                    // proposal before letting it disqualify a neighbour that could fit.
+                    if (band.IntersectsWith(chosen[j])) return i;
+                    if (conflict < 0) conflict = i;
+                }
+            }
+            return conflict;
+        }
+
+        foreach (double em in new[] { .5, 1.5, 3, 4.5 })
+        {
+            foreach (var (i, room) in crowded)
+            {
+                var old = original[i];
+                if (chosen[i] != old || Clear(i, old, chosen)) continue;
+                // Once the edge has capped this width, only the neighbours can change.
+                // Reuse this measurement on later attempts, including a failed fit.
+                if (atLimit[i] is { } measured)
+                {
+                    trials[i] = measured;
+                    continue;
+                }
+                if (size * em >= room) atLimit[i] = old;
+                var line = visuals[i].FixedGroup!;
+                var source = Source(line);
+                // Only a shorter wrap at the requested size can win. Measure just that
+                // width, without building a new background or sampling the picture.
+                double textWidth = Math.Max(source.Width, 20) + Math.Min(size * em, room);
+                if (textWidth + 2 * ScrimPaddingX <= old.Width) continue;
+                double textHeight = Measure(line.TranslatedText, typeface, size, textWidth).Height;
+                var cover = GroupedCoverage(line);
+                var next = BandBounds(cover, cover.Height / _dpiY, textWidth, textHeight,
+                    width, height, SourceAlignment.Center);
+                if (next.Height >= old.Height || !next.Contains(source) ||
+                    Math.Abs(MidX(next) - MidX(old)) > 0.01 || !new Rect(0, 0, width, height).Contains(next) ||
+                    HitsSource(line, next)) continue;
+                trials[i] = next;
+                if (atLimit[i] is not null) atLimit[i] = next;
+            }
+
+            // Rejecting a trial puts the original obstacle back. Check again until
+            // every surviving trial clears the rectangles that will actually be drawn.
+            int blocked;
+            while ((blocked = BlockedTrial()) >= 0)
+                trials[blocked] = chosen[blocked];
+            trials.CopyTo(chosen, 0);
+        }
+
+        // Where one shorter paragraph suffices, leave its neighbour at its source width.
+        foreach (var (i, _) in crowded)
+        {
+            var line = visuals[i].FixedGroup!;
+            if (chosen[i] == original[i]) continue;
+            if (Clear(i, original[i], chosen) && !HitsSource(line, original[i]))
+            {
+                chosen[i] = original[i];
+                continue;
+            }
+            visuals[i] = DrawBand(line, width, height, frame, repairedFrame, SourceAlignment.Center,
+                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: false);
+        }
+    }
+
+    private IEnumerable<LineVisual> BuildRows(double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame,
+        IReadOnlySet<int> leftOut, System.Drawing.Bitmap? repairedFrame, RealtimeCpuBackground.RepairCoverage? coverage)
+    {
         // Read out of the repair once, and only when a column is about to ask for a plate.
         var backdrop = new Lazy<CaptureBubbleBackdrop?>(() =>
             repairedFrame is null ? null : CaptureBubbleBackdrop.FromRepaired(repairedFrame, coverage));
@@ -1398,10 +1581,15 @@ public partial class RealtimeBlockWindow : Window
                     if (visual is { } drawn) yield return index == 0 ? drawn : drawn with { JoinsPrevious = true };
                 }
             }
-            else if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame,
-                         RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds),
-                         _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is { } visual)
-                yield return visual;
+            else
+            {
+                var alignment = RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
+                if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment,
+                        _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is not { } visual) continue;
+                yield return _fixedFontSize is not null && alignment != SourceAlignment.Left &&
+                    block.SourceLineBounds is { Count: > 1 }
+                    ? visual with { FixedGroup = block } : visual;
+            }
         }
     }
 

@@ -25,6 +25,38 @@ public class HorizontalRubyLineTests
     private static OcrTextBlock Line(string text, Rect bounds) =>
         new(text, bounds) { LayoutBounds = bounds };
 
+    [Theory]
+    [InlineData(27.9, 29.9, 2)]
+    [InlineData(24.9, 30.0, 2)]
+    [InlineData(20.0, 30.0, 1)]
+    [InlineData(null, 30.0, 1)]
+    [InlineData(20.0, null, 1)]
+    public void ComparableGlyphsSurviveEvenAboveAnOversizedDetectorBox(double? above, double? below, int count)
+    {
+        var first = Line("きみか", new Rect(280, 486, 82, 34)) with { LayoutGlyphHeight = above };
+        var second = Line("この子たちのトレーナー？", new Rect(271, 510, 304, 69)) with { LayoutGlyphHeight = below };
+        Assert.Equal(count, Kept(first, second).Count);
+    }
+
+    [Fact]
+    public void ExpandingTheWritingRetainsTheFullLineSourceIds()
+    {
+        var lines = new List<OcrTextBlock>
+        {
+            Line("なん", new Rect(72, 168, 16, 13)),
+            Line("何時に", new Rect(71, 181, 70, 32)),
+            Line("帰る？", new Rect(78, 197, 57, 32)),
+        };
+        var trace = new GroupingTrace();
+        OcrTextBlockGrouper.Group(lines, GroupingProfile.General, null, trace);
+        Assert.Equal(new[] { "b1", "b2" }, trace.Lines.SelectMany(l => l.SourceIds));
+        Assert.Equal(168, trace.Lines[0].Block.Bounds.Top);
+
+        var dialogue = new GroupingTrace();
+        OcrService.GroupRealtime(lines, 420, OverTranslate.Services.Realtime.ResolvedProfile.Subtitle, dialogue);
+        Assert.Equal(new[] { "b1", "b2" }, dialogue.Lines.SelectMany(l => l.SourceIds));
+    }
+
     private static List<string> Kept(params OcrTextBlock[] lines) =>
         HorizontalRubyLines.Drop([.. lines]).Select(line => line.Text).ToList();
 

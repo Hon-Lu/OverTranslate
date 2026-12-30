@@ -262,6 +262,24 @@ internal sealed class RealtimeRegionState
     private FrameFingerprint? _endsLastPoll;
     private int _endReadsLeft;
 
+    // The padded watch bands of a whole group can hide an edit inside a single short row.
+    // Budget one 32 x 8 grid per stacked row or up to two per single-line label.
+    private const int MaxRowGrids = 24;
+    private const int MaxLabels = MaxRowGrids / 2;
+    private const int LabelSettlePolls = 4;
+    private IReadOnlyList<Rectangle> _shortRows = NoBands;
+    private FrameFingerprint? _rowsRecorded;
+    private FrameFingerprint? _rowsInterrupted;
+    private FrameFingerprint? _rowsLastPoll;
+    private int _stableRowPolls;
+    private int _rowWait = 1;
+    private bool _readingRows;
+    // One owner per sampled label grid. A wide label owns two consecutive grids.
+    private List<int>? _labelOwners;
+    private bool[]? _editedGrids;
+    private bool _keepLabelGrids;
+    private (string Text, FrameFingerprint? Grids)[]? _previousLabels;
+
     /// <summary>
     /// How many reads the sentence-end zones may ask for after a reading was taken.
     /// </summary>
@@ -275,24 +293,25 @@ internal sealed class RealtimeRegionState
     /// </remarks>
     public const int EndReadsPerChange = 2;
 
-    // Which way this region's text runs, for the one decision in this type that turns with it.
     private readonly RealtimeTextOrientation _orientation;
 
-    internal DialogueReadingTracker Dialogue { get; } = new();
+    internal DialogueReadingTracker Dialogue { get; }
 
     /// <param name="orientation">
-    /// Which way this region's text runs. The only thing it decides here is which way the watch
-    /// bands are grown — see <see cref="BuildBands"/>. Horizontal by default so the many tests that
-    /// exercise the timing rules do not each have to answer a question they are not about.
+    /// Direction for <see cref="BuildBands"/> and for identifying horizontal rows.
     /// </param>
     /// <param name="clearAfterEmptyReads">
     /// 譯文保留: how many passes in a row must find nothing before the overlay is cleared —
     /// <see cref="EmptyPassesBeforeClearing"/> unless the block's mode says otherwise.
     /// </param>
+    /// <param name="layout">The grouping mode, independent of the region's polling timing.</param>
     public RealtimeRegionState(
         RealtimeTextOrientation orientation = RealtimeTextOrientation.Horizontal,
-        int clearAfterEmptyReads = EmptyPassesBeforeClearing)
+        int clearAfterEmptyReads = EmptyPassesBeforeClearing,
+        RealtimeBlockMode layout = RealtimeBlockMode.Auto)
     {
+        Dialogue = new DialogueReadingTracker(
+            orientation == RealtimeTextOrientation.Horizontal && layout != RealtimeBlockMode.Panel);
         _orientation = orientation;
         _clearAfterEmptyReads = Math.Max(1, clearAfterEmptyReads);
     }
@@ -374,6 +393,9 @@ internal sealed class RealtimeRegionState
     /// This is the identical-picture test the idle scan already trusts, and nothing less.
     /// </remarks>
     public bool SamePictureAsRead { get; private set; }
+
+    /// <summary>Whether an identical picture can stand in for a fresh reading at this size.</summary>
+    public bool CanReuseLastRead => SamePictureAsRead && !Dialogue.HasPendingShortRowChange;
 
     /// <summary>
     /// Whether this poll asks for a read because a sentence-end zone changed and settled — see
@@ -497,8 +519,27 @@ internal sealed class RealtimeRegionState
         // region is whatever rectangle the user drew around the text, so the same share of it does
         // not — see FrameFingerprint.DiffersLocally, which is the difference between noticing the
         // next line of dialogue and never noticing it.
-        bool Changed(FrameFingerprint? previous) =>
+        bool BandsChanged(FrameFingerprint? previous) =>
             IsWatchingText ? current.Differs(previous) : current.DiffersLocally(previous);
+
+        // Only look inside a group when the ordinary strips would miss the edit.
+        var bandsMoved = BandsChanged(_rendered);
+        var rows = !bandsMoved && _shortRows.Count > 0 ? capture(_shortRows) : null;
+        var (rowsMoved, rowsSettled) = rows?.RowEdit(
+            _rowsRecorded, _rowsLastPoll, _rowsInterrupted, _editedGrids) ?? default;
+        // A new edit between the two OCR passes breaks the pair. Even a return to the
+        // first pass's pixels must settle and start over with an independent reading.
+        if ((rowsMoved || bandsMoved) && Dialogue.ForgetShortRowChanges())
+        {
+            if (rowsMoved) _rowsInterrupted = rows;
+            else _rowsRecorded = null;
+        }
+        _stableRowPolls = rowsSettled ? _stableRowPolls + 1 : 0;
+        _rowsLastPoll = rows;
+        var retryRows = _readingRows;
+        _readingRows = false;
+        _keepLabelGrids = false;
+        bool Changed(FrameFingerprint? previous) => rowsMoved || BandsChanged(previous);
 
         // The sentence-end zones: whether anything was added after a line since it was recorded,
         // and whether that has stopped changing since the previous poll — see BuildEndZones.
@@ -512,12 +553,15 @@ internal sealed class RealtimeRegionState
         SamePictureAsRead = false;
         ReadForEnding = false;
         // A panel only confirms over a still picture, and only where something is pending — a box
-        // that moved, or a longer ending read once: while the pixels are changing its own
+        // that moved, or text awaiting confirmation. While the pixels are changing its own
         // settle-then-read rule already supplies the second reading, and jumping ahead of it would
         // change the panel's timing for every scroll.
         var confirms = dialogue ||
-            ((Dialogue.HasPendingPlacement || Dialogue.HasPendingEnding) && !Changed(_rendered));
-        if (confirms && Dialogue.TryTakeConfirmation())
+            ((Dialogue.HasPendingPlacement || Dialogue.HasPendingEnding || Dialogue.HasPendingShortRowChange)
+                && !bandsMoved);
+        // A label vote must not postpone a normal confirmation or replay an unconfirmed
+        // neighbour from LastRead. It still rules out reusing that reading below.
+        if (confirms && (!rowsMoved || _labelOwners is not null) && Dialogue.TryTakeConfirmation())
         {
             // The confirmation pass is asked for without looking at the picture, so whether it IS
             // the same picture has to be asked here. Without it, a page turned at exactly this
@@ -531,7 +575,7 @@ internal sealed class RealtimeRegionState
             return RealtimeReadReason.TextChanged;
         }
 
-        if (Changed(_rendered))
+        if (bandsMoved)
         {
             // Both modes: a panel's placement confirmations need the same fresh budget per change.
             Dialogue.ObservePixelChange();
@@ -541,7 +585,7 @@ internal sealed class RealtimeRegionState
             var cap = IsWatchingText
                 ? textSettlePolls ?? (dialogue ? 0 : MaxTextUnsettledPolls)
                 : MaxUnsettledPolls;
-            if (Changed(_pending) && _unsettledPolls < cap)
+            if (BandsChanged(_pending) && _unsettledPolls < cap)
             {
                 _pending = current;
                 _unsettledPolls++;
@@ -558,6 +602,25 @@ internal sealed class RealtimeRegionState
 
         _pending = current;
         _unsettledPolls = 0;
+
+        FrameFingerprint? full = null;
+        var rowsReady = _stableRowPolls >= _rowWait;
+        if (rowsReady && _labelOwners is not null)
+        {
+            // A restricted label read would also record the whole frame and its endings,
+            // losing a simultaneous change elsewhere. Leave their normal timers running.
+            // Check once when ready (or retrying a busy reader), then on the regular scans.
+            bool checkNow = _stableRowPolls == _rowWait || retryRows || _pollsSinceFullScan + 1 >= FullRescanPolls;
+            if (checkNow && !redraw && !endsMoved && CanReadLabels()) full = capture(null);
+            rowsReady = full is not null && full.IsIdenticalTo(_recognised)
+                && (ReferenceEquals(_recognised, _renderedFull) || !full.DiffersLocally(_renderedFull));
+        }
+        if (rowsReady)
+        {
+            _readingRows = true;
+            Dialogue.ObservePixelChange();
+            return RealtimeReadReason.TextChanged;
+        }
 
         // Something was added after a line and has stopped changing: the last glyph or full stop of
         // a sentence typed out after the read that caught it. Nothing else here can see it — it is
@@ -585,10 +648,10 @@ internal sealed class RealtimeRegionState
 
         // The text we know about is unchanged, but something may have appeared outside it, which no
         // view of the old lines can see.
-        if (++_pollsSinceFullScan < FullRescanPolls) return IdleScan(capture, null);
+        if (++_pollsSinceFullScan < FullRescanPolls) return IdleScan(capture, full);
 
         _pollsSinceFullScan = 0;
-        var full = capture(null);
+        full ??= capture(null);
         bool changed = full.DiffersLocally(_renderedFull);
         if (changed) Dialogue.ObservePixelChange();
         return changed ? RealtimeReadReason.Rescan : IdleScan(capture, full);
@@ -736,19 +799,31 @@ internal sealed class RealtimeRegionState
         Func<IReadOnlyList<Rectangle>, FrameFingerprint>? captureEnds = null)
     {
         _pollsSinceReading = 0;
+        bool labels = false;
         if (textBounds.Count > 0)
         {
             _emptyPasses = 0;
             _holdExpired = false;
             _watchBands = BuildBands(textBounds);
+            // Keep the sampling grid of a matched label layout. A one-pixel OCR box
+            // wobble can otherwise hide the reverse edit. Always recapture the pixels below.
+            if (_keepLabelGrids) labels = true;
+            else _shortRows = BuildShortRows(out labels);
             _endZones = endZones ?? NoBands;
         }
         else if (++_emptyPasses >= _clearAfterEmptyReads)
         {
             _watchBands = NoBands;
+            _shortRows = NoBands;
             _endZones = NoBands;
         }
 
+        if (!labels)
+        {
+            if (_labelOwners is not null) _shortRows = NoBands;
+            _labelOwners = null;
+            _editedGrids = null;
+        }
         _renderedFull = capture(null);
         _recognised = _renderedFull;
         _rendered = IsWatchingText ? capture(_watchBands) : _renderedFull;
@@ -757,12 +832,156 @@ internal sealed class RealtimeRegionState
         _pollsSinceFullScan = 0;
         RecordEnds(captureEnds);
         var text = string.Join('\n', lines.Select(line => line.Text));
+
+        // Remember only the preceding accepted word and its own grids per label.
+        // A neighbour can change independently before this word switches back.
+        if (!_keepLabelGrids || _labelOwners is null || lines.Count != RenderedLines.Count)
+            _previousLabels = null;
+        else if (text != RenderedText)
+        {
+            _previousLabels ??= new (string, FrameFingerprint?)[lines.Count];
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i].Text != RenderedLines[i].Text)
+                    _previousLabels[i] = (RenderedLines[i].Text, _rowsRecorded?.ForLabel(_labelOwners, i));
+        }
+        _keepLabelGrids = false;
+
         // A reading was taken, so the sentence-end zones may ask again — see EndReadsPerChange.
-        if (text != RenderedText) _endReadsLeft = EndReadsPerChange;
+        if (text != RenderedText)
+        {
+            _endReadsLeft = EndReadsPerChange;
+            _rowWait = 1;
+        }
+        // Repeated motion that reads as the same text (such as a blinking prompt) must
+        // settle longer each time, without permanently blinding the next real edit.
+        else if (_readingRows && !Dialogue.HasPendingShortRowChange)
+            _rowWait = Math.Min(IdleScanPolls, _rowWait * 2);
+        // A moving cursor can cross a short label. Require four still polls on this path.
+        if (labels) _rowWait = Math.Max(LabelSettlePolls, _rowWait);
+        _stableRowPolls = 0;
+        _readingRows = false;
+        _rowsInterrupted = null;
+        _rowsRecorded = _rowsLastPoll = _shortRows.Count > 0 ? capture(_shortRows) : null;
         RenderedLines = lines;
         RenderedText = text;
         RenderedConfidence = WeightedConfidence(lines);
         ClearFailure();
+    }
+
+    private IReadOnlyList<Rectangle> BuildShortRows(out bool labels)
+    {
+        // A small menu or chat can hide one changed word among several unchanged labels.
+        // Never let a label delay an eligible group of stacked rows.
+        labels = _orientation == RealtimeTextOrientation.Horizontal &&
+            LastRead.Count is >= 2 and <= MaxLabels && !LastRead.Any(Dialogue.WatchesShortRows);
+        _labelOwners = labels ? new List<int>(MaxRowGrids) : null;
+        List<Rectangle>? rows = null;
+        for (int index = 0; index < LastRead.Count; index++)
+        {
+            var block = LastRead[index];
+            if (labels)
+            {
+                if (block.Tilt is not null || block.SourceLineBounds is { Count: not 1 } ||
+                    block.Text.Count(char.IsLetter) < 2 ||
+                    block.Text.Count(c => !char.IsWhiteSpace(c)) >= TextSimilarity.MinLengthForTolerance) continue;
+            }
+            else if (!Dialogue.WatchesShortRows(block)) continue;
+
+            var lines = block.Lines;
+            if (!labels && (rows?.Count ?? 0) + lines.Count > MaxRowGrids) return NoBands;
+            rows ??= [];
+            foreach (var line in lines)
+            {
+                var box = Rectangle.FromLTRB(
+                    (int)Math.Floor(line.Left), (int)Math.Floor(line.Top),
+                    (int)Math.Ceiling(line.Right), (int)Math.Ceiling(line.Bottom));
+                // A single changed glyph can disappear in the average across a wide label.
+                // Compare its halves independently, with the same contrast and settling rules.
+                if (labels && box.Height > 0 && box.Width >= 4 * box.Height)
+                {
+                    int half = box.Width / 2;
+                    rows.Add(new Rectangle(box.Left, box.Top, half, box.Height));
+                    rows.Add(new Rectangle(box.Left + half, box.Top, box.Width - half, box.Height));
+                    _labelOwners?.Add(index);
+                }
+                else rows.Add(box);
+                _labelOwners?.Add(index);
+            }
+        }
+        _editedGrids = _labelOwners is null ? null : new bool[_labelOwners.Count];
+        return rows ?? NoBands;
+    }
+
+    // A restricted read fills the rest of the panel from LastRead. A rejected word
+    // or a pending box there must never count as an independent second observation.
+    private bool CanReadLabels()
+    {
+        if (Dialogue.NeedsConfirmation || LastRead.Count != RenderedLines.Count) return false;
+        for (int i = 0; i < LastRead.Count; i++)
+            if (LastRead[i].Text != RenderedLines[i].Text) return false;
+        return true;
+    }
+
+    // Only a supplemental label read is this narrow. It can replace the word at a
+    // changed position, never regroup the panel or rewrite an unchanged neighbour.
+    internal List<OcrTextBlock> LimitLabelRead(List<OcrTextBlock> next)
+    {
+        if (!_readingRows || _labelOwners is null || _editedGrids is null || LastRead.Count == 0) return next;
+        if (next.Count != LastRead.Count) return [.. LastRead];
+
+        int changed = 0;
+        for (int grid = 0; grid < _editedGrids.Length; grid++)
+            if (_editedGrids[grid]) changed |= 1 << _labelOwners[grid];
+
+        // A function key and its caption can swap OCR order. Require a unique match
+        // for every old box, and keep the order that is already on screen.
+        int used = 0;
+        var result = new List<OcrTextBlock>(LastRead);
+        for (int i = 0; i < LastRead.Count; i++)
+        {
+            var old = LastRead[i];
+            var a = old.Bounds;
+            int match = -1;
+            for (int j = 0; j < next.Count; j++)
+            {
+                var b = next[j].Bounds;
+                if (!a.Contains(b.Left + b.Width / 2, b.Top + b.Height / 2) &&
+                    !b.Contains(a.Left + a.Width / 2, a.Top + a.Height / 2)) continue;
+                if (match >= 0 || (used & (1 << j)) != 0) return [.. LastRead];
+                match = j;
+            }
+            if (match < 0) return [.. LastRead];
+            used |= 1 << match;
+            if ((changed & (1 << i)) == 0) continue;
+            var update = next[match];
+            if (old.Text != update.Text && PlausibleLabelEdit(i, old, update)) result[i] = update;
+        }
+        _keepLabelGrids = true;
+        return result;
+    }
+
+    private bool PlausibleLabelEdit(int index, OcrTextBlock old, OcrTextBlock update)
+    {
+        // Keep both directions below the normal merge's fuzzy matching threshold.
+        if (update.Tilt is not null || update.SourceLineBounds is { Count: not 1 } ||
+            old.Text.Trim().Length >= TextSimilarity.MinLengthForTolerance ||
+            update.Text.Trim().Length >= TextSimilarity.MinLengthForTolerance) return false;
+
+        // A pointer covering the first letters took a 1.00 reading to 0.86.
+        // A real change such as Online to Offline also lost 0.04.
+        if (old.Confidence is { } before && update.Confidence is { } after && after + 0.10 < before)
+            return false;
+
+        // Lost strokes can drop letters inside a box that is still just as wide.
+        // A genuinely shorter label (参加不可 to 参加可) also loses width.
+        if (update.Text.Length >= old.Text.Length || old.Bounds.Width - update.Bounds.Width > old.Bounds.Height / 5)
+            return true;
+        int found = 0;
+        foreach (char c in old.Text)
+            if (found < update.Text.Length && update.Text[found] == c) found++;
+        return found != update.Text.Length ||
+            (_previousLabels?[index] is { } previous && previous.Text == update.Text && _labelOwners is not null &&
+             _rowsLastPoll?.ForLabel(_labelOwners, index)?.IsIdenticalTo(previous.Grids) == true);
     }
 
     private void RecordEnds(Func<IReadOnlyList<Rectangle>, FrameFingerprint>? captureEnds)
@@ -847,6 +1066,8 @@ internal sealed class RealtimeRegionState
         _unsettledPolls = 0;
         RenderedLines = NoLines;
         LastRead = NoBlocks;
+        _keepLabelGrids = false;
+        _previousLabels = null;
         ReadingAgain = false;
         RenderedText = "";
         RenderedConfidence = 0;

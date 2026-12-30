@@ -686,7 +686,8 @@ public sealed class RealtimeTranslationSession
         RealtimeScrollFollow follow,
         CancellationToken token)
     {
-        var state = new RealtimeRegionState(region.Orientation, region.Profile.ClearAfterEmptyReads);
+        var state = new RealtimeRegionState(
+            region.Orientation, region.Profile.ClearAfterEmptyReads, region.Profile.Layout);
         var pump = new RegionTranslationPump(this, region, follow, sourceLanguage, targetLanguage, token);
 
         // Follow incoming frames using the last completed reading. An OCR
@@ -1156,8 +1157,10 @@ public sealed class RealtimeTranslationSession
         var otherSize = columnsAgain && !mangaModels
             ? Ocr.VerticalSecondLook.OtherSize(frame.Width, frame.Height, primarySize)
             : null;
+        // A short-row edit needs independent OCR even on a still frame. Reusing a
+        // single mistake here would count it twice and replace the words on screen.
         var confirmation = ChooseConfirmationRead(
-            columnsAgain, mangaModels, otherSize is not null, state.SamePictureAsRead);
+            columnsAgain, mangaModels, otherSize is not null, state.CanReuseLastRead);
         var readingAgain = confirmation == ConfirmationRead.OtherSize;
         var sameAsLastRead = confirmation == ConfirmationRead.ReuseLastRead;
         if (readingAgain) primarySize = otherSize!.Value;
@@ -1262,6 +1265,7 @@ public sealed class RealtimeTranslationSession
         // the older reading is still about what is on screen.
         if (readingAgain)
             recognized = Ocr.VerticalSecondLook.Merge([.. state.LastRead], recognized);
+        if (!redraw) recognized = state.LimitLabelRead(recognized);
         state.RememberRead(recognized);
 
         var ocrMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;

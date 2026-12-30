@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using OverTranslate.Layout;
 using OverTranslate.Models;
 using OverTranslate.Services;
+using OverTranslate.Services.Ocr;
 using OverTranslate.Services.Realtime;
 using OverTranslate.Views.Realtime;
 using Xunit;
@@ -77,6 +78,202 @@ public class RealtimeFixedFontSizeTests
         Assert.Equal(20, widened.FontSize);
         Assert.True(widened.TextWidth > 200 && widened.TextWidth <= 600, $"width {widened.TextWidth}");
         Assert.True(widened.TextHeight <= 100, $"height {widened.TextHeight}");
+    }
+
+    [Fact]
+    public void A_fixed_group_can_spend_half_an_em_to_clear_a_neighbour_but_not_cover_another() => OnSta(() =>
+    {
+        // Three rows in a narrow balloon. A translation taking six rows reaches into
+        // the line above. The next font size down is never an acceptable way out.
+        var rows = new[] { new Rect(167, 145, 68, 24), new Rect(167, 169, 68, 24), new Rect(167, 193, 68, 24) };
+        var group = new TranslatedBlock("line", "チームにも勝ったことがあるのに。", new Rect(167, 145, 68, 72), rows);
+        var above = new TranslatedBlock("title", "伝説の", new Rect(182, 74, 41, 24));
+        var side = new TranslatedBlock("side", "A", new Rect(243, 174, 18, 20));
+
+        static Rect Draw(params TranslatedBlock[] lines) => DrawFixedGroups("JA", lines)[0];
+
+        var alone = Draw(group);
+        var safe = Draw(group, above);
+        Assert.Equal(alone.Width + 12, safe.Width, 3);
+        Assert.True(safe.Height < alone.Height);
+        Assert.True(safe.Contains(group.Bounds));
+        Assert.False(safe.IntersectsWith(above.Bounds));
+        Assert.Equal(alone, Draw(group, above, side));
+        Assert.Equal(alone, Draw(group, above, side with { Hidden = true }));
+        // Even a source outside the trial can have a wide translation covering it.
+        Assert.Equal(alone, Draw(group, above, side with { Bounds = new Rect(269, 174, 18, 20), TranslatedText = "ABCDEFG" }));
+    });
+
+    [Fact]
+    public void Adjacent_fixed_groups_can_make_room_for_each_other_in_either_order() => OnSta(() =>
+    {
+        var question = new TranslatedBlock("question", "What time will you be back?", new Rect(57, 149, 56, 55),
+            [new Rect(57, 149, 56, 23), new Rect(62, 165, 46, 23), new Rect(67, 181, 36, 23)]);
+        var reply = new TranslatedBlock("reply", "I haven't decided yet. Maybe around sunset?", new Rect(56, 313, 58, 92),
+            [.. Enumerable.Range(0, 5).Select(i => new Rect(56, 313 + 17 * i, 58, 24))]);
+
+        var alone = DrawFixedGroups("EN", question)[0];
+        var answer = DrawFixedGroups("EN", reply)[0];
+        Assert.True(alone.IntersectsWith(answer));
+        var drawn = DrawFixedGroups("EN", question, reply);
+        Assert.False(drawn[0].IntersectsWith(drawn[1]));
+        Assert.True(drawn[0].Contains(question.Bounds));
+        Assert.True(drawn[1].Contains(reply.Bounds));
+        Assert.Equal(drawn, DrawFixedGroups("EN", reply, question).Reverse().ToArray());
+    });
+
+    [Fact]
+    public void A_narrow_fixed_group_can_clear_a_title_with_a_wider_last_wrap() => OnSta(() =>
+    {
+        // Four characters per row still take five rows, which reach the title.
+        // Six per row fit in three. A label beside the paragraph vetoes the extra width.
+        var group = new TranslatedBlock("line", new string('田', 18), new Rect(160, 176, 40, 48),
+            [new Rect(160, 176, 40, 24), new Rect(160, 200, 40, 24)]);
+        var title = new TranslatedBlock("title", "上", new Rect(168, 100, 24, 24));
+        var side = new TranslatedBlock("label", "左", new Rect(88, 188, 24, 24));
+
+        var alone = DrawFixedGroups("JA", group)[0];
+        var drawn = DrawFixedGroups("JA", group, title);
+        Assert.True(alone.IntersectsWith(drawn[1]));
+        Assert.False(drawn[0].IntersectsWith(drawn[1]));
+        Assert.True(drawn[0].Contains(group.Bounds));
+        Assert.Equal(alone.X + alone.Width / 2, drawn[0].X + drawn[0].Width / 2, 3);
+        Assert.Equal(drawn, DrawFixedGroups("JA", title, group).Reverse().ToArray());
+        Assert.Equal(alone, DrawFixedGroups("JA", group, title, side)[0]);
+    });
+
+    private static TranslatedBlock Paragraph(int x, int y, int width, int characters) =>
+        new("text", new string('田', characters), new Rect(x, y, width, 48),
+            [new Rect(x, y, width, 24), new Rect(x, y + 24, width, 24)]);
+
+    [Fact]
+    public void When_one_group_can_clear_both_the_other_keeps_its_width() => OnSta(() =>
+    {
+        var a = Paragraph(170, 126, 80, 15);
+        var b = Paragraph(170, 283, 80, 16);
+        var top = DrawFixedGroups("JA", a)[0];
+        var bottom = DrawFixedGroups("JA", b)[0];
+        Assert.True(top.IntersectsWith(bottom));
+
+        var drawn = DrawFixedGroups("JA", a, b);
+        Assert.False(drawn[0].IntersectsWith(drawn[1]));
+        Assert.True(drawn[0] == top || drawn[1] == bottom);
+        Assert.Equal(drawn, DrawFixedGroups("JA", b, a).Reverse().ToArray());
+    });
+
+    [Fact]
+    public void Adjacent_pairs_cannot_be_widened_through_each_other_or_depend_on_read_order() => OnSta(() =>
+    {
+        TranslatedBlock[] groups = [Paragraph(178, 126, 64, 8), Paragraph(186, 314, 48, 21),
+            Paragraph(276, 126, 48, 12), Paragraph(268, 272, 64, 19)];
+        var drawn = DrawFixedGroups("JA", groups);
+        Assert.Equal(drawn, DrawFixedGroups("JA", groups.Reverse().ToArray()).Reverse().ToArray());
+        for (int i = 0; i < groups.Length; i++)
+        {
+            if (drawn[i] == DrawFixedGroups("JA", groups[i])[0]) continue;
+            Assert.True(drawn[i].Contains(groups[i].Bounds));
+            for (int j = 0; j < groups.Length; j++)
+                if (i != j) Assert.False(drawn[i].IntersectsWith(drawn[j]));
+        }
+    });
+
+    [Fact]
+    public void A_hidden_row_can_extend_beyond_its_parent_box() => OnSta(() =>
+    {
+        var group = Paragraph(160, 176, 40, 18);
+        var title = new TranslatedBlock("title", "上", new Rect(168, 100, 24, 24));
+        var label = new TranslatedBlock("10", "10", new Rect(76, 188, 22, 24),
+            [new Rect(92, 188, 24, 24)]) { Hidden = true };
+        var wide = DrawFixedGroups("JA", group, title)[0];
+        Assert.False(wide.IntersectsWith(label.Bounds));
+        Assert.True(wide.IntersectsWith(label.SourceLineBounds![0]));
+        var guarded = DrawFixedGroups("JA", group, title, label);
+        Assert.Equal(2, guarded.Length);
+        Assert.Equal(DrawFixedGroups("JA", group)[0], guarded[0]);
+    });
+
+    [Fact]
+    public void A_repaired_background_must_not_pull_a_hidden_number_under_the_wider_patch() => OnSta(() =>
+    {
+        var group = Paragraph(160, 176, 40, 18);
+        var title = new TranslatedBlock("title", "上", new Rect(168, 100, 24, 24));
+        var number = new TranslatedBlock("10", "10", new Rect(80, 194, 18, 12)) { Hidden = true };
+        var drawn = DrawGroups("JA", [group, title, number], natural: true);
+        Assert.Equal(2, drawn.Length);
+    });
+
+    [Fact]
+    public void The_block_edge_left_alignment_and_automatic_font_size_are_respected() => OnSta(() =>
+    {
+        var group = Paragraph(160, 176, 40, 18);
+        var title = new TranslatedBlock("title", "上", new Rect(168, 100, 24, 24));
+        var alone = DrawFixedGroups("JA", group)[0];
+        Assert.Equal(alone, DrawGroups("JA", [group, title], width: 210)[0]);
+        Assert.Equal(DrawGroups("JA", [group], align: RealtimeTextAlign.Left)[0],
+            DrawGroups("JA", [group, title], align: RealtimeTextAlign.Left)[0]);
+        Assert.Equal(DrawGroups("JA", [group], size: null)[0],
+            DrawGroups("JA", [group, title], size: null)[0]);
+    });
+
+    [Fact]
+    public void Automatic_dialogue_keeps_group_geometry_through_translation_and_layout() => OnSta(() =>
+    {
+        using var image = new System.Drawing.Bitmap(460, 420);
+        using (var g = System.Drawing.Graphics.FromImage(image))
+        using (var pen = new System.Drawing.Pen(System.Drawing.Color.Black, 2))
+        {
+            g.Clear(System.Drawing.Color.White);
+            g.DrawEllipse(pen, 56, 119, 101, 198);
+        }
+        static OcrTextBlock Row(string t, Rect r) =>
+            new(t, r, Confidence: .98, LayoutScript: LayoutScriptDetection.For(t),
+                LayoutBounds: r, LayoutGlyphHeight: r.Height * .65);
+        var read = Assert.Single(OcrService.GroupRealtime([
+            Row("우리 오늘도", new Rect(71, 181, 70, 32)), Row("만날 수가", new Rect(78, 202, 57, 38)),
+            Row("있어?", new Rect(83, 228, 45, 30))], image.Height, ResolvedProfile.Standard,
+            edges: new PanelEdges(image)));
+        var group = RealtimeTranslationSession.ForOverlay(read, new string('田', 18), filter: false);
+        var title = new TranslatedBlock("title", "上", new Rect(94, 85, 24, 24));
+        Assert.Equal(RealtimeBlockMode.Subtitle, group.ReadAs);
+        Assert.Equal(3, group.SourceLineBounds!.Count);
+        var separate = DrawGroups("JA", [group], mode: RealtimeBlockMode.Auto, align: RealtimeTextAlign.Auto);
+        var drawn = DrawGroups("JA", [group, title], mode: RealtimeBlockMode.Auto, align: RealtimeTextAlign.Auto);
+        Assert.True(separate[0].IntersectsWith(drawn[1]));
+        Assert.True(drawn[0].Contains(group.Bounds));
+        Assert.False(drawn[0].IntersectsWith(drawn[1]));
+    });
+
+    private static Rect[] DrawFixedGroups(string target, params TranslatedBlock[] lines) =>
+        DrawGroups(target, lines);
+
+    private static Rect[] DrawGroups(string target, TranslatedBlock[] lines, int width = 600, double? size = 24,
+        RealtimeBlockMode mode = RealtimeBlockMode.Subtitle, RealtimeTextAlign align = RealtimeTextAlign.Center, bool natural = false)
+    {
+        System.Drawing.Bitmap? Background(System.Drawing.Rectangle bounds)
+        {
+            if (!natural) return null;
+            var frame = new System.Drawing.Bitmap(bounds.Width, bounds.Height);
+            using var g = System.Drawing.Graphics.FromImage(frame);
+            g.Clear(System.Drawing.Color.White);
+            return frame;
+        }
+
+        var window = new RealtimeBlockWindow(0, new System.Drawing.Rectangle(0, 0, width, 640),
+            Background, "KO", target, "#FFFFFF", "#000000", 70, naturalBackground: natural,
+            mode: mode, fixedFontSize: size, align: align);
+        try
+        {
+            window.SetLines(lines);
+            typeof(RealtimeBlockWindow).GetMethod("Rebuild", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(window, null);
+            return ((Canvas)window.FindName("TextCanvas")).Children.Cast<Border>().Select(box =>
+            {
+                var text = box.Child as TextBlock ?? Assert.IsType<TextBlock>(Assert.IsType<Viewbox>(box.Child).Child);
+                if (size is { } fixedSize) Assert.Equal(fixedSize, text.FontSize);
+                return new Rect(Canvas.GetLeft(box), Canvas.GetTop(box), box.Width, box.Height);
+            }).ToArray();
+        }
+        finally { window.Close(); }
     }
 
     [Fact]

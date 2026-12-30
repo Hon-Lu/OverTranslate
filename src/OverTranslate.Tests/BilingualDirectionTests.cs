@@ -12,6 +12,33 @@ namespace OverTranslate.Tests;
 /// </remarks>
 public class BilingualDirectionTests
 {
+    [Theory]
+    [InlineData("Are you ready?", "準備好了嗎？")]
+    [InlineData("もう帰ります。", "I am going home.")]
+    [InlineData("밖에 나갈래?", "出去走走嗎？")]
+    [InlineData("Wait for me!", "기다려 주세요!")]
+    public void DifferentCaptionScripts_RequireTwoDistinctWritingSystems(string first, string second)
+    {
+        Assert.True(BilingualDirection.DifferentCaptionScripts(first, second));
+        Assert.True(BilingualDirection.DifferentCaptionScripts(second, first));
+    }
+
+    [Theory]
+    [InlineData("你準備好了嗎？", "準備はいい？")]
+    [InlineData("Are you ready?", "Alice，準備好了嗎？")]
+    [InlineData("Did you see 東京?", "我剛剛看過。")]
+    [InlineData("手紙を書いた。", "もう帰ります。")]
+    [InlineData("안녕하세요.", "오늘은 東京에 가요.")]
+    [InlineData("No!", "來不及了！")]
+    [InlineData(" Alice. ", "我明白了。")]
+    [InlineData("NASA.", "我明白了。")]
+    [InlineData("Wait for me!", "Привет мир!")]
+    [InlineData("Wait for me!", "สวัสดี รอ一下好了。")]
+    [InlineData("Wait for me!", "歡迎回來 φίλε！")]
+    [InlineData("1234 + 5678.", "有幾個人？")]
+    public void SharedHanNamesAndOtherAlphabetsAreNotBilingualEvidence(string first, string second) =>
+        Assert.False(BilingualDirection.DifferentCaptionScripts(first, second));
+
     private const string Hant = "ZH-HANT";
     private const string Hans = "ZH-HANS";
     private const string English = "EN-US";
