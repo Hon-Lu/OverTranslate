@@ -67,6 +67,8 @@ foreach (var (flag, set) in new (string, Action<double>)[]
 
 if (args.Length > 0 && args[0] == "--panel-layout") return PanelLayoutProbe.Run(args[1..]);
 
+if (args.Length > 0 && args[0] == "--manga-miss") return MangaMissProbe.Run(args[1..]);
+
 if (args.Length > 0 && args[0] == "--session-equivalence")
     return SessionEquivalenceProbe.Run(args.Skip(1).ToArray());
 
