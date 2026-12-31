@@ -491,14 +491,27 @@
                             <StackPanel x:Name="NavPanel">
                                 <RadioButton x:Name="TranslationNav"
                                              Style="{StaticResource NavItem}"
+                                             HorizontalContentAlignment="Stretch"
                                              GroupName="ShellNav"
                                              Checked="Nav_Checked">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Path Style="{StaticResource DrawnMark}"
+                                    <DockPanel>
+                                        <Path DockPanel.Dock="Left"
+                                              Style="{StaticResource DrawnMark}"
                                               Data="{StaticResource TextTranslateMarkGeometry}"
                                               Width="24"/>
-                                        <TextBlock Text="{DynamicResource S.Shell.TextTranslate}" VerticalAlignment="Center"/>
-                                    </StackPanel>
+
+                                        <!-- As on the 快速工具 rows, and docked before the label for
+                                             the same reason. The weight is held because the chosen
+                                             item turns its own text semibold. -->
+                                        <TextBlock x:Name="TextTranslateHotkeyText"
+                                                   DockPanel.Dock="Right"
+                                                   FontWeight="Normal"
+                                                   Style="{StaticResource RailQuickToolHotkey}"/>
+
+                                        <TextBlock Text="{DynamicResource S.Shell.TextTranslate}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
                                 </RadioButton>
 
                                 <!-- Its own destination rather than a mode of 文字翻譯: nothing on

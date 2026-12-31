@@ -38,6 +38,7 @@ public class ShellWindowMarkupTests
     [Theory]
     [InlineData("CaptureBtn", "CaptureHotkeyText")]
     [InlineData("QuickLookupBtn", "QuickLookupHotkeyText")]
+    [InlineData("TranslationNav", "TextTranslateHotkeyText")]
     public void A_quick_tool_trims_its_name_rather_than_its_shortcut(string row, string hotkey)
     {
         var children = Row(row).Elements().Single().Elements().ToList();

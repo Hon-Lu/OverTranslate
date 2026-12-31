@@ -2845,6 +2845,8 @@
     <!--  recolours both.                            -->
     <!-- ═══════════════════════════════════════════ -->
     <Style x:Key="NavItem" TargetType="RadioButton">
+        <!-- Stretch on an item that has something to put at its right edge. -->
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
         <Setter Property="FontFamily"  Value="{DynamicResource AppFont}"/>
         <Setter Property="FontSize"    Value="{StaticResource AppFontSize}"/>
         <Setter Property="Foreground"  Value="{DynamicResource AppTextPrimary}"/>
@@ -2860,7 +2862,7 @@
                             Padding="12,0"
                             Height="40">
                         <ContentPresenter VerticalAlignment="Center"
-                                          HorizontalAlignment="Left"/>
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

@@ -298,6 +298,7 @@ public partial class ShellWindow : Window
 
         CaptureHotkeyText.Text = Hint(HotkeyAction.Capture, settings.HotkeyDisplay);
         QuickLookupHotkeyText.Text = Hint(HotkeyAction.QuickLookup, settings.QuickLookupHotkeyDisplay);
+        TextTranslateHotkeyText.Text = Hint(HotkeyAction.TextTranslate, settings.TextTranslateHotkeyDisplay);
     }
 
     /// <summary>

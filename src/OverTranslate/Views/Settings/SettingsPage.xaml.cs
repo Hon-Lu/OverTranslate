@@ -56,9 +56,8 @@ public partial class SettingsPage : UserControl
     /// — the one place that decides which of two shortcuts sharing a combination stays on.
     /// </param>
     /// <param name="AdvertisedInShell">
-    /// Whether the shell's nav rail prints this combination beside a 快速工具 row, and so has to be
-    /// told when it changes. True for the two shortcuts those rows name; false for the rest, which
-    /// the interface names nowhere.
+    /// Whether the shell's nav rail prints this combination, beside a 快速工具 row or 文字翻譯, and
+    /// so has to be told when it changes. False for the rest, which the interface names nowhere.
     /// </param>
     /// <remarks>
     /// There is no record button in the record because there is none on the page: the box is
@@ -206,7 +205,7 @@ public partial class SettingsPage : UserControl
                 s => s.TextTranslateHotkeyDisplay,
                 s => HotkeyBindings.TriggerFor(s, HotkeyAction.TextTranslate),
                 ApplyTextTranslateTrigger,
-                AdvertisedInShell: false,
+                AdvertisedInShell: true,
                 TextTranslateHotkeyClearBtn,
                 s => s.TextTranslateHotkeyEnabled,
                 (s, on) => s.TextTranslateHotkeyEnabled = on),
@@ -1458,7 +1457,7 @@ public partial class SettingsPage : UserControl
         if (System.Windows.Application.Current.MainWindow is MainWindow main)
             main.ReRegisterHotkey();
 
-        // The nav rail advertises these beside 截圖翻譯 and 取詞翻譯 and is on screen right now, so it
+        // The nav rail advertises these beside 截圖翻譯, 取詞翻譯 and 文字翻譯 and is on screen right now, so it
         // has to be told; nothing else re-reads them until the shell is next shown or activated. The
         // other shortcuts are advertised nowhere, so there is nothing to refresh.
         if (field.AdvertisedInShell && Window.GetWindow(this) is Shell.ShellWindow shell)
