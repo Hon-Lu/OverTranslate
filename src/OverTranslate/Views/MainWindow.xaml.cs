@@ -64,7 +64,6 @@ public partial class MainWindow : Window
     private CaptureCopyKeyHook? _copyKey; // Ctrl+C 複製截圖, for the capture's whole life; see SyncCaptureCopyKey
     private readonly PendingCaptureCopy _pendingCopy = new(); // a Ctrl+C taken before the toolbar was up
     private CancellationTokenSource? _sessionCts; // cancelled on teardown so abandoned work stops
-    private EventHandler? _overlayClosedHandler; // tracked so we can detach before re-translate
     // Recognition and translation are not owned here — see AppServices. This window is one of two
     // callers, not the holder, and the call sites below name AppServices directly so that reading
     // any one of them shows where the engine comes from.
@@ -872,7 +871,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        Bitmap screenshot;
+        Bitmap? screenshot = null;
         System.Drawing.Rectangle screenBounds;
         try
         {
@@ -885,6 +884,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            // The capture window takes ownership only after the screen copy succeeds.
+            screenshot?.Dispose();
             _pins.SetCapturing(false);
             Log.Error(ex, "Screen capture failed — aborting selection");
             return;
@@ -902,34 +903,13 @@ public partial class MainWindow : Window
             Log.Info("Capture session starting, origin={Origin}, bounds={Bounds}", origin, screenBounds);
             var captureWindow = new ScreenCaptureWindow(screenshot, screenBounds);
             _captureWindow = captureWindow;
-            captureWindow.Closed += (_, _) => _pins.SetCapturing(false);
-
-            // The box stays adjustable until translation starts, so the toolbar anchored to it has to
-            // keep up. Only the toolbar: the overlay carries no bubbles yet at this stage, and the
-            // crop is re-read from the window at translate time.
-            captureWindow.SelectionAdjusted += (_, selection) =>
+            captureWindow.Closed += (sender, _) =>
             {
-                _lastSelPhysLeft   = selection.Left;
-                _lastSelPhysTop    = selection.Top;
-                _lastSelPhysWidth  = selection.Width;
-                _lastSelPhysHeight = selection.Height;
-                _toolbarWindow?.FollowSelection(selection);
-                // OCR geometry belongs to the old crop until the user recognises this one.
-                _lastOcrBlocks = [];
-                _ocrReuse.Clear();
-                _overlayWindow?.ShowOcrDebug([], selection.Left, selection.Top);
-
-                // The marks stay where they were drawn; what moves is the window onto them. See
-                // OverlayWindow.SetAnnotationBounds for why that is the way round it is.
-                _overlayWindow?.SetAnnotationBounds(
-                    selection.Left, selection.Top, selection.Width, selection.Height);
-
-                // 標記 cannot be on while the box is being dragged — it takes the box away for
-                // exactly that reason — but the toolbar this hangs from moves with the box, and a
-                // panel that stayed put would be pointing at nothing.
-                PlaceAnnotationPanel();
+                if (_captureWindow is null || ReferenceEquals(sender, _captureWindow))
+                    _pins.SetCapturing(false);
             };
 
+            captureWindow.SelectionAdjusted += OnSelectionAdjusted;
             captureWindow.Show();
 
             // Diagnostic: where the dim window physically landed and at what scale, versus the
@@ -945,7 +925,11 @@ public partial class MainWindow : Window
             // orphaned instance would break Esc across the entire desktop, which is far worse
             // than the stuck overlay it exists to prevent.
             DisposeSessionHooks();
-            _escapeHook = GlobalEscapeHook.Install(() => CloseAll("esc hook"));
+            _escapeHook = GlobalEscapeHook.Install(() =>
+            {
+                // The hook posts to the dispatcher. A toggle can replace this capture first.
+                if (ReferenceEquals(captureWindow, _captureWindow)) CloseAll("esc hook");
+            });
 
             // With Esc and for the same reason (r2): up before the box is, so a Ctrl+C the moment
             // the mouse comes up is already ours. Whether it takes a given press is the box's say.
@@ -959,6 +943,7 @@ public partial class MainWindow : Window
             _sessionCts = new CancellationTokenSource();
 
             bool selected = await captureWindow.WaitForSelectionAsync();
+            if (!ReferenceEquals(captureWindow, _captureWindow)) return;
             if (!selected || !captureWindow.HasSelection)
             {
                 // Also reached when the capture window cancelled itself (its own Esc fallback),
@@ -989,6 +974,34 @@ public partial class MainWindow : Window
             _pins.SetCapturing(false);
             screenshot.Dispose();
         }
+    }
+
+    // Follow the adjustable box until translation starts. The crop is read at translate time.
+    private void OnSelectionAdjusted(object? sender, System.Windows.Rect selection)
+    {
+        if (sender is not ScreenCaptureWindow || !ReferenceEquals(sender, _captureWindow)) return;
+        // The window can be the same across several crops. An old answer belongs to
+        // the box it was asked for, even when the next drag returns to those pixels.
+        _selectionSessionId++;
+        _lastSelPhysLeft   = selection.Left;
+        _lastSelPhysTop    = selection.Top;
+        _lastSelPhysWidth  = selection.Width;
+        _lastSelPhysHeight = selection.Height;
+        _toolbarWindow?.FollowSelection(selection);
+        // OCR geometry belongs to the old crop until the user recognises this one.
+        _lastOcrBlocks = [];
+        _ocrReuse.Clear();
+        _overlayWindow?.ShowOcrDebug([], selection.Left, selection.Top);
+
+        // The marks stay where they were drawn; what moves is the window onto them. See
+        // OverlayWindow.SetAnnotationBounds for why that is the way round it is.
+        _overlayWindow?.SetAnnotationBounds(
+            selection.Left, selection.Top, selection.Width, selection.Height);
+
+        // 標記 cannot be on while the box is being dragged — it takes the box away for
+        // exactly that reason — but the toolbar this hangs from moves with the box, and a
+        // panel that stayed put would be pointing at nothing.
+        PlaceAnnotationPanel();
     }
 
     private void EnterOverlayState(
@@ -1045,7 +1058,10 @@ public partial class MainWindow : Window
         toolbar.CopyTextRequested       += OnCopyTextRequested;
         toolbar.CopyScreenshotRequested += OnCopyScreenshotRequested;
         toolbar.PinScreenshotRequested  += OnPinScreenshotRequested;
-        toolbar.CloseAllRequested       += (_, _) => CloseAll("toolbar close");
+        toolbar.CloseAllRequested += (sender, _) =>
+        {
+            if (ReferenceEquals(sender, _toolbarWindow)) CloseAll("toolbar close");
+        };
         toolbar.BubblesVisibilityChanged += (_, visible) => _overlayWindow?.SetBubblesVisible(visible);
         toolbar.FilterNumbersChanged    += (_, _) => ApplyCaptureFilter();
         toolbar.SpeakToggleRequested    += OnSpeakToggleRequested;
@@ -1102,7 +1118,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        _overlayWindow = new OverlayWindow(
+        var overlay = new OverlayWindow(
             blocks,
             ocrBlocks,
             selPhysLeft,
@@ -1113,46 +1129,43 @@ public partial class MainWindow : Window
             targetLang,
             verticalText,
             backdrop);
+        AttachOverlay(overlay);
+        overlay.Show();
+    }
+
+    private void AttachOverlay(OverlayWindow overlay)
+    {
+        _overlayWindow = overlay;
         if (_captureWindow != null)
-            _overlayWindow.Owner = _captureWindow;
-        // This runs when the overlay closes on its own (Esc via the keyboard hook). Same fault
-        // tolerance as CloseAll: a throwing toolbar Close() must not strand the capture window's
-        // full-screen dim layer, which is the one window the user cannot get rid of.
-        _overlayClosedHandler = (_, _) =>
+            overlay.Owner = _captureWindow;
+        overlay.Closed += OnOverlayClosed;
+        overlay.AnnotationsChanged += (sender, _) =>
         {
-            _selectionSessionId++;
-            DisposeSessionHooks();
-            CancelSession();
-            CloseAnnotationPanel();
-            CloseWindow(_toolbarWindow, w => w.Close(), nameof(ToolbarWindow));
-            _toolbarWindow = null;
-            SyncCaptureToolbarHotkeys();
-            CloseWindow(_captureWindow, w => w.Close(), nameof(ScreenCaptureWindow));
-            _captureWindow = null;
-            _overlayWindow = null;
-            RestoreShellAfterCapture();
+            if (sender is OverlayWindow owner && ReferenceEquals(owner, _overlayWindow))
+                _annotationPanel?.SetHistoryState(owner.CanUndoAnnotation, owner.CanRedoAnnotation);
         };
-        _overlayWindow.Closed += _overlayClosedHandler;
-        _overlayWindow.AnnotationsChanged += (_, _) =>
-            _annotationPanel?.SetHistoryState(
-                _overlayWindow?.CanUndoAnnotation == true, _overlayWindow?.CanRedoAnnotation == true);
 
         // The marks are drawn by the overlay and shown by the capture window — see
         // OverlayWindow.InkLayer for why they are not shown where they are drawn.
-        _overlayWindow.InkLayerChanged += (_, _) =>
+        overlay.InkLayerChanged += (sender, _) =>
         {
-            if (_overlayWindow is { } overlay)
-                _captureWindow?.ShowOverlayContent(overlay.CaptureHostedLayers);
+            if (sender is OverlayWindow owner && ReferenceEquals(owner, _overlayWindow))
+                _captureWindow?.ShowOverlayContent(owner.CaptureHostedLayers);
         };
+    }
 
-        _overlayWindow.Show();
+    private void OnOverlayClosed(object? sender, EventArgs e)
+    {
+        if (sender is not OverlayWindow || !ReferenceEquals(sender, _overlayWindow)) return;
+        CloseAll("overlay closed", overlayAlreadyClosed: true);
     }
 
     private async void OnTranslateRequested(object? sender, TranslateRequest req)
     {
-        var requestToolbar = sender as ToolbarWindow;
+        if (sender is not ToolbarWindow requestToolbar || !ReferenceEquals(sender, _toolbarWindow)) return;
         var requestCaptureWindow = _captureWindow;
         var requestSessionId = _selectionSessionId;
+        bool StillCurrent() => IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow);
         // Captured now: _sessionCts is replaced by the next capture, and this request must keep
         // observing the token belonging to the session it was started for.
         var cancellationToken = _sessionCts?.Token ?? CancellationToken.None;
@@ -1231,9 +1244,9 @@ public partial class MainWindow : Window
                 req.SourceLang,
                 req.IsVerticalText,
                 req.LayoutMode,
-                () => IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow),
+                StillCurrent,
                 cancellationToken);
-            if (recognition is not (var recognizedBlocks, var ocrReused))
+            if (recognition is not (var recognizedBlocks, var ocrReused) || !StillCurrent())
                 return;
             ocrMs = ElapsedMs(stage);
 
@@ -1342,7 +1355,7 @@ public partial class MainWindow : Window
             }
 
             var translated = await translation;
-            if (!IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (!StillCurrent())
                 return;
             translateMs = ElapsedMs(stage);
 
@@ -1405,7 +1418,7 @@ public partial class MainWindow : Window
         catch (InvalidOperationException ex) when (ex.Message.Contains("sequence contains no elements", StringComparison.OrdinalIgnoreCase))
         {
             Log.Debug(ex, "OCR produced no text blocks");
-            if (!IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (!StillCurrent())
                 return;
 
             requestToolbar?.SetTranslationState(false);
@@ -1420,7 +1433,7 @@ public partial class MainWindow : Window
             Log.Error(ex, "Translate request failed after {Elapsed} ms (src={Src}, tgt={Tgt}, selection={Sel}, " +
                           "ocr {Ocr} ms, translate {Translate} ms)",
                 ElapsedMs(started), req.SourceLang, req.TargetLang, selRect, ocrMs, translateMs);
-            if (!IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (!StillCurrent())
                 return;
 
             // On failure, restore old bubbles so the overlay isn't left blank
@@ -1443,7 +1456,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (StillCurrent())
             {
                 _overlayWindow?.RestoreIdle(_lastColoredBlocks.Count > 0);
 
@@ -1715,9 +1728,10 @@ public partial class MainWindow : Window
 
     private async void OnCopyTextRequested(object? sender, CopyTextRequest req)
     {
-        var requestToolbar = sender as ToolbarWindow;
+        if (sender is not ToolbarWindow requestToolbar || !ReferenceEquals(sender, _toolbarWindow)) return;
         var requestCaptureWindow = _captureWindow;
         var requestSessionId = _selectionSessionId;
+        bool StillCurrent() => IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow);
         var cancellationToken = _sessionCts?.Token ?? CancellationToken.None;
         var selRect = CurrentSelectionRect();
 
@@ -1771,9 +1785,9 @@ public partial class MainWindow : Window
                 req.SourceLang,
                 req.IsVerticalText,
                 req.LayoutMode,
-                () => IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow),
+                StillCurrent,
                 cancellationToken);
-            if (recognition is not (var recognizedBlocks, _))
+            if (recognition is not (var recognizedBlocks, _) || !StillCurrent())
                 return;
 
             _lastOcrBlocks = recognizedBlocks;
@@ -1797,7 +1811,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Error(ex, "Copy text request failed (src={Src}, selection={Sel})", req.SourceLang, selRect);
-            if (!IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (!StillCurrent())
                 return;
 
             ShowNotice(
@@ -1806,7 +1820,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (IsCurrentSelectionSession(requestSessionId, requestToolbar, requestCaptureWindow))
+            if (StillCurrent())
             {
                 _overlayWindow?.RestoreIdle(_lastColoredBlocks.Count > 0);
                 if (frameLockedByThisCopy) requestCaptureWindow?.RestoreSelectionEditing();
@@ -1999,7 +2013,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Warn(ex, "Toolbar text-to-speech failed");
-            ShowNotice(LocalizationService.Get("S.Main.SpeakFailedTitle"), TtsService.FailureText(ex, lang));
+            if (ReferenceEquals(toolbar, _toolbarWindow))
+                ShowNotice(LocalizationService.Get("S.Main.SpeakFailedTitle"), TtsService.FailureText(ex, lang));
         }
     }
 
@@ -2030,26 +2045,30 @@ public partial class MainWindow : Window
     /// several possible causes — Esc, a second press of the key or the button, an exception — and
     /// without this they all read the same.
     /// </param>
-    private void CloseAll(string reason)
+    /// <param name="overlayAlreadyClosed">The overlay's own Closed event must not close it again.</param>
+    private void CloseAll(string reason, bool overlayAlreadyClosed = false)
     {
         // Paired with "Capture session starting": between them they show whether a session the user
         // reports as stuck ever actually ended.
         Log.Info("Tearing down capture session, reason={Reason} (overlay={Overlay}, toolbar={Toolbar}, capture={Capture})",
             reason, _overlayWindow != null, _toolbarWindow != null, _captureWindow != null);
+        // Retire the selection before cancellation can run a continuation or a Close can fail.
+        // The tray window lives on. It needs neither the repaired pixels nor the previous
+        // translation once the session ends. Replace the lists, as a request may still read them.
         _selectionSessionId++;
-        DisposeSessionHooks();
-        CancelSession();
+        PutCaptureResult(CaptureResult.Empty(""));
+        _captureTranslating = false;
         _ocrReuse.Clear();
         _lastCaptureReader = null;
         _reframe.Clear();
 
+        if (_overlayWindow != null) _overlayWindow.Closed -= OnOverlayClosed;
+        DisposeSessionHooks();
+        CancelSession();
+
         // A voice reading a selection that is no longer on screen has nothing left to be about, and
         // nothing would be left to stop it: the button that does is going with the toolbar.
-        _tts.Stop();
-
-        // Detach handler before closing so we drive the teardown order ourselves
-        if (_overlayWindow != null && _overlayClosedHandler != null)
-            _overlayWindow.Closed -= _overlayClosedHandler;
+        if (System.Windows.Application.Current != null) _tts.Stop();
 
         // Each window is torn down independently: the capture window paints a full-screen dim layer
         // that is click-through once processing starts, so if an earlier Close() threw we must still
@@ -2060,15 +2079,17 @@ public partial class MainWindow : Window
         // on the one teardown path that must never leave a window behind.
         CloseAnnotationPanel();
 
-        CloseWindow(_overlayWindow, w => w.CloseOverlay(), nameof(OverlayWindow));
+        if (!overlayAlreadyClosed)
+            CloseWindow(_overlayWindow, w => w.CloseOverlay(), nameof(OverlayWindow));
         _overlayWindow = null;
 
         CloseWindow(_toolbarWindow, w => w.Close(), nameof(ToolbarWindow));
         _toolbarWindow = null;
         SyncCaptureToolbarHotkeys();
 
-        CloseWindow(_captureWindow, w => w.Close(), nameof(ScreenCaptureWindow));
+        var capture = _captureWindow;
         _captureWindow = null;
+        CloseWindow(capture, w => w.Close(), nameof(ScreenCaptureWindow));
 
         // Last, so a shell hidden for this capture comes back only once the screen is clear of the
         // dim layer and overlay it would otherwise be raised behind.
@@ -2320,8 +2341,13 @@ public partial class MainWindow : Window
     // throw. Letting it be collected is the safe trade for an object this small.
     private void CancelSession()
     {
-        _sessionCts?.Cancel();
+        var session = _sessionCts;
         _sessionCts = null;
+        try { session?.Cancel(); }
+        catch (AggregateException ex)
+        {
+            Log.Error(ex, "Capture cancellation callback failed during teardown");
+        }
     }
 
     private static void CloseWindow<T>(T? window, Action<T> close, string name) where T : Window

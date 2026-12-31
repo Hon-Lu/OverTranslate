@@ -102,6 +102,11 @@ public partial class ScreenCaptureWindow : Window
             CroppedBitmap?.Dispose();
             CroppedBitmap = null;
             _screenshot.Dispose();
+
+            // A cancelled request can keep this window alive until the recogniser returns.
+            // The displayed picture is an independent WPF copy of the virtual desktop.
+            ScreenshotImage.Source = null;
+            OverlayContentHost.Children.Clear();
         };
     }
 
