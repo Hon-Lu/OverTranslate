@@ -1,7 +1,7 @@
 <UserControl x:Class="OverTranslate.Views.Settings.JapaneseModelRow"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ctl="clr-namespace:OverTranslate.Controls"
+             xmlns:local="clr-namespace:OverTranslate.Views.Settings"
              FontFamily="{DynamicResource AppFont}" Foreground="{DynamicResource AppTextPrimary}">
     <Border CornerRadius="7" Background="{DynamicResource AppCardBg}" BorderThickness="1"
             BorderBrush="{DynamicResource MangaCardChipBorder}">
@@ -36,15 +36,13 @@
                     </WrapPanel>
                     <TextBlock x:Name="Description" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"
                                Foreground="{DynamicResource AppTextSecondary}"/>
-                    <Grid x:Name="DeviceRow" Margin="0,4,0,-4" Grid.IsSharedSizeScope="True"
+                    <Grid x:Name="DeviceRow" Margin="0,4,0,-4"
                           HorizontalAlignment="Left" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <ctl:SegmentedSwitch x:Name="DeviceSwitch"
-                                             AutomationProperties.Name="{DynamicResource S.Settings.MangaModelsDevice}"
-                                             SelectionChanged="DeviceSwitch_SelectionChanged"/>
+                        <local:MangaDevicePicker x:Name="DevicePicker" SelectionChanged="DevicePicker_SelectionChanged"/>
                         <Border x:Name="DeviceInfo" Grid.Column="1" Width="22" Background="Transparent"
                                 ToolTipService.InitialShowDelay="200" Focusable="True">
                             <Path Data="{StaticResource InfoMarkGeometry}" StrokeThickness="1.15"
