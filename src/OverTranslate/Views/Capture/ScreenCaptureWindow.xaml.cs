@@ -20,6 +20,11 @@ public partial class ScreenCaptureWindow : Window
     private const int HTTRANSPARENT = -1;
     private static readonly Uri CrosshairCursorUri = new("pack://application:,,,/Resources/Cursors/capture_crosshair.cur", UriKind.Absolute);
 
+    // Windows may still be displaying this cursor when a window closes. Borrow one per UI
+    // thread instead of destroying a possibly active cursor or loading one on every restore.
+    [ThreadStatic]
+    private static System.Windows.Input.Cursor? _crosshair;
+
     /// <summary>Corner radius of the frame, and of the hole cut for it in the dim layer.</summary>
     private const double FrameCorner = 3;
 
@@ -32,6 +37,7 @@ public partial class ScreenCaptureWindow : Window
 
     private HwndSource? _hwndSource;
     private bool _inBackgroundMode;
+    private bool _closed;
     private bool _cloaked;
 
     private readonly Bitmap _screenshot;
@@ -99,6 +105,9 @@ public partial class ScreenCaptureWindow : Window
 
         Closed += (_, _) =>
         {
+            // The waiter can resume synchronously and try to restore the selection.
+            _closed = true;
+            Cursor = null;
             _selectionTcs.TrySetResult(false);
             CroppedBitmap?.Dispose();
             CroppedBitmap = null;
@@ -377,7 +386,7 @@ public partial class ScreenCaptureWindow : Window
     /// </summary>
     public void RestoreSelectionEditing()
     {
-        if (!_processingStarted) return;
+        if (_closed || !_processingStarted) return;
 
         _processingStarted = false;
         _inBackgroundMode = false;
@@ -428,11 +437,20 @@ public partial class ScreenCaptureWindow : Window
 
     private static System.Windows.Input.Cursor LoadCrosshairCursor()
     {
-        var streamInfo = System.Windows.Application.GetResourceStream(CrosshairCursorUri);
-        if (streamInfo?.Stream == null)
-            return System.Windows.Input.Cursors.Cross;
+        if (_crosshair != null) return _crosshair;
 
-        return new System.Windows.Input.Cursor(streamInfo.Stream);
+        try
+        {
+            using var stream = System.Windows.Application.GetResourceStream(CrosshairCursorUri)?.Stream;
+            if (stream != null) return _crosshair = new System.Windows.Input.Cursor(stream);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or ArgumentException or UnauthorizedAccessException
+                                       or System.ComponentModel.Win32Exception)
+        {
+            // A missing or invalid resource need not prevent selection. Retry on the next request.
+        }
+
+        return System.Windows.Input.Cursors.Cross;
     }
 
     private void DrawRect(WPoint p1, WPoint p2)
