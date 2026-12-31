@@ -199,6 +199,18 @@ public partial class SettingsPage : UserControl
                 s => s.QuickTranslateHotkeyEnabled,
                 (s, on) => s.QuickTranslateHotkeyEnabled = on),
             new HotkeyField(
+                HotkeyAction.TextTranslate,
+                "S.Shell.TextTranslate",
+                TextTranslateHotkeyBox,
+                TextTranslateElevatedNote,
+                s => s.TextTranslateHotkeyDisplay,
+                s => HotkeyBindings.TriggerFor(s, HotkeyAction.TextTranslate),
+                ApplyTextTranslateTrigger,
+                AdvertisedInShell: false,
+                TextTranslateHotkeyClearBtn,
+                s => s.TextTranslateHotkeyEnabled,
+                (s, on) => s.TextTranslateHotkeyEnabled = on),
+            new HotkeyField(
                 HotkeyAction.TranslationWindow,
                 "S.Settings.WindowHotkey",
                 WindowHotkeyBox,
@@ -1482,6 +1494,22 @@ public partial class SettingsPage : UserControl
         else if (trigger.Kind == ShortcutInputKind.Gamepad)
         {
             s.TranslationWindowHotkeyGamepadButton = trigger.GamepadButton;
+        }
+    }
+
+    private static void ApplyTextTranslateTrigger(AppSettings s, ShortcutTrigger trigger, string display)
+    {
+        s.TextTranslateHotkeyInputKind = trigger.Kind;
+        s.TextTranslateHotkeyDisplay = display;
+        if (trigger.Kind == ShortcutInputKind.Keyboard)
+        {
+            s.TextTranslateHotkeyModifiers = trigger.Modifiers;
+            s.TextTranslateHotkeyVirtualKey = trigger.VirtualKey;
+            s.TextTranslateHotkeyGamepadButton = GamepadShortcutButton.None;
+        }
+        else if (trigger.Kind == ShortcutInputKind.Gamepad)
+        {
+            s.TextTranslateHotkeyGamepadButton = trigger.GamepadButton;
         }
     }
 

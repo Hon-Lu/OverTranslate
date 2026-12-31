@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private TrayMenuWindow? _trayMenu;
     private GlobalHotkey? _hotkey;
     private GlobalHotkey? _windowHotkey;
+    private GlobalHotkey? _textTranslateHotkey;
     private GlobalHotkey? _realtimePauseHotkey;
     private GlobalHotkey? _quickLookupHotkey;
     private GlobalHotkey? _quickTranslateHotkey;
@@ -222,6 +223,9 @@ public partial class MainWindow : Window
         _windowHotkey = new GlobalHotkey(GlobalHotkey.TranslationWindowId);
         _windowHotkey.HotkeyPressed += OnTranslationWindowHotkeyPressed;
 
+        _textTranslateHotkey = new GlobalHotkey(GlobalHotkey.TextTranslateId);
+        _textTranslateHotkey.HotkeyPressed += OnTextTranslateHotkeyPressed;
+
         _realtimePauseHotkey = new GlobalHotkey(GlobalHotkey.RealtimePauseId);
         _realtimePauseHotkey.HotkeyPressed += OnRealtimePauseHotkeyPressed;
 
@@ -250,6 +254,7 @@ public partial class MainWindow : Window
         {
             [HotkeyAction.Capture] = _hotkey,
             [HotkeyAction.TranslationWindow] = _windowHotkey,
+            [HotkeyAction.TextTranslate] = _textTranslateHotkey,
             [HotkeyAction.RealtimePause] = _realtimePauseHotkey,
             [HotkeyAction.QuickLookup] = _quickLookupHotkey,
             [HotkeyAction.QuickTranslate] = _quickTranslateHotkey,
@@ -436,6 +441,9 @@ public partial class MainWindow : Window
             case HotkeyAction.TranslationWindow:
                 OnTranslationWindowHotkeyPressed(this, EventArgs.Empty);
                 break;
+            case HotkeyAction.TextTranslate:
+                OnTextTranslateHotkeyPressed(this, EventArgs.Empty);
+                break;
             case HotkeyAction.RealtimePause:
                 OnRealtimePauseHotkeyPressed(this, EventArgs.Empty);
                 break;
@@ -504,6 +512,7 @@ public partial class MainWindow : Window
     {
         _hotkey?.Unregister();
         _windowHotkey?.Unregister();
+        _textTranslateHotkey?.Unregister();
         _realtimePauseHotkey?.Unregister();
         _quickLookupHotkey?.Unregister();
         _quickTranslateHotkey?.Unregister();
@@ -755,6 +764,27 @@ public partial class MainWindow : Window
             }
 
             OnTrayLeftClick();
+        });
+
+    /// <summary>
+    /// Brings the shell up on 文字翻譯, or puts it away when that page is already the one in front.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="OnTranslationWindowHotkeyPressed"/> with a page named, so it answers a capture and
+    /// a realtime session the same way. On another page it switches rather than closes.
+    /// </remarks>
+    private void OnTextTranslateHotkeyPressed(object? sender, EventArgs e) =>
+        Dispatcher.Invoke(() =>
+        {
+            if (HasActiveSession) return;
+
+            if (ShellWindow.Current is { IsActive: true, CurrentPage: ShellPage.Translation } shell)
+            {
+                shell.Close();
+                return;
+            }
+
+            OpenShellOrRaiseSession(ShellPage.Translation);
         });
 
     /// <summary>
@@ -2389,7 +2419,14 @@ public partial class MainWindow : Window
     /// covered. Without it the only way out of that would be killing the application from the
     /// tray, which takes the block layout with it.
     /// </remarks>
-    private static void OnTrayLeftClick()
+    private static void OnTrayLeftClick() => OpenShellOrRaiseSession();
+
+    /// <param name="page">
+    /// Where to land, or null for the page last shown: the tray's left click and the window
+    /// shortcut both mean "show me the window".
+    /// </param>
+    /// <inheritdoc cref="OnTrayLeftClick"/>
+    private static void OpenShellOrRaiseSession(ShellPage? page = null)
     {
         if (Views.Realtime.RealtimeSessionController.Instance.IsActive)
         {
@@ -2397,14 +2434,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        OpenShell();
+        ShellWindow.ShowOrActivate(page);
     }
-
-    /// <remarks>
-    /// No page named: both ways in here — this shortcut and the tray's left click — mean "show me
-    /// the window", so it opens on whichever page it was last left on.
-    /// </remarks>
-    private static void OpenShell() => ShellWindow.ShowOrActivate();
 
     internal void ExitApp()
     {
@@ -2414,6 +2445,7 @@ public partial class MainWindow : Window
         DisposeSessionHooks();
         _hotkey?.Dispose();
         _windowHotkey?.Dispose();
+        _textTranslateHotkey?.Dispose();
         _realtimePauseHotkey?.Dispose();
         _quickLookupHotkey?.Dispose();
         _quickTranslateHotkey?.Dispose();

@@ -762,6 +762,7 @@
     <sys:String x:Key="S.Settings.CapturePinHotkeyNote">Закрепить снимок поверх окон, пока открыт результат захвата.</sys:String>
     <sys:String x:Key="S.Settings.CaptureCopyConflict">Копирование снимка по Ctrl+C и сочетание Ctrl+C+C на панели захвата нельзя включить одновременно.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">Открыть окно</sys:String>
+    <sys:String x:Key="S.Settings.TextTranslateHotkeyNote">Открывает окно на странице «Текст».</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">Переводить сразу после выделения области снимка, без лишних нажатий.</sys:String>
     <sys:String x:Key="S.Settings.Startup">Автозапуск</sys:String>
     <sys:String x:Key="S.Settings.StartupCheck">Запускать вместе с Windows</sys:String>
