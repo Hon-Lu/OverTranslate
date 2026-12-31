@@ -42,11 +42,6 @@ public partial class JapaneseModelRow : UserControl
         Description.SetResourceReference(TextBlock.TextProperty,
             vertical ? "S.Settings.JapaneseVerticalDesc" : "S.Settings.JapaneseHorizontalDesc");
         CpuBadge.Visibility = vertical ? Visibility.Collapsed : Visibility.Visible;
-        if (vertical)
-        {
-            DeviceSwitch.SetLabels("S.Settings.MangaModelsDeviceGpu", "S.Settings.MangaModelsDeviceCpu");
-            DeviceSwitch.UseCompactPair();
-        }
     }
 
     internal void Render(JapaneseModelState state, bool accessible)
@@ -104,11 +99,10 @@ public partial class JapaneseModelRow : UserControl
     {
         DeviceRow.Visibility = Visibility.Visible;
         var supported = manga.GpuProblem is null;
-        var cpu = manga.RunsOn == MangaModelDevice.Cpu;
-        DeviceSwitch.SetPartEnabled(0, supported);
-        DeviceSwitch.IsSecondSelected = cpu;
+        var device = manga.RunsOn;
         var info = LocalizationService.Get(!supported ? "S.Settings.MangaModelsDesc2Unsupported"
-            : cpu ? "S.Settings.MangaModelsDesc2Cpu" : "S.Settings.MangaModelsDesc2");
+            : device == MangaModelDevice.Cpu ? "S.Settings.MangaModelsDesc2Cpu" : "S.Settings.MangaModelsDesc2");
+        DevicePicker.Render(supported, device, info);
         DeviceInfo.ToolTip = info;
         AutomationProperties.SetName(DeviceInfo, info);
     }
@@ -136,8 +130,8 @@ public partial class JapaneseModelRow : UserControl
         Remaining.Width = new GridLength(100 - Pack.Percent, GridUnitType.Star);
     }
 
-    private void DeviceSwitch_SelectionChanged(object? sender, bool second) =>
-        SettingsService.Instance.UpdateJapaneseModelOptions(device: second ? MangaModelDevice.Cpu : MangaModelDevice.Gpu);
+    private void DevicePicker_SelectionChanged(object? sender, MangaModelDevice device) =>
+        SettingsService.Instance.UpdateJapaneseModelOptions(device: device);
 
     private void EnabledSwitch_Click(object sender, RoutedEventArgs e)
     {
