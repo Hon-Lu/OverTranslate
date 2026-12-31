@@ -15,6 +15,7 @@ using OverTranslate.Views.Realtime;
 using OverTranslate.Views.Settings;
 using OverTranslate.Views.Shell;
 using OverTranslate.Views.Translation;
+using CaptureStage = OverTranslate.Services.MemoryUsageLog.Stage;
 
 namespace OverTranslate.Views;
 
@@ -871,22 +872,26 @@ public partial class MainWindow : Window
             return;
         }
 
+        MemoryUsageLog.Capture? memory = null;
         Bitmap? screenshot = null;
         System.Drawing.Rectangle screenBounds;
         try
         {
             _pins.SetCapturing(true);
             screenBounds = ScreenGeometry.VirtualDesktopBounds();
+            memory = MemoryUsageLog.Captures.Begin();
             screenshot = new Bitmap(screenBounds.Width, screenBounds.Height);
-            using var g = Graphics.FromImage(screenshot);
-            g.CopyFromScreen(screenBounds.Left, screenBounds.Top, 0, 0,
-                screenBounds.Size, CopyPixelOperation.SourceCopy);
+            using (var g = Graphics.FromImage(screenshot))
+                g.CopyFromScreen(screenBounds.Left, screenBounds.Top, 0, 0,
+                    screenBounds.Size, CopyPixelOperation.SourceCopy);
+            memory?.Record(CaptureStage.Copied);
         }
         catch (Exception ex)
         {
             // The capture window takes ownership only after the screen copy succeeds.
             screenshot?.Dispose();
             _pins.SetCapturing(false);
+            memory?.Record(CaptureStage.Closed);
             Log.Error(ex, "Screen capture failed — aborting selection");
             return;
         }
@@ -901,7 +906,7 @@ public partial class MainWindow : Window
         try
         {
             Log.Info("Capture session starting, origin={Origin}, bounds={Bounds}", origin, screenBounds);
-            var captureWindow = new ScreenCaptureWindow(screenshot, screenBounds);
+            var captureWindow = new ScreenCaptureWindow(screenshot, screenBounds) { CaptureMemory = memory };
             _captureWindow = captureWindow;
             captureWindow.Closed += (sender, _) =>
             {
@@ -938,6 +943,7 @@ public partial class MainWindow : Window
             // Paired with the Esc hook and for the same reason: these windows cover the screen, so
             // both ways out of a session that has gone wrong have to be set up before it can.
             _recoveryYield = SystemRecoveryYield.Install(ApplyCaptureTopmost);
+            memory?.Record(CaptureStage.Hooks);
 
             CancelSession();
             _sessionCts = new CancellationTokenSource();
@@ -953,6 +959,7 @@ public partial class MainWindow : Window
                 captureWindow.Close();
                 _captureWindow = null;
                 screenshot.Dispose();
+                memory?.Record(CaptureStage.Closed);
                 return;
             }
 
@@ -973,6 +980,7 @@ public partial class MainWindow : Window
             CloseAll("setup failed");
             _pins.SetCapturing(false);
             screenshot.Dispose();
+            memory?.Record(CaptureStage.Closed);
         }
     }
 
@@ -1712,8 +1720,18 @@ public partial class MainWindow : Window
             _lastSelPhysHeight,
             LocalizationService.Get("S.Main.Recognising"));
 
-        var recognized = await AppServices.Ocr.RecognizeAsync(
-            workBitmap, sourceLang, cancellationToken, verticalText, layoutMode, offset);
+        var memory = captureWindow.CaptureMemory;
+        bool firstRead = memory?.Record(CaptureStage.OcrStart) == true;
+        List<OcrTextBlock> recognized;
+        try
+        {
+            recognized = await AppServices.Ocr.RecognizeAsync(
+                workBitmap, sourceLang, cancellationToken, verticalText, layoutMode, offset);
+        }
+        finally
+        {
+            if (firstRead && stillCurrent()) memory!.Record(CaptureStage.OcrEnd);
+        }
         if (!stillCurrent()) return null;
 
         _lastCaptureReader = reader;
@@ -2052,6 +2070,7 @@ public partial class MainWindow : Window
         // reports as stuck ever actually ended.
         Log.Info("Tearing down capture session, reason={Reason} (overlay={Overlay}, toolbar={Toolbar}, capture={Capture})",
             reason, _overlayWindow != null, _toolbarWindow != null, _captureWindow != null);
+        var memory = _captureWindow?.CaptureMemory;
         // Retire the selection before cancellation can run a continuation or a Close can fail.
         // The tray window lives on. It needs neither the repaired pixels nor the previous
         // translation once the session ends. Replace the lists, as a request may still read them.
@@ -2099,6 +2118,7 @@ public partial class MainWindow : Window
         // they would come back over a capture still being torn down. Unconditional — it does nothing
         // unless this capture is the one that stood a session down.
         RealtimeSessionController.Instance.ResumeAfterCapture();
+        memory?.Record(CaptureStage.Closed);
     }
 
     /// <summary>

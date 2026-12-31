@@ -60,6 +60,7 @@ public partial class ScreenCaptureWindow : Window
     internal System.Drawing.Rectangle CropPixels { get; private set; }
     internal Services.Ocr.OverOcrAlignment OcrAlignment { get; } = new();
     public bool HasSelection => _hasSelection;
+    internal MemoryUsageLog.Capture? CaptureMemory { get; init; }
 
     // Published for Ctrl+C 複製截圖's hook, which reads it from a thread of its own (r2). An int
     // behind Volatile so the hook sees each change as it is made, not a value cached on its core.
@@ -134,6 +135,7 @@ public partial class ScreenCaptureWindow : Window
         // Claimed only once the first frame is on screen. Activating before that forces a
         // foreground switch while the window is still empty, which flashes its black background.
         Activate();
+        CaptureMemory?.Flush();
     }
 
     // The dim layer's outer edge is the window's, so it is laid down with the first layout rather
