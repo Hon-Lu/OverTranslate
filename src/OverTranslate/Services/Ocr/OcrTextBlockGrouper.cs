@@ -1939,7 +1939,7 @@ internal static class OcrTextBlockGrouper
     /// sentence it is continuing. This refuses whatever the geometry says, which is the point of
     /// it — the geometry has already been asked and had nothing to offer.
     /// </remarks>
-    private static bool StartsWithListBullet(string text) =>
+    internal static bool StartsWithListBullet(string text) =>
         text[0] is '·' or '・' or '•' or '‧' or '●' or '○' or '▪' or '◆' or '※';
 
     /// <summary>

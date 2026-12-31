@@ -33,6 +33,14 @@ public record TranslatedBlock(
     /// </summary>
     internal System.Windows.Media.Color? TextOutline { get; init; }
 
+    // Realtime only. The original detector can still contain a few pixels of a row
+    // trimmed to its estimated glyph height. Never size or position the translation with it.
+    internal System.Windows.Rect? DetectedRow { get; init; }
+
+    // The picture moved under a reading. A fresh OCR box on a stationary
+    // frame, even one at exactly the same new coordinates, lacks this proof.
+    internal bool FollowedMotion { get; init; }
+
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.RunsAcross"/>.
     /// </summary>

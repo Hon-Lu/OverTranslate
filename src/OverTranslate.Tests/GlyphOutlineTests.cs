@@ -407,9 +407,12 @@ public class GlyphOutlineTests
     });
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Rebuilding_the_same_caption_preserves_ink_but_a_new_translation_can_change_it(bool natural) => OnSta(() =>
+    [InlineData(true, 48, 4, 0)]
+    [InlineData(false, 48, 4, 0)]
+    [InlineData(true, 14, 0, 6)]
+    [InlineData(false, 14, 0, 6)]
+    public void Rebuilding_the_same_caption_preserves_ink_but_a_new_translation_can_change_it(
+        bool natural, int height, int dx, int dy) => OnSta(() =>
     {
         var paper = System.Drawing.Color.White;
         System.Drawing.Bitmap Grab(System.Drawing.Rectangle rect)
@@ -431,9 +434,9 @@ public class GlyphOutlineTests
             if (natural) window.SetTranslationHidden(true);
             var canvas = (Canvas)window.FindName("TextCanvas");
             GlyphOutline Only() => Assert.Single(Descendants(canvas).OfType<GlyphOutline>());
-            var a = new Rect(90, 80, 310, 48);
-            var b = new Rect(94, 80, 310, 48);
-            var first = new TranslatedBlock("Still here", "同一句字幕", a, [a], 32);
+            var a = new Rect(90, 80, 310, height);
+            var b = Rect.Offset(a, dx, dy);
+            var first = new TranslatedBlock("Still here", "同一句字幕", a, [a], Math.Min(32, height));
             window.SetLines([first]);
             var initial = Only();
             Assert.False(initial.HasEdge);
@@ -456,7 +459,7 @@ public class GlyphOutlineTests
             Assert.False(independent.HasEdge);
             // A detector may crop a long subtitle differently between frames.
             // The same word on a different row must still get fresh ink.
-            var drift = new Rect(118, 65, 286, 46);
+            var drift = new Rect(118, b.Y - (height == 48 ? 15 : 3), 286, height - 2);
             window.SetLines([same with { Bounds = drift, SourceLineBounds = [drift] }]);
             Assert.Equal(Colors.Black, ((SolidColorBrush)Only().Label.Foreground).Color);
             Assert.True(Only().HasEdge);
@@ -536,6 +539,221 @@ public class GlyphOutlineTests
         finally { window.Close(); }
 
         static Color Face(GlyphOutline label) => ((SolidColorBrush)label.Label.Foreground).Color;
+    });
+
+    [Theory]
+    [InlineData(true, false, 36, 10)]
+    [InlineData(false, false, 36, 10)]
+    [InlineData(true, true, 36, 10)]
+    [InlineData(false, true, 36, 10)]
+    [InlineData(true, false, 14, 6)]
+    [InlineData(false, false, 14, 6)]
+    public void Only_a_previously_joined_caption_shares_ink_after_a_split(
+        bool natural, bool verticalPage, int height, int scroll) => OnSta(() =>
+    {
+        bool darkBelow = false;
+        bool missing = false;
+        System.Drawing.Bitmap Grab(System.Drawing.Rectangle rect)
+        {
+            var image = new System.Drawing.Bitmap(rect.Width, rect.Height);
+            using var g = System.Drawing.Graphics.FromImage(image);
+            g.Clear(System.Drawing.Color.White);
+            if (darkBelow) g.FillRectangle(System.Drawing.Brushes.Black, 0, 75, rect.Width, rect.Height - 75);
+            return image;
+        }
+
+        var window = new RealtimeBlockWindow(1, new System.Drawing.Rectangle(0, 0, 460, 160),
+            bounds => missing ? null : Grab(bounds),
+            "EN", "ZH-HANT", "#000000", "#000000", 15, naturalBackground: natural, sampleTextColor: true,
+            mode: RealtimeBlockMode.Panel,
+            orientation: verticalPage ? RealtimeTextOrientation.Vertical : RealtimeTextOrientation.Horizontal);
+        try
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(RealtimeBlockWindow).GetField("_isLoaded", flags)!.SetValue(window, true);
+            window.SetTranslationHidden(true);
+            var canvas = (Canvas)window.FindName("TextCanvas");
+            GlyphOutline[] Labels() => Descendants(canvas).OfType<GlyphOutline>().ToArray();
+            static Color Face(GlyphOutline glyph) => ((SolidColorBrush)glyph.Label.Foreground).Color;
+            var top = new Rect(60, 30, 270, height);
+            var bottom = new Rect(60, 84, 270, height);
+            double glyph = Math.Min(height, 26);
+            var first = new TranslatedBlock("When the sun rises", "當太陽升起", top, [top], glyph) { RunsAcross = verticalPage };
+            var second = new TranslatedBlock("we will leave", "我們就出發", bottom, [bottom], glyph) { RunsAcross = verticalPage };
+            var joined = new TranslatedBlock("When the sun rises we will leave", "當太陽升起我們就出發",
+                Rect.Union(top, bottom), [top, bottom], glyph) { RunsAcross = verticalPage };
+
+            void Independent()
+            {
+                Assert.Collection(Labels(),
+                    a => { Assert.Equal(Colors.Black, Face(a)); Assert.False(a.HasEdge); },
+                    b => { Assert.Equal(Colors.White, Face(b)); Assert.False(b.HasEdge); });
+            }
+            void Shared()
+            {
+                Assert.NotEmpty(Labels());
+                Assert.All(Labels(), glyph => { Assert.Equal(Colors.Black, Face(glyph)); Assert.True(glyph.HasEdge); });
+            }
+
+            window.SetLines([joined]);
+            Assert.All(Labels(), glyph => Assert.False(glyph.HasEdge));
+            darkBelow = true;
+            window.SetLines([first, second]);
+            Assert.Equal(2, Labels().Length);
+            Shared();
+
+            foreach (int offset in new[] { 3, 6, 9, 6, 3, 0 })
+            {
+                var moved = Rect.Offset(bottom, 0, offset);
+                window.SetLines([first, second with { Bounds = moved, SourceLineBounds = [moved] }]);
+                Shared();
+            }
+            window.SetLines([joined]);
+            Shared();
+            window.SetLines([first, second]);
+            Shared();
+
+            // A HUD label between the two baselines is outside the speech.
+            var side = new TranslatedBlock("coins", "硬幣", new Rect(380, 50, 60, 18)) { RunsAcross = verticalPage };
+            window.SetLines([first, side, second]);
+            var three = Labels();
+            Assert.Equal(3, three.Length);
+            Assert.True(three[0].HasEdge && three[2].HasEdge);
+            Assert.False(three[1].HasEdge);
+            missing = true;
+            window.SetLines([first, side with { TranslatedText = "物品" }, second]);
+            window.SetLines([first, second]);
+            Assert.Empty(Labels());
+            typeof(RealtimeBlockWindow).GetMethod("ShowFallback", flags)!.Invoke(window, null);
+            missing = false;
+            window.SetLines([first, second with { Bounds = Rect.Offset(bottom, 0, 3) }]);
+            Shared();
+            window.SetLines([first, second]);
+            Shared();
+
+            // A scroll moves both rows at once, by more than OCR jitter.
+            foreach (var shift in new[] { (0, scroll), (scroll, 0), (0, 0) })
+            {
+                TranslatedBlock Moved(TranslatedBlock line)
+                {
+                    var box = Rect.Offset(line.Bounds, shift.Item1, shift.Item2);
+                    return line with { Bounds = box, SourceLineBounds = [box] };
+                }
+                window.SetLines([Moved(first), Moved(second)]);
+                Shared();
+            }
+
+            // Identical translation and geometry. Another speaker must not inherit the pair.
+            window.SetLines([first, second with { OriginalText = "John: we will leave" }]);
+            Independent();
+            window.SetLines([]);
+            window.SetLines([first, second]);
+            Independent();
+
+            // Even a matching old group is not proof across speaker boundaries.
+            foreach (string opener in new[] { "- ", "– ", "— ", "• ", "・", "※", "Ada Lovelace: " })
+            {
+                var speaker = second with { OriginalText = opener + second.OriginalText };
+                darkBelow = false;
+                window.SetLines([joined with { OriginalText = first.OriginalText + " " + speaker.OriginalText }]);
+                darkBelow = true;
+                window.SetLines([first, speaker]);
+                Independent();
+            }
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void A_reflowed_transparent_label_samples_the_background_where_it_lands() => OnSta(() =>
+    {
+        var canvas = new Canvas();
+        var surface = new Border { Background = Brushes.Transparent, Width = 100, Height = 40 };
+        Canvas.SetLeft(surface, 100);
+        canvas.Children.Add(surface);
+        var text = new TextBlock { Text = "移動", FontSize = 18, Foreground = Brushes.Black };
+        var label = GlyphOutline.Automatic(text, true);
+        Canvas.SetLeft(label, 15);
+        canvas.Children.Add(label);
+        var plan = OverlayInkPlan.Create(surface, [label], Patch(200, 40, 100).ImageSource as BitmapSource,
+            sampleBounds: new Rect(-100, 0, 200, 40));
+        Assert.Equal(Colors.White, plan?.Displayed?.Text);
+        Assert.Equal(100, surface.Width);
+    });
+
+    [Fact]
+    public void A_changed_speaker_releases_the_colour_of_both_previously_joined_rows() => OnSta(() =>
+    {
+        var brush = System.Drawing.Brushes.Blue;
+        System.Drawing.Bitmap Grab(System.Drawing.Rectangle region)
+        {
+            var frame = new System.Drawing.Bitmap(region.Width, region.Height);
+            using var g = System.Drawing.Graphics.FromImage(frame);
+            g.Clear(System.Drawing.Color.White);
+            for (int x = 75; x < 320; x += 18)
+            {
+                g.FillRectangle(brush, x, 33, 5, 30);
+                g.FillRectangle(brush, x, 87, 5, 30);
+            }
+            return frame;
+        }
+
+        var top = new Rect(60, 30, 300, 36);
+        var bottom = new Rect(60, 80, 210, 36);
+        var first = new TranslatedBlock("Alice: at sunrise", "艾莉絲：太陽升起時", top, [top]);
+        var last = new TranslatedBlock("we will leave", "我們就一起出發", bottom, [bottom]);
+        var pair = new TranslatedBlock("Alice: at sunrise we will leave", "艾莉絲：太陽升起時我們就一起出發",
+            Rect.Union(top, bottom), [top, bottom]);
+        foreach (bool natural in new[] { false, true })
+        {
+            var window = new RealtimeBlockWindow(1, new System.Drawing.Rectangle(0, 0, 460, 210),
+                Grab, "EN", "ZH-HANT", "#000000", "#000000", 100, naturalBackground: natural,
+                sampleTextColor: true, mode: RealtimeBlockMode.Panel);
+            try
+            {
+                window.SetTranslationHidden(true);
+                typeof(RealtimeBlockWindow).GetField("_isLoaded", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .SetValue(window, true);
+                var canvas = (Canvas)window.FindName("TextCanvas");
+                void Both(bool red)
+                {
+                    var labels = Descendants(canvas).OfType<GlyphOutline>().ToArray();
+                    Assert.Equal(2, labels.Length);
+                    Assert.All(labels, glyph =>
+                    {
+                        var colour = ((SolidColorBrush)glyph.Label.Foreground).Color;
+                        Assert.True(red ? colour.R > colour.B : colour.B > colour.R);
+                    });
+                }
+
+                brush = System.Drawing.Brushes.Blue;
+                window.SetLines([pair]);
+                window.SetLines([first, last]);
+                Both(false);
+                brush = System.Drawing.Brushes.Red;
+                window.SetLines([first with { OriginalText = "Bruno: at sunset", TranslatedText = "布魯諾：太陽落下時" }, last]);
+                Both(true);
+            }
+            finally { window.Close(); }
+        }
+    });
+
+    [Fact]
+    public void A_colour_on_a_mostly_transparent_band_keeps_a_contrasting_contour() => OnSta(() =>
+    {
+        var face = Color.FromRgb(255, 115, 19);
+        var canvas = new Canvas();
+        var surface = new Border { Width = 128, Height = 36, Background = Brushes.Transparent };
+        canvas.Children.Add(surface);
+        var label = GlyphOutline.Automatic(new TextBlock
+        {
+            Text = "訊息", FontSize = 22, Foreground = new SolidColorBrush(face)
+        }, true);
+        canvas.Children.Add(label);
+        var data = Enumerable.Repeat(new byte[] { face.B, face.G, face.R }, 128 * 36).SelectMany(p => p).ToArray();
+        var source = BitmapSource.Create(128, 36, 96, 96, PixelFormats.Bgr24, null, data, 128 * 3);
+        var plan = OverlayInkPlan.Create(surface, [label], source);
+        Assert.Equal(new OverlayInk(face, Colors.Black) { FineRim = true }, plan?.Displayed);
     });
 
     private static ImageBrush Patch(int width, int height, int blackTo)

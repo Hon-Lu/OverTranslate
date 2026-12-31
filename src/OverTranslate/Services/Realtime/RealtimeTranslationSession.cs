@@ -1784,6 +1784,7 @@ public sealed class RealtimeTranslationSession
             ReadAs = block.ReadAs,
             FontGlyphHeight = block.FontGlyphHeight,
             Tilt = block.Tilt,
+            DetectedRow = RealtimeRowEdges.DetectedRow(block),
             Untranslated = untranslated,
             Hidden = hidden,
         };

@@ -300,6 +300,7 @@ public partial class RealtimeBlockWindow : Window
         Closed += (_, _) =>
         {
             LocalizationService.LanguageChanged -= OnLanguageChanged;
+            _inkBuffer = null;
             _isLoaded = false;
             StopNaturalRefresh();
         };
@@ -319,7 +320,7 @@ public partial class RealtimeBlockWindow : Window
                 _dpiY = target.TransformToDevice.M22;
             }
             _isLoaded = true;
-            Rebuild();
+            DrawLines(Volatile.Read(ref _naturalPatches));
         };
     }
 
@@ -472,7 +473,7 @@ public partial class RealtimeBlockWindow : Window
         // gain. The session already suppresses re-translation of text that has not really changed;
         // this catches what is left — the same translation arriving with its boxes a pixel or two
         // off, which happens whenever recognition redraws its idea of where the line sits.
-        if (_isLoaded && LooksIdentical(_lines, lines)) return;
+        if (_isLoaded && TryKeepLayout(lines)) return;
 
         _lines = lines;
         if (_isLoaded) DrawLines(Volatile.Read(ref _naturalPatches));
@@ -528,12 +529,18 @@ public partial class RealtimeBlockWindow : Window
         return new System.Drawing.Rectangle(origin.X + left, origin.Y + top, right - left, bottom - top);
     }
 
-    // A pixel of movement is below what anyone can see and well inside recognition's own precision.
+    // Recognition can wobble by a couple of pixels on stationary text.
     private const double SamePositionTolerance = 2.0;
 
-    private bool LooksIdentical(IReadOnlyList<TranslatedBlock> current, IReadOnlyList<TranslatedBlock> next)
+    // Vertical pages may also contain ordinary horizontal speech or UI.
+    private bool HorizontalRow(TranslatedBlock line) =>
+        _orientation == RealtimeTextOrientation.Horizontal || line.RunsAcross;
+
+    private bool TryKeepLayout(IReadOnlyList<TranslatedBlock> next)
     {
+        var current = _lines;
         if (current.Count != next.Count) return false;
+        TranslatedBlock[]? updated = null;
 
         for (int i = 0; i < current.Count; i++)
         {
@@ -543,9 +550,38 @@ public partial class RealtimeBlockWindow : Window
             if (current[i].Hidden != next[i].Hidden) return false;
             // The same translation on a different page must not accept an in-flight crop.
             if (_awaitingSourceFrame && current[i].OriginalText != next[i].OriginalText) return false;
-            if ((!next[i].Hidden || !_leftOut.Contains(i)) &&
-                !string.Equals(current[i].TranslatedText, next[i].TranslatedText, StringComparison.Ordinal))
-                return false;
+            if (!next[i].Hidden || !_leftOut.Contains(i))
+            {
+                // A successful result may have the same wording as the fallback
+                // but now qualifies for stroke coverage, even with a fixed colour.
+                if (current[i].TranslatedText != next[i].TranslatedText ||
+                    current[i].Untranslated != next[i].Untranslated) return false;
+                // A different speaker can get the same translation in exactly the same place.
+                if (_sampleTextColor && !SameSource(current[i], next[i])) return false;
+                // Font sizing may keep the same box even after the detector
+                // found a taller row. A solid band can use those pixels.
+                if (HorizontalRow(current[i]) != HorizontalRow(next[i])) return false;
+                // A confirmed scroll can expose a descender even when a
+                // fresh reading at the same position would look like jitter.
+                if (!_naturalBackground && !_border && next[i].FollowedMotion && HorizontalRow(next[i]) &&
+                    (current[i].Bounds.Top != next[i].Bounds.Top || current[i].Bounds.Bottom != next[i].Bounds.Bottom))
+                    return false;
+                if (HorizontalRow(next[i]) && current[i].DetectedRow != next[i].DetectedRow)
+                {
+                    var oldRow = current[i].DetectedRow ?? current[i].Bounds;
+                    var newRow = next[i].DetectedRow ?? next[i].Bounds;
+                    if (Math.Abs(oldRow.Height - newRow.Height) > SamePositionTolerance ||
+                        Math.Abs(oldRow.Top - newRow.Top) > SamePositionTolerance ||
+                        Math.Abs(oldRow.Bottom - newRow.Bottom) > SamePositionTolerance)
+                    {
+                        if (!_naturalBackground && !_border) return false;
+                        // Only a plain background uses this extent. Keep it for a
+                        // later change of appearance without moving the jitter anchor.
+                        updated ??= [.. current];
+                        updated[i] = current[i] with { DetectedRow = next[i].DetectedRow };
+                    }
+                }
+            }
 
             var a = current[i].Bounds;
             var b = next[i].Bounds;
@@ -556,33 +592,15 @@ public partial class RealtimeBlockWindow : Window
                 return false;
         }
 
+        if (updated is not null) _lines = updated;
         return true;
     }
 
     // An explicit change of appearance or layout starts with fresh ink.
-    private void Rebuild() => DrawLines([]);
-
-    // A line entering or leaving the picture can shift every following index.
-    // Allow small box jitter; the plan also checks the actual displayed text.
-    private static OverlayInkPlan? PreviousInk(NaturalPatchVisual[] previous, int index, System.Drawing.Rectangle bounds)
+    private void Rebuild()
     {
-        bool Nearby(NaturalPatchVisual patch)
-        {
-            var prior = patch.PatchBounds;
-            if (Math.Abs(prior.Left - bounds.Left) <= 8 && Math.Abs(prior.Top - bounds.Top) <= 8)
-                return true;
-
-            // A moving caption can be cropped differently at both ends.
-            // Require substantial overlap on BOTH axes, even for a long line.
-            var shared = System.Drawing.Rectangle.Intersect(prior, bounds);
-            return shared.Width >= .60 * Math.Max(prior.Width, bounds.Width) &&
-                shared.Height >= .60 * Math.Max(prior.Height, bounds.Height);
-        }
-
-        if (index < previous.Length && Nearby(previous[index])) return previous[index].Ink;
-        foreach (var patch in previous)
-            if (Nearby(patch)) return patch.Ink;
-        return null;
+        _pendingInk = [];
+        DrawLines([]);
     }
 
     private void DrawLines(NaturalPatchVisual[] previous)
@@ -603,18 +621,24 @@ public partial class RealtimeBlockWindow : Window
             _awaitingSourceFrame = false;
             DrawFrame(previous, frame);
         }
-        else if (!_awaitingSourceFrame)
+        else
         {
-            _awaitingSourceFrame = true;
-            ScrimCanvas.Children.Clear();
-            TextCanvas.Children.Clear();
-            Volatile.Write(ref _naturalPatches, []);
-            _boxes = [];
-            _coverage.Redrawn(0, MeasureBoxes);
+            // Keep just the rows that are still on the page. A changing
+            // counter must not reset the caption next to it.
+            _pendingInk = CarryInk(_awaitingSourceFrame ? _pendingInk : Snapshot(previous));
+            if (!_awaitingSourceFrame)
+            {
+                _awaitingSourceFrame = true;
+                ScrimCanvas.Children.Clear();
+                TextCanvas.Children.Clear();
+                Volatile.Write(ref _naturalPatches, []);
+                _boxes = [];
+                _coverage.Redrawn(0, MeasureBoxes);
+            }
+            // A new sentence does not restart the grace period. After it expires, keep showing
+            // the latest translation even when the source is unavailable for many updates.
+            else if (_boxes.Count > 0) ShowFallback();
         }
-        // A new sentence does not restart the grace period. After it expires, keep showing
-        // the latest translation even when the source is unavailable for many updates.
-        else if (_boxes.Count > 0) ShowFallback();
         UpdateNaturalRefreshTimer();
     }
 
@@ -622,7 +646,6 @@ public partial class RealtimeBlockWindow : Window
     {
         ScrimCanvas.Children.Clear();
         TextCanvas.Children.Clear();
-        var patches = new List<NaturalPatchVisual>();
 
         // The block's size, not the window's: a shrunk copy is scaled at the root afterwards.
         double canvasWidth = _sourceBounds.Width / _dpiX;
@@ -662,6 +685,10 @@ public partial class RealtimeBlockWindow : Window
         // Read by the refresh off this thread, so it is handed a set nothing changes afterwards.
         Volatile.Write(ref _leftOut, leftOut);
 
+        // Only the labels can move. Mask ownership and the paint under each
+        // source must remain exactly as decided by the two passes above.
+        FitAutomaticText(visuals, leftOut);
+
         var boxes = new List<List<FrameworkElement>>();
         foreach (var visual in visuals)
         {
@@ -675,31 +702,14 @@ public partial class RealtimeBlockWindow : Window
 
         // Both layers must be in the same visual tree before reading a turned or
         // fitted label's location on the patch. Split rows can share one surface.
-        for (int i = 0; i < visuals.Count; i++)
-        {
-            var visual = visuals[i];
-            if (visual.Background is not { } surface) continue;
-            OverlayInkPlan? plan = null;
-            if (_sampleTextColor && frame is not null)
-            {
-                int end = i + 1;
-                while (end < visuals.Count && visuals[end].JoinsPrevious && visuals[end].Background is null) end++;
-                var behind = surface.Background is SolidColorBrush { Color.A: < 255 }
-                    ? BuildNaturalBrush(frame, visual.PatchBounds)?.ImageSource as System.Windows.Media.Imaging.BitmapSource
-                    : null;
-                plan = OverlayInkPlan.Create(surface,
-                    Enumerable.Range(i, end - i).Select(index => visuals[index].Text), behind,
-                    PreviousInk(previous, patches.Count, visual.PatchBounds));
-            }
-            // A fixed translucent band can also cover a moving picture.
-            // Keep its automatic ink for SetLines without starting a refresh loop.
-            if (_naturalBackground || plan is not null)
-                patches.Add(new NaturalPatchVisual(surface, visual.PatchBounds, visual.Replate, plan));
-        }
+        var history = frame is not null && _sampleTextColor
+            ? CarryInk(_pendingInk.Length != 0 ? _pendingInk : Snapshot(previous)) : [];
+        if (!_awaitingSourceFrame) _pendingInk = [];
+        var patches = BuildPatches(visuals, frame, history);
 
         // Holds this rebuild's frame, which is disposed on the way out.
         _overhangs = null;
-        Volatile.Write(ref _naturalPatches, [.. patches]);
+        Volatile.Write(ref _naturalPatches, patches);
 
         // Under the windows already known to be over the source, so a translation that arrives
         // while its place is covered is drawn hidden rather than flashing up until the next look.
@@ -744,7 +754,7 @@ public partial class RealtimeBlockWindow : Window
     private readonly record struct LineVisual(
         Border? Background, Border Text, System.Drawing.Rectangle PatchBounds,
         Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate = null, bool JoinsPrevious = false,
-        TranslatedBlock? FixedGroup = null);
+        TranslatedBlock? FixedGroup = null, int SourceIndex = -1);
 
     /// <param name="Replate">
     /// How a vertical line's plate is painted again from a new repair; null for a patch that is a
@@ -752,7 +762,8 @@ public partial class RealtimeBlockWindow : Window
     /// </param>
     private readonly record struct NaturalPatchVisual(
         Border Surface, System.Drawing.Rectangle PatchBounds,
-        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate, OverlayInkPlan? Ink);
+        Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate, OverlayInkPlan? Ink,
+        TranslatedBlock Source, TranslatedBlock? Partner);
 
     /// <summary>Outlines a background patch when 顯示外觀 → 邊框 is on.</summary>
     /// <remarks>
@@ -1019,6 +1030,9 @@ public partial class RealtimeBlockWindow : Window
         if (naturalBrush is null)
             (patchLeft, patchTop, patchWidth, patchHeight) = CoverOverhang(
                 OverhangOf(line), patchLeft, patchTop, patchWidth, patchHeight, canvasWidth, canvasHeight);
+        var bandShape = naturalBrush is null
+            ? CoverRow(frame, line, patchLeft, patchWidth, ref patchTop, ref patchHeight, BandCornerRadius)
+            : null;
         var patchBounds = ToPhysicalPatchBounds(patchLeft, patchTop, patchWidth, patchHeight);
         if (naturalBrush is not null && !_border)
         {
@@ -1029,7 +1043,8 @@ public partial class RealtimeBlockWindow : Window
             patchWidth = patchBounds.Width / _dpiX;
             patchHeight = patchBounds.Height / _dpiY;
         }
-        Border background = paper != null && naturalBrush is not null ? new BalloonSurface() : new Border();
+        Border background = paper != null && naturalBrush is not null ? new BalloonSurface() :
+            bandShape is not null ? new RowBand(bandShape) : new Border();
         background.Width = patchWidth;
         background.Height = patchHeight;
         background.Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush;
@@ -1283,7 +1298,11 @@ public partial class RealtimeBlockWindow : Window
         // number must not move the letters of a separate paper column.
         var coverage = _naturalBackground && !_border &&
             (_orientation == RealtimeTextOrientation.Vertical || _mode != RealtimeBlockMode.Subtitle)
-                ? new RealtimeCpuBackground.RepairCoverage { Obstacles = leftOut.Count == 0 ? null : _lines } : null;
+                ? new RealtimeCpuBackground.RepairCoverage
+                {
+                    Obstacles = leftOut.Count == 0 ? null : _lines,
+                    IncludeRowEdges = true,
+                } : null;
         using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut), coverage: coverage) : null;
         var visuals = BuildRows(canvasWidth, canvasHeight, frame, leftOut, repairedFrame, coverage).ToList();
         if (_fixedFontSize is { } size && visuals.Count > 1 && _orientation == RealtimeTextOrientation.Horizontal &&
@@ -1446,7 +1465,8 @@ public partial class RealtimeBlockWindow : Window
                 continue;
             }
             visuals[i] = DrawBand(line, width, height, frame, repairedFrame, SourceAlignment.Center,
-                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: false);
+                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: false)
+                with { SourceIndex = visuals[i].SourceIndex };
         }
     }
 
@@ -1470,7 +1490,7 @@ public partial class RealtimeBlockWindow : Window
             // RunsAcross is the reading stage saying this block is horizontal writing that happened
             // to be on a vertical page — a name plate, a caption box, a scene label. It falls
             // through to the branches below, which are the ones that set a line across.
-            if (_orientation == RealtimeTextOrientation.Vertical && !block.RunsAcross)
+            if (!HorizontalRow(block))
             {
                 // Before the mode, and instead of it. Both of the horizontal branches below are
                 // about lines that run across — one wraps a paragraph into rows, the other fits a
@@ -1483,7 +1503,7 @@ public partial class RealtimeBlockWindow : Window
                     ? BuildVerticalLine(block, canvasWidth, canvasHeight, frame, repairedFrame, backdrop)
                     : BuildAcrossInColumnsLine(block, canvasWidth, canvasHeight, frame, repairedFrame, backdrop, balloons);
                 if (column is { } drawn)
-                    yield return drawn;
+                    yield return drawn with { SourceIndex = lineIndex };
             }
             else if (block.Tilt is not null)
             {
@@ -1492,7 +1512,7 @@ public partial class RealtimeBlockWindow : Window
                 // comments either side of it — see Ocr.TiltedText.
                 if (BuildTiltedLine(block, block.Tilt, canvasWidth, canvasHeight, frame, repairedFrame,
                         _sampleTextColor ? coverage?.Tilted(block.Tilt) : null) is { } tilted)
-                    yield return tilted;
+                    yield return tilted with { SourceIndex = lineIndex };
             }
             // 自動 says group by group what it took each for; a block set to one mode reads every
             // group as that mode. A group 自動 left unmarked is drawn as a line, like 字幕.
@@ -1510,7 +1530,8 @@ public partial class RealtimeBlockWindow : Window
                     RealtimePanelLines.AvailableWidths(block, _layoutLines, alignment), alignment);
                 if (rows.Count == 1 && rows[0].SourceLineBounds is { Count: > 1 })
                 {
-                    if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment) is { } fallback) yield return fallback;
+                    if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment) is { } fallback)
+                        yield return fallback with { SourceIndex = lineIndex };
                     continue;
                 }
                 // 固定 keeps the size and gives up the rows instead: one row too long for the source
@@ -1533,7 +1554,8 @@ public partial class RealtimeBlockWindow : Window
                     && (measured.Width > row.Bounds.Width / _dpiX
                         || measured.Height > NearestRowPitch(row.Bounds, block, rows.Select(other => other.Bounds)) / _dpiY)))
                 {
-                    if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment) is { } fallback) yield return fallback;
+                    if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment) is { } fallback)
+                        yield return fallback with { SourceIndex = lineIndex };
                     continue;
                 }
                 // Keep one font size across the paragraph, including uneven row widths. 固定 has
@@ -1577,8 +1599,9 @@ public partial class RealtimeBlockWindow : Window
                         : BuildPanelLine(row, canvasWidth, canvasHeight, frame, fontSize, index == 0 ? scrim : null, repairedFrame,
                             // The group's patch is the first row's, so it is measured against the whole group.
                             () => OverhangOf(block), alignment, coverage?.Outer(_lines[lineIndex].Bounds),
-                            coverage?.Ends(_lines[lineIndex].Bounds));
-                    if (visual is { } drawn) yield return index == 0 ? drawn : drawn with { JoinsPrevious = true };
+                            coverage?.Ends(_lines[lineIndex].Bounds), block);
+                    if (visual is { } drawn)
+                        yield return drawn with { SourceIndex = lineIndex, JoinsPrevious = index != 0 };
                 }
             }
             else
@@ -1586,9 +1609,12 @@ public partial class RealtimeBlockWindow : Window
                 var alignment = RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
                 if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment,
                         _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is not { } visual) continue;
-                yield return _fixedFontSize is not null && alignment != SourceAlignment.Left &&
-                    block.SourceLineBounds is { Count: > 1 }
-                    ? visual with { FixedGroup = block } : visual;
+                yield return visual with
+                {
+                    SourceIndex = lineIndex,
+                    FixedGroup = _fixedFontSize is not null && alignment != SourceAlignment.Left &&
+                        block.SourceLineBounds is { Count: > 1 } ? block : null
+                };
             }
         }
     }
@@ -2395,7 +2421,7 @@ public partial class RealtimeBlockWindow : Window
         TranslatedBlock line, double canvasWidth, double canvasHeight, System.Drawing.Bitmap? frame,
         double fontSize, Rect? scrim, System.Drawing.Bitmap? repairedFrame, Func<System.Drawing.Rectangle?> overhang,
         SourceAlignment? alignment = null, System.Drawing.Rectangle? spill = null,
-        IReadOnlyList<System.Drawing.Rectangle>? ends = null)
+        IReadOnlyList<System.Drawing.Rectangle>? ends = null, TranslatedBlock? owner = null)
     {
         var canvas = new Rect(0, 0, canvasWidth * _dpiX, canvasHeight * _dpiY);
         var cell = Rect.Intersect(line.Bounds, canvas);
@@ -2429,6 +2455,7 @@ public partial class RealtimeBlockWindow : Window
             if (spill is null && ends is { Count: > 0 })
                 foreach (var dot in ends) guarded = System.Drawing.Rectangle.Union(guarded, dot);
             var naturalBrush = _naturalBackground ? BuildNaturalBrush(repairedFrame, guarded) : null;
+            GeometryGroup? bandShape = null;
             if (naturalBrush is not null && !_border)
             {
                 patchBounds = guarded;
@@ -2442,15 +2469,16 @@ public partial class RealtimeBlockWindow : Window
                 // Grown with its bounds, for the reason BuildLine gives.
                 (patchLeft, patchTop, patchWidth, patchHeight) = CoverOverhang(
                     overhang(), patchLeft, patchTop, patchWidth, patchHeight, canvasWidth, canvasHeight);
+                if (owner is not null)
+                    bandShape = CoverRow(frame, owner, patchLeft, patchWidth, ref patchTop, ref patchHeight, 0);
                 patchBounds = ToPhysicalPatchBounds(patchLeft, patchTop, patchWidth, patchHeight);
             }
-            background = new Border
-            {
-                Width = patchWidth, Height = patchHeight,
-                Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush,
-            };
+            background = bandShape is not null ? new RowBand(bandShape) : new Border();
+            background.Width = patchWidth;
+            background.Height = patchHeight;
+            background.Background = (System.Windows.Media.Brush?)naturalBrush ?? _scrimBrush;
             // Retain one patch and one refresh, but do not reveal any
-            // neighbouring repair in the strip above or below an end dot.
+            // neighbouring repair next to an end dot or descender.
             if (naturalBrush is not null && spill is null && ends is { Count: > 0 } && initial != guarded)
             {
                 RectangleGeometry Local(System.Drawing.Rectangle r) => new(new Rect(
@@ -2823,6 +2851,57 @@ public partial class RealtimeBlockWindow : Window
         left = Math.Max(0, Math.Min(left, reach.Left / _dpiX));
         top = Math.Max(0, Math.Min(top, reach.Top / _dpiY));
         return (left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
+    }
+
+    // A compact band may end above the last stroke, even when the detector
+    // found the entire word. Keep a single alpha layer and never grow the text.
+    // Fill the union in one pass. Clipping a painted Border a second time
+    // multiplies the opacity at fractional edges, most visibly at 125% DPI.
+    private sealed class RowBand(GeometryGroup shape) : Border
+    {
+        internal GeometryGroup Shape { get; } = shape;
+        protected override void OnRender(DrawingContext dc) => dc.DrawGeometry(Background, null, Shape);
+    }
+
+    private GeometryGroup? CoverRow(System.Drawing.Bitmap? frame, TranslatedBlock owner,
+        double left, double width, ref double top, ref double height, double radius)
+    {
+        if (frame is null || _border || !HorizontalRow(owner) ||
+            frame.Size != _sourceBounds.Size) return null;
+        var old = new Rect(left * _dpiX, top * _dpiY, width * _dpiX, height * _dpiY);
+        System.Drawing.Rectangle? extension;
+        bool fullWidth;
+        // Settling a font can shrink its layout rectangle. Measure coverage
+        // against what the detector actually saw, including its neighbours.
+        if (!ReferenceEquals(_layoutLines, _lines))
+        {
+            for (int i = 0; i < _layoutLines.Count; i++)
+            {
+                if (!ReferenceEquals(_layoutLines[i], owner)) continue;
+                owner = _lines[i];
+                break;
+            }
+        }
+        try { extension = RealtimeRowEdges.Band(frame, old, owner, _lines, out fullWidth); }
+        catch (Exception ex)
+        {
+            Log.Warn(ex, "Realtime block {Region} could not measure its row", RegionId);
+            return null;
+        }
+        if (extension is not { } reach) return null;
+
+        double y = Math.Min(old.Top, reach.Top);
+        top = y / _dpiY;
+        height = (Math.Max(old.Bottom, reach.Bottom) - y) / _dpiY;
+        // The translated sentence may be much longer than its source. Only
+        // the part actually above the source needs the extra strip.
+        if (fullWidth) return null;
+        var clip = new GeometryGroup { FillRule = FillRule.Nonzero };
+        clip.Children.Add(new RectangleGeometry(new Rect(0, (old.Top - y) / _dpiY, width, old.Height / _dpiY),
+            radius, radius));
+        clip.Children.Add(new RectangleGeometry(new Rect((reach.Left - old.Left) / _dpiX, 0, reach.Width / _dpiX, height)));
+        clip.Freeze();
+        return clip;
     }
 
     private System.Drawing.Rectangle ToPhysicalPatchBounds(

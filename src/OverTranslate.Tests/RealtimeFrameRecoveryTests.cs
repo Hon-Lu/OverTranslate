@@ -321,6 +321,134 @@ public sealed class RealtimeFrameRecoveryTests
         }
     });
 
+    private static Drawing.Bitmap TallStrokes(Drawing.Rectangle region)
+    {
+        var frame = new Drawing.Bitmap(region.Width, region.Height);
+        using var g = Drawing.Graphics.FromImage(frame);
+        g.Clear(Drawing.Color.Black);
+        for (int x = 45; x < 200; x += 24) g.FillRectangle(Drawing.Brushes.White, x, 24, 4, 42);
+        return frame;
+    }
+
+    [Fact]
+    public void A_real_result_matching_the_fallback_still_updates_its_backing() => OnSta(() =>
+    {
+        var window = new RealtimeBlockWindow(1, Region, TallStrokes, "EN", "ZH-HANT", "#FFFFFF", "#000000", 100);
+        try
+        {
+            var row = new Rect(20, 20, 210, 48);
+            var block = new OcrTextBlock("Young puppy", row, [row], 22);
+            Load(window, RealtimeTranslationSession.ForOverlay(block, null, false));
+            var before = Scrim(window).Children[0];
+            window.SetLines([RealtimeTranslationSession.ForOverlay(block, block.Text, false)]);
+            var band = Assert.IsAssignableFrom<Border>(Assert.Single(Scrim(window).Children));
+            Assert.NotSame(before, band);
+            Assert.True(Canvas.GetTop(band) + band.Height >= 66);
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_taller_detection_can_restore_descenders_without_moving_the_translation(
+        bool natural, bool border) => OnSta(() =>
+    {
+        var window = new RealtimeBlockWindow(1, Region, TallStrokes, "EN", "ZH-HANT", "#FFFFFF", "#000000", 100);
+        try
+        {
+            var row = new Rect(20, 27, 210, 33);
+            var line = new TranslatedBlock("Young puppy", "幼犬", row, [row], 22);
+            double Bottom()
+            {
+                var border = Assert.IsAssignableFrom<Border>(Assert.Single(Scrim(window).Children));
+                return Canvas.GetTop(border) + border.Height;
+            }
+
+            Load(window, line with { DetectedRow = new Rect(20, 24, 210, 40) });
+            var before = Bottom();
+            var label = Text(window).Children[0];
+            var expanded = line with { DetectedRow = new Rect(20, 22, 210, 44) };
+            if (natural || border)
+            {
+                window.ApplyAppearance(new("#FFFFFF", "#000000", 100, natural, false, border, null, null));
+                var held = Text(window).Children[0];
+                window.SetLines([expanded]);
+                Assert.Same(held, Text(window).Children[0]);
+                window.ApplyAppearance(new("#FFFFFF", "#000000", 100, false, false, false, null, null));
+            }
+            else window.SetLines([expanded]);
+            Assert.True(Bottom() > before);
+            Assert.Equal(Canvas.GetTop(label), Canvas.GetTop(Text(window).Children[0]));
+            var after = Text(window).Children[0];
+            window.SetLines([expanded with { DetectedRow = new Rect(20, 22, 210, 45) }]);
+            Assert.Same(after, Text(window).Children[0]);
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void A_solid_backing_follows_a_real_pixel_move_but_ignores_ocr_jitter() => OnSta(() =>
+    {
+        int grabs = 0;
+        using var image = TallStrokes(Region);
+        Drawing.Bitmap PictureAt(Drawing.Rectangle bounds)
+        {
+            var bitmap = new Drawing.Bitmap(bounds.Width, bounds.Height);
+            using var g = Drawing.Graphics.FromImage(bitmap);
+            g.Clear(Drawing.Color.Black);
+            g.DrawImageUnscaled(image, 0, grabs++ == 0 ? 0 : 1);
+            return bitmap;
+        }
+        var window = new RealtimeBlockWindow(1, Region, PictureAt, "EN", "ZH-HANT", "#FFFFFF", "#000000", 100);
+        try
+        {
+            var row = new Rect(20, 20, 210, 48);
+            var moved = Rect.Offset(row, 0, 1);
+            var line = new TranslatedBlock("Young puppy", "幼犬", row, [row], 22);
+            var next = line with { Bounds = moved, SourceLineBounds = [moved] };
+            Load(window, line);
+            var before = Assert.IsAssignableFrom<Border>(Assert.Single(Scrim(window).Children));
+            window.SetLines([next]);
+            Assert.Same(before, Assert.Single(Scrim(window).Children));
+            window.SetLines([next with { FollowedMotion = true }]);
+            var after = Assert.IsAssignableFrom<Border>(Assert.Single(Scrim(window).Children));
+            Assert.True(Canvas.GetTop(after) + after.Height >= 67);
+            window.SetLines([next]);
+            window.SetLines([next with { FollowedMotion = true }]);
+            Assert.Same(after, Assert.Single(Scrim(window).Children));
+            Assert.Equal(2, grabs);
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void A_steadied_type_size_does_not_shrink_the_source_being_covered() => OnSta(() =>
+    {
+        var window = new RealtimeBlockWindow(1, Region, TallStrokes, "EN", "ZH-HANT", "#FFFFFF", "#000000", 100);
+        try
+        {
+            var small = new Rect(20, 106, 160, 32);
+            var row = new Rect(20, 20, 210, 48);
+            for (int i = 0; i < 5; i++)
+            {
+                var prior = new TranslatedBlock($"long prior words {i}", $"先前的文字 {i}", small, [small], 17);
+                if (i == 0) Load(window, prior);
+                else window.SetLines([prior]);
+            }
+            window.SetLines([new TranslatedBlock("Young puppy", "幼犬", row, [row], 22)]);
+            var band = Assert.IsAssignableFrom<Border>(Assert.Single(Scrim(window).Children));
+            Assert.True(Canvas.GetTop(band) <= 24);
+            Assert.True(Canvas.GetTop(band) + band.Height >= 66);
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
+    });
+
     private static bool Repaired(RealtimeBlockWindow window) =>
         Scrim(window).Children.OfType<Border>().Any(b => b.Background is ImageBrush);
 

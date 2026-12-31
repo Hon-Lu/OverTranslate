@@ -12,6 +12,7 @@ namespace OverTranslate.Controls;
 internal sealed class GlyphOutline : Decorator
 {
     private Color? _edge;
+    private bool _fineRim;
 
     private GlyphOutline(TextBlock text)
     {
@@ -36,8 +37,10 @@ internal sealed class GlyphOutline : Decorator
             brush.Freeze();
             Label.Foreground = brush;
         }
-        if (_edge == ink.Edge) return;
+        bool fine = (ink.Edge == Colors.White || ink.FineRim) && OverlayInk.IsColoured(ink.Text);
+        if (_edge == ink.Edge && _fineRim == fine) return;
         _edge = ink.Edge;
+        _fineRim = fine;
         InvalidateVisual();
     }
 
@@ -55,11 +58,9 @@ internal sealed class GlyphOutline : Decorator
         if (root != this && TransformToAncestor(root) is Transform fit)
             scale *= fit.Value.Transform(new Vector(0, 1)).Length;
         scale = Math.Max(scale, .01);
-        // On small coloured type a full-width white contour can fill the
-        // counters. Keep the same proportional radius down to subpixel sizes.
-        bool lightRim = edge == Colors.White && Label.Foreground is SolidColorBrush body &&
-            OverlayInk.IsColoured(body.Color);
-        double radius = Math.Clamp(Label.FontSize * scale * .0565, lightRim ? .7 : 1.16, 1.73);
+        // On small coloured type a full-width contour can fill the counters.
+        // Keep a fine rim thin even if it has been recoloured for contrast.
+        double radius = Math.Clamp(Label.FontSize * scale * .0565, _fineRim ? .7 : 1.16, 1.73);
         var bounds = drawing.Bounds;
         if (bounds.Width <= 0 || bounds.Height <= 0 || !double.IsFinite(bounds.Width + bounds.Height)) return;
         // Include the soft outer pixel and allow rotated punctuation outside the advance.
