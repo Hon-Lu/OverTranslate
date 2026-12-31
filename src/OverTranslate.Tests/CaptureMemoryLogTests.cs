@@ -45,7 +45,7 @@ public class CaptureMemoryLogTests : IDisposable
             Assert.True(capture.Record(Stage.OcrStart));
             Assert.False(capture.Record(Stage.OcrStart)); // A re-selection or re-translation.
             capture.Record(Stage.OcrEnd);
-            capture.Record(Stage.Closed);
+            capture.Record(Stage.SessionEnd);
             capture.Flush();
             foreach (Stage stage in Enum.GetValues<Stage>())
             {
@@ -59,16 +59,22 @@ public class CaptureMemoryLogTests : IDisposable
         Assert.Equal(18, _lines.Logs.Count);
     }
 
-    [Fact]
-    public void ClosingBeforeTheFirstFrameFlushesJustTheStagesReached()
+    [Theory]
+    [InlineData(false, false)] // No bitmap, no window.
+    [InlineData(true, false)]  // Window setup failed.
+    [InlineData(true, true)]   // Cancelled before selecting.
+    public void EndingBeforeTheFirstFrameFlushesJustTheStagesReached(bool copied, bool hooks)
     {
         var capture = _budget.Begin()!;
-        capture.Record(Stage.Copied);
-        capture.Record(Stage.Closed);
+        if (copied) capture.Record(Stage.Copied);
+        if (hooks) capture.Record(Stage.Hooks);
+        capture.Record(Stage.SessionEnd);
         capture.Flush();
         Assert.False(capture.Record(Stage.Hooks));
-        Assert.Equal(3, _lines.Logs.Count);
-        Assert.StartsWith("Info|Capture 1 Closed ", _lines.Logs[2]);
+        Assert.False(capture.Record(Stage.OcrStart));
+        Assert.Equal(2 + (copied ? 1 : 0) + (hooks ? 1 : 0), _lines.Logs.Count);
+        Assert.StartsWith("Info|Capture 1 Before ", _lines.Logs[0]);
+        Assert.StartsWith("Info|Capture 1 SessionEnd ", _lines.Logs[^1]);
     }
 
     [Fact]
@@ -76,7 +82,7 @@ public class CaptureMemoryLogTests : IDisposable
     {
         var first = _budget.Begin()!;
         first.Record(Stage.OcrStart);
-        first.Record(Stage.Closed);
+        first.Record(Stage.SessionEnd);
         var second = _budget.Begin()!;
         Assert.False(first.Record(Stage.OcrEnd));
         second.Flush();
@@ -110,7 +116,7 @@ public class CaptureMemoryLogTests : IDisposable
         var capture = _budget.Begin()!;
         capture.Record(Stage.Copied);
         capture.Flush();
-        capture.Record(Stage.Closed);
+        capture.Record(Stage.SessionEnd);
         capture.Flush();
         Assert.Equal(3, target.Attempts);
     }

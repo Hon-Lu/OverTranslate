@@ -37,13 +37,13 @@ internal sealed class MemoryUsageLog : IDisposable
         }
     }
 
-    internal enum Stage { Before, Copied, Hooks, OcrStart, OcrEnd, Closed }
+    internal enum Stage { Before, Copied, Hooks, OcrStart, OcrEnd, SessionEnd }
 
     /// <summary>One window's numbers. Never keep the window, a bitmap or a continuation here.</summary>
     internal sealed class Capture(Logger log, int number)
     {
-        private const int Closed = 1 << (int)Stage.Closed;
-        private readonly Sample?[] _pending = new Sample?[(int)Stage.Closed + 1];
+        private const int SessionEnd = 1 << (int)Stage.SessionEnd;
+        private readonly Sample?[] _pending = new Sample?[(int)Stage.SessionEnd + 1];
         private int _seen;
         private bool _presented;
 
@@ -52,18 +52,22 @@ internal sealed class MemoryUsageLog : IDisposable
         public bool Record(Stage stage)
         {
             int bit = 1 << (int)stage;
-            if ((_seen & (Closed | bit)) != 0) return false;
+            if ((_seen & (SessionEnd | bit)) != 0) return false;
             _seen |= bit;
             try
             {
-                if (log.IsInfoEnabled) _pending[(int)stage] = Sample.Take();
+                if (log.IsInfoEnabled)
+                {
+                    var sample = Sample.Read(out bool complete);
+                    if (complete) _pending[(int)stage] = sample;
+                }
             }
             catch { /* An unavailable counter is a missing sample, not a zero. */ }
 
             // No formatting or file I/O on the way to the first visible frame. A capture
             // cancelled before that frame still gets its earlier samples out on close.
             bool sampled = _pending[(int)stage].HasValue;
-            if (_presented || stage == Stage.Closed) Flush();
+            if (_presented || stage == Stage.SessionEnd) Flush();
             return sampled;
         }
 
@@ -127,7 +131,10 @@ internal sealed class MemoryUsageLog : IDisposable
         int Handles, int GdiObjects, int UserObjects)
     {
         /// <summary>Reads the figures without collecting, allocating little, from any thread.</summary>
-        public static Sample Take()
+        // The half-hour line keeps the available values when a secondary counter fails.
+        public static Sample Take() => Read(out _);
+
+        internal static Sample Read(out bool complete)
         {
             // The pseudo-handle needs no closing; Process.GetCurrentProcess() would open a real one.
             nint self = GetCurrentProcess();
@@ -136,13 +143,12 @@ internal sealed class MemoryUsageLog : IDisposable
             if (!GetProcessMemoryInfo(self, ref counters, counters.cb))
                 throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
 
-            if (!GetProcessHandleCount(self, out uint handles))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            complete = GetProcessHandleCount(self, out uint handles);
 
             // As of the last collection; reading it never starts one. Index 3 is the large object heap.
             var gc = GC.GetGCMemoryInfo();
-            if (gc.GenerationInfo.Length <= 3) throw new InvalidOperationException("LOH counter unavailable");
-            long loh = gc.GenerationInfo[3].SizeAfterBytes;
+            complete &= gc.GenerationInfo.Length > 3;
+            long loh = gc.GenerationInfo.Length > 3 ? gc.GenerationInfo[3].SizeAfterBytes : 0;
 
             return new Sample(
                 (long)counters.PrivateUsage,
@@ -150,20 +156,16 @@ internal sealed class MemoryUsageLog : IDisposable
                 GC.GetTotalMemory(forceFullCollection: false),
                 loh,
                 (int)handles,
-                GuiObjects(self, GrGdiObjects),
-                GuiObjects(self, GrUserObjects));
+                GuiObjects(self, GrGdiObjects, ref complete),
+                GuiObjects(self, GrUserObjects, ref complete));
         }
 
-        private static int GuiObjects(nint process, uint kind)
+        private static int GuiObjects(nint process, uint kind, ref bool complete)
         {
             // A process without a UI can legitimately own no objects. Only zero with a
             // Win32 error means the query failed.
             uint count = GetGuiResources(process, kind);
-            if (count == 0)
-            {
-                int error = Marshal.GetLastWin32Error();
-                if (error != 0) throw new System.ComponentModel.Win32Exception(error);
-            }
+            if (count == 0 && Marshal.GetLastWin32Error() != 0) complete = false;
             return (int)count;
         }
     }

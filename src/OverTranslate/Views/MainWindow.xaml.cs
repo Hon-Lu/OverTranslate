@@ -891,7 +891,7 @@ public partial class MainWindow : Window
             // The capture window takes ownership only after the screen copy succeeds.
             screenshot?.Dispose();
             _pins.SetCapturing(false);
-            memory?.Record(CaptureStage.Closed);
+            memory?.Record(CaptureStage.SessionEnd);
             Log.Error(ex, "Screen capture failed — aborting selection");
             return;
         }
@@ -959,7 +959,7 @@ public partial class MainWindow : Window
                 captureWindow.Close();
                 _captureWindow = null;
                 screenshot.Dispose();
-                memory?.Record(CaptureStage.Closed);
+                memory?.Record(CaptureStage.SessionEnd);
                 return;
             }
 
@@ -980,7 +980,7 @@ public partial class MainWindow : Window
             CloseAll("setup failed");
             _pins.SetCapturing(false);
             screenshot.Dispose();
-            memory?.Record(CaptureStage.Closed);
+            memory?.Record(CaptureStage.SessionEnd);
         }
     }
 
@@ -2109,6 +2109,8 @@ public partial class MainWindow : Window
         var capture = _captureWindow;
         _captureWindow = null;
         CloseWindow(capture, w => w.Close(), nameof(ScreenCaptureWindow));
+        // The session is retired even if a Close failed. Sample before restoring other windows.
+        memory?.Record(CaptureStage.SessionEnd);
 
         // Last, so a shell hidden for this capture comes back only once the screen is clear of the
         // dim layer and overlay it would otherwise be raised behind.
@@ -2118,7 +2120,6 @@ public partial class MainWindow : Window
         // they would come back over a capture still being torn down. Unconditional — it does nothing
         // unless this capture is the one that stood a session down.
         RealtimeSessionController.Instance.ResumeAfterCapture();
-        memory?.Record(CaptureStage.Closed);
     }
 
     /// <summary>
