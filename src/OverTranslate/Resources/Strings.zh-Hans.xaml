@@ -767,6 +767,7 @@
     <sys:String x:Key="S.Settings.CapturePinHotkeyNote">仅在显示截图翻译结果时有效，将截图固定在最上层，方便对照。</sys:String>
     <sys:String x:Key="S.Settings.CaptureCopyConflict">“Ctrl+C 复制截图”和截图工具栏的 Ctrl+C+C 快捷键只能启用其中一个。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">打开翻译窗口</sys:String>
+    <sys:String x:Key="S.Settings.TextTranslateHotkeyNote">打开窗口并切换到文字翻译页面。</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">截图翻译框选完成时立即翻译，不需要再手动点击。</sys:String>
     <sys:String x:Key="S.Settings.Startup">开机启动</sys:String>
     <sys:String x:Key="S.Settings.StartupCheck">开机时自动启动</sys:String>

@@ -774,6 +774,7 @@
     <sys:String x:Key="S.Settings.CapturePinHotkeyNote">تثبيت لقطة الشاشة فوق النوافذ أثناء عرض نتيجة الالتقاط.</sys:String>
     <sys:String x:Key="S.Settings.CaptureCopyConflict">لا يمكن تفعيل نسخ اللقطة باستخدام Ctrl+C واختصار Ctrl+C+C في شريط الالتقاط معًا.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">فتح النافذة</sys:String>
+    <sys:String x:Key="S.Settings.TextTranslateHotkeyNote">يفتح النافذة على صفحة ترجمة النص.</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">الترجمة فور تحديد منطقة التقاط الشاشة، دون الحاجة إلى أي نقرة إضافية.</sys:String>
     <sys:String x:Key="S.Settings.Startup">بدء التشغيل</sys:String>
     <sys:String x:Key="S.Settings.StartupCheck">التشغيل عند بدء تشغيل Windows</sys:String>

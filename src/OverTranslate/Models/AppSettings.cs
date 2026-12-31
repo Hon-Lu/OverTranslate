@@ -277,6 +277,26 @@ public class AppSettings
     /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
     public bool CapturePinHotkeyEnabled { get; set; }
 
+    /// <summary>
+    /// The shortcut that opens the shell on 文字翻譯. Not set by default.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="TranslationWindowHotkeyModifiers"/>, which returns to the page last shown.
+    /// Unset so an existing installation does not lose a combination to a shortcut it never chose.
+    /// </remarks>
+    public uint TextTranslateHotkeyModifiers { get; set; }
+
+    /// <inheritdoc cref="TextTranslateHotkeyModifiers"/>
+    public uint TextTranslateHotkeyVirtualKey { get; set; }
+
+    /// <inheritdoc cref="TextTranslateHotkeyModifiers"/>
+    public string TextTranslateHotkeyDisplay { get; set; } = "";
+    public ShortcutInputKind TextTranslateHotkeyInputKind { get; set; } = ShortcutInputKind.Keyboard;
+    public GamepadShortcutButton TextTranslateHotkeyGamepadButton { get; set; } = GamepadShortcutButton.None;
+
+    /// <inheritdoc cref="TranslationWindowHotkeyEnabled"/>
+    public bool TextTranslateHotkeyEnabled { get; set; }
+
     public string SourceLanguage { get; set; } = LanguageData.DefaultOcrSourceLanguage;
     public string TargetLanguage { get; set; } = "ZH-HANT";
     public TranslationProvider Provider { get; set; } = TranslationProvider.Microsoft;

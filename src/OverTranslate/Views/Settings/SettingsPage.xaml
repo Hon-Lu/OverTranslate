@@ -1271,7 +1271,8 @@
                         </Grid>
 
                         <!-- One block per feature, named as the rail names it: 截圖翻譯, the feature the
-                             application is for, then 即時翻譯, 取詞翻譯 and 替換翻譯. Then 開啟翻譯視窗
+                             application is for, then 即時翻譯, 取詞翻譯, 替換翻譯 and
+                             文字翻譯. Then 開啟翻譯視窗
                              under a rule, because it opens the window rather than starting a feature. A
                              feature with more than one shortcut lists them inside its block, under its
                              name. Each row is a name, at most one line on what the name does not say, and
@@ -1659,6 +1660,42 @@
                                                 Click="HotkeyClear_Click"/>
                                     </Grid>
                                     <ContentControl x:Name="QuickTranslateElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 文字翻譯: the page itself, where 開啟翻譯視窗 returns to the last one shown. -->
+                            <Border Style="{StaticResource HotkeyRow}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="{StaticResource HotkeyBoxWidth}"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Style="{StaticResource HotkeyRowIcon}">
+                                            <Path Style="{StaticResource DrawnMark}"
+                                                  Data="{StaticResource TextTranslateMarkGeometry}"
+                                                  Stroke="{DynamicResource AppAccent}"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Style="{StaticResource HotkeyRowText}">
+                                            <TextBlock Text="{DynamicResource S.Shell.TextTranslate}"
+                                                       Style="{StaticResource OptionTitle}"/>
+                                            <TextBlock Text="{DynamicResource S.Settings.TextTranslateHotkeyNote}"
+                                                       Style="{StaticResource OptionDescription}"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="3" x:Name="TextTranslateHotkeyBox"
+                                                 Style="{StaticResource HotkeyBox}"
+                                                 PreviewMouseLeftButtonDown="HotkeyBox_PreviewMouseLeftButtonDown"
+                                                 PreviewKeyDown="HotkeyBox_PreviewKeyDown"
+                                                 PreviewKeyUp="HotkeyBox_PreviewKeyUp"
+                                                 GotFocus="HotkeyBox_GotFocus"
+                                                 LostFocus="HotkeyBox_LostFocus"/>
+                                        <Button Grid.Column="3" x:Name="TextTranslateHotkeyClearBtn"
+                                                Style="{StaticResource HotkeyClearButton}"
+                                                Click="HotkeyClear_Click"/>
+                                    </Grid>
+                                    <ContentControl x:Name="TextTranslateElevatedNote" Style="{StaticResource HotkeyElevatedNote}"/>
                                 </StackPanel>
                             </Border>
 

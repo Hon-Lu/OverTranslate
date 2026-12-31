@@ -771,6 +771,7 @@
     <sys:String x:Key="S.Settings.CapturePinHotkeyNote">キャプチャ結果の表示中に、スクリーンショットを最前面に固定します。</sys:String>
     <sys:String x:Key="S.Settings.CaptureCopyConflict">Ctrl+C でのスクリーンショットのコピーと、キャプチャツールバーの Ctrl+C+C は同時に使えません。</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">翻訳ウィンドウを開く</sys:String>
+    <sys:String x:Key="S.Settings.TextTranslateHotkeyNote">ウィンドウを開き、テキスト翻訳ページを表示します。</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">キャプチャ翻訳で範囲を選び終えた時点ですぐ翻訳し、クリックの手間をなくします。</sys:String>
     <sys:String x:Key="S.Settings.Startup">スタートアップ</sys:String>
     <sys:String x:Key="S.Settings.StartupCheck">Windows の起動時に自動で開始する</sys:String>

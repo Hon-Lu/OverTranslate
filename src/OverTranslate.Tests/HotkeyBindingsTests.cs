@@ -164,13 +164,48 @@ public class HotkeyBindingsTests
 
         var resolved = HotkeyBindings.Resolve(settings);
         Assert.All(
-            // 原文對照, 隱藏譯文 and the capture toolbar's three start unset, so they hold nothing to
+            // 原文對照, 隱藏譯文, 文字翻譯 and the capture toolbar's three start unset, so they hold nothing to
             // clash with.
             resolved.Where(b => b.Action is not
                 (HotkeyAction.Capture or HotkeyAction.RealtimeCompare or HotkeyAction.RealtimeHide or
                  HotkeyAction.CaptureToggle or HotkeyAction.CaptureCopyText or HotkeyAction.CaptureEditSelection or
-                 HotkeyAction.CapturePin)),
+                 HotkeyAction.CapturePin or HotkeyAction.TextTranslate)),
             binding => Assert.True(binding.IsActive));
+    }
+
+    [Fact]
+    public void TextTranslateStartsUnsetAndIsLiveOnceSet()
+    {
+        var settings = new AppSettings();
+        Assert.False(TextTranslate().Enabled);
+        Assert.Empty(HotkeyBindings.KeysFor(settings, HotkeyAction.TextTranslate));
+
+        settings.TextTranslateHotkeyEnabled = true;
+        settings.TextTranslateHotkeyModifiers = CtrlAlt;
+        settings.TextTranslateHotkeyVirtualKey = 0x54;
+        settings.TextTranslateHotkeyDisplay = "Ctrl+Alt+T";
+
+        Assert.True(TextTranslate().IsActive);
+        Assert.Equal(["Ctrl", "Alt", "T"], HotkeyBindings.KeysFor(settings, HotkeyAction.TextTranslate));
+
+        HotkeyBinding TextTranslate() =>
+            HotkeyBindings.Resolve(settings).Single(b => b.Action == HotkeyAction.TextTranslate);
+    }
+
+    [Fact]
+    public void TextTranslateGivesWayToAShortcutThatWasThereBeforeIt()
+    {
+        var settings = new AppSettings
+        {
+            TextTranslateHotkeyEnabled = true,
+            TextTranslateHotkeyModifiers = CtrlAlt,
+            TextTranslateHotkeyVirtualKey = 0x57, // the translation window's default
+        };
+
+        var resolved = HotkeyBindings.Resolve(settings);
+        Assert.True(resolved.Single(b => b.Action == HotkeyAction.TranslationWindow).IsActive);
+        Assert.Equal(HotkeyAction.TranslationWindow,
+            resolved.Single(b => b.Action == HotkeyAction.TextTranslate).ShadowedBy);
     }
 
     [Fact]

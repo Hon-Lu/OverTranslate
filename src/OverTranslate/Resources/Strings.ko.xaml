@@ -771,6 +771,7 @@
     <sys:String x:Key="S.Settings.CapturePinHotkeyNote">캡처 결과가 표시될 때 스크린샷을 항상 위에 고정합니다.</sys:String>
     <sys:String x:Key="S.Settings.CaptureCopyConflict">Ctrl+C로 캡처 복사와 캡처 도구 모음의 Ctrl+C+C 단축키는 동시에 사용할 수 없습니다.</sys:String>
     <sys:String x:Key="S.Settings.WindowHotkey">번역 창 열기</sys:String>
+    <sys:String x:Key="S.Settings.TextTranslateHotkeyNote">창을 열고 텍스트 번역 페이지를 표시합니다.</sys:String>
     <sys:String x:Key="S.Settings.AutoTranslateCheck">캡처 번역에서 영역을 다 지정하면 곧바로 번역해, 따로 누를 필요가 없습니다.</sys:String>
     <sys:String x:Key="S.Settings.Startup">시작 프로그램</sys:String>
     <sys:String x:Key="S.Settings.StartupCheck">Windows 시작 시 자동 실행</sys:String>

@@ -97,6 +97,9 @@ public partial class ShellWindow : Window
 
     public TranslationPage TranslationPage => _translationPage;
 
+    /// <summary>The page on show, or null before the first one is mounted.</summary>
+    public ShellPage? CurrentPage => _current;
+
     /// <summary>
     /// Shows the shell on <paramref name="page"/>, creating it if needed, and returns the
     /// live instance so callers can push content into a page.
@@ -295,6 +298,7 @@ public partial class ShellWindow : Window
 
         CaptureHotkeyText.Text = Hint(HotkeyAction.Capture, settings.HotkeyDisplay);
         QuickLookupHotkeyText.Text = Hint(HotkeyAction.QuickLookup, settings.QuickLookupHotkeyDisplay);
+        TextTranslateHotkeyText.Text = Hint(HotkeyAction.TextTranslate, settings.TextTranslateHotkeyDisplay);
     }
 
     /// <summary>

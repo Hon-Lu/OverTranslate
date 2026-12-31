@@ -16,6 +16,7 @@ public enum HotkeyAction
     CaptureCopyText,
     CaptureEditSelection,
     CapturePin,
+    TextTranslate,
 }
 
 /// <summary>
@@ -179,6 +180,11 @@ public static class HotkeyBindings
             settings.CapturePinHotkeyModifiers,
             settings.CapturePinHotkeyVirtualKey,
             settings.CapturePinHotkeyGamepadButton),
+        HotkeyAction.TextTranslate => BuildTrigger(
+            settings.TextTranslateHotkeyInputKind,
+            settings.TextTranslateHotkeyModifiers,
+            settings.TextTranslateHotkeyVirtualKey,
+            settings.TextTranslateHotkeyGamepadButton),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -196,6 +202,7 @@ public static class HotkeyBindings
         HotkeyAction.CaptureCopyText => settings.CaptureCopyTextHotkeyDisplay,
         HotkeyAction.CaptureEditSelection => settings.CaptureEditSelectionHotkeyDisplay,
         HotkeyAction.CapturePin => settings.CapturePinHotkeyDisplay,
+        HotkeyAction.TextTranslate => settings.TextTranslateHotkeyDisplay,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
@@ -355,6 +362,10 @@ public static class HotkeyBindings
             (HotkeyAction.CapturePin,
                 TriggerFor(settings, HotkeyAction.CapturePin),
                 settings.CapturePinHotkeyEnabled),
+            // Last because it is the newest: it gives way to every shortcut that was there before it.
+            (HotkeyAction.TextTranslate,
+                TriggerFor(settings, HotkeyAction.TextTranslate),
+                settings.TextTranslateHotkeyEnabled),
         };
 
         var claimed = new Dictionary<ShortcutTrigger, HotkeyAction>();

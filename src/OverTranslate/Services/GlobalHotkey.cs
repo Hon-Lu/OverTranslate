@@ -46,6 +46,9 @@ public class GlobalHotkey : IDisposable
     public const int CaptureEditSelectionId = 9011;
     public const int CapturePinId = 9012;
 
+    /// <summary>The shortcut that opens the shell on 文字翻譯.</summary>
+    public const int TextTranslateId = 9013;
+
     public GlobalHotkey(int id) => _id = id;
 
     /// <summary>
