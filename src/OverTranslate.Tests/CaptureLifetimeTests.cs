@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OverTranslate.Layout;
 using OverTranslate.Models;
@@ -10,6 +11,7 @@ using OverTranslate.Services.Ocr;
 using OverTranslate.Views;
 using OverTranslate.Views.Capture;
 using Xunit;
+using Bitmap = System.Drawing.Bitmap;
 
 namespace OverTranslate.Tests;
 
@@ -70,6 +72,67 @@ public class CaptureLifetimeTests
         Assert.Single(result.TranslatedBlocks);
         Assert.Single(result.ColoredBlocks);
     });
+
+    [Fact]
+    public void CopyAndRecognitionKeepIndependentPixelsAfterClose() => OnSta(() =>
+    {
+        using var frame = new Bitmap(13, 9);
+        frame.SetPixel(6, 4, System.Drawing.Color.FromArgb(128, 11, 29, 47));
+        frame.SetPixel(12, 8, System.Drawing.Color.FromArgb(255, 31, 79, 127));
+        var capture = SelectCorner(frame);
+        using var request = Assert.IsType<Bitmap>(capture.CreateProcessingBitmap(out bool first));
+        Assert.True(first);
+        Assert.Equal(new System.Drawing.Rectangle(6, 4, 7, 5), capture.CropPixels);
+
+        request.SetPixel(6, 4, System.Drawing.Color.White);
+        using var retry = Assert.IsType<Bitmap>(capture.CreateProcessingBitmap(out bool second));
+        Assert.False(second);
+        var copy = Assert.IsAssignableFrom<BitmapSource>(capture.CreateSelectionImage());
+        capture.Close();
+
+        Assert.Equal(System.Drawing.Color.White.ToArgb(), request.GetPixel(6, 4).ToArgb());
+        Assert.Equal(System.Drawing.Color.FromArgb(255, 31, 79, 127).ToArgb(), retry.GetPixel(6, 4).ToArgb());
+        Assert.True(copy.IsFrozen);
+        Assert.Equal((7, 5, 96d, 96d), (copy.PixelWidth, copy.PixelHeight, copy.DpiX, copy.DpiY));
+        var pixel = new byte[4];
+        copy.CopyPixels(new Int32Rect(0, 0, 1, 1), pixel, 4, 0);
+        Assert.Equal(new byte[] { 47, 29, 11, 128 }, pixel);
+        Assert.Null(capture.CreateSelectionImage());
+        Assert.Null(capture.CreateProcessingBitmap(out _));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedCropRestoresEditingOnlyForANewLock(bool alreadyLocked) => OnSta(() =>
+    {
+        using var frame = new Bitmap(13, 9);
+        var capture = SelectCorner(frame);
+        if (alreadyLocked) Assert.True(capture.PrepareForProcessing(out _));
+
+        var original = capture.ScreenshotImage.Source;
+        // An unsupported format makes the copy fail without simulating memory pressure.
+        capture.ScreenshotImage.Source = new WriteableBitmap(13, 9, 96, 96,
+            System.Windows.Media.PixelFormats.Gray8, null);
+        Assert.Throws<ArgumentException>(() => capture.CreateProcessingBitmap(out _));
+
+        capture.ScreenshotImage.Source = original;
+        using var retry = Assert.IsType<Bitmap>(capture.CreateProcessingBitmap(out bool locked));
+        Assert.Equal(!alreadyLocked, locked);
+        capture.Close();
+    });
+
+    // Supply the same frozen pixels as OnSourceInitialized, without creating an HWND.
+    private static ScreenCaptureWindow SelectCorner(Bitmap frame)
+    {
+        var capture = new ScreenCaptureWindow(frame, new System.Drawing.Rectangle(-2560, -200, 13, 9));
+        capture.ScreenshotImage.Source = BitmapInterop.ToBitmapSource(frame, 144);
+        frame.Dispose();
+        typeof(ScreenCaptureWindow).GetMethod("FinishDrag", Private)!
+            .Invoke(capture, [new Rect(6.75, 4.25, 7, 5)]);
+        Assert.Equal(IntPtr.Zero, new WindowInteropHelper(capture).Handle);
+        return capture;
+    }
 
     [Fact]
     public void LateCloseAndCancelledRequestCannotRetireTheNextCapture() => OnSta(() =>

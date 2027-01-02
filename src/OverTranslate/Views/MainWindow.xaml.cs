@@ -1223,7 +1223,8 @@ public partial class MainWindow : Window
 
         try
         {
-            if (requestCaptureWindow == null || !requestCaptureWindow.PrepareForProcessing(out frameStillRestorable))
+            using var workBitmap = requestCaptureWindow?.CreateProcessingBitmap(out frameStillRestorable);
+            if (requestCaptureWindow == null || workBitmap == null)
             {
                 ShowNotice(
                     LocalizationService.Get("S.Main.RecogniseFailedTitle"),
@@ -1236,14 +1237,6 @@ public partial class MainWindow : Window
             _lastSelPhysWidth  = requestCaptureWindow.Selection.Width;
             _lastSelPhysHeight = requestCaptureWindow.Selection.Height;
             selRect = requestCaptureWindow.Selection;
-
-            // The capture window owns CroppedBitmap and disposes it the instant it closes (Esc,
-            // CloseAll, re-capture). OCR runs on a thread pool thread and the colour sampling below
-            // happens after a second await, so both would read freed GDI+ memory if they used that
-            // instance directly. Take our own copy up front — cloning here is safe because we are
-            // still on the UI thread with no await since PrepareForTranslation — and let its
-            // lifetime match this request instead of the window's.
-            using var workBitmap = ClonePixels(requestCaptureWindow.CroppedBitmap!);
 
             var stage = Stopwatch.GetTimestamp();
             var recognition = await RecognizeCropAsync(
@@ -1676,11 +1669,6 @@ public partial class MainWindow : Window
         _overlayWindow?.SetFilteredGroups(state?.Source, filtered, bar);
     }
 
-    // Deep copy of a capture crop, owned by the caller. Clone(Rectangle, PixelFormat) allocates a
-    // fresh GDI+ bitmap and copies the pixels, so the copy stays valid after the source is disposed.
-    private static Bitmap ClonePixels(Bitmap source) =>
-        source.Clone(new Rectangle(0, 0, source.Width, source.Height), source.PixelFormat);
-
     /// <summary>
     /// Recognises the locked crop, or hands back its last recognition when nothing recognition
     /// sees has changed — see <see cref="CaptureOcrReuse"/>.
@@ -1781,7 +1769,8 @@ public partial class MainWindow : Window
 
         try
         {
-            if (requestCaptureWindow == null || !requestCaptureWindow.PrepareForProcessing(out frameLockedByThisCopy))
+            using var workBitmap = requestCaptureWindow?.CreateProcessingBitmap(out frameLockedByThisCopy);
+            if (requestCaptureWindow == null || workBitmap == null)
             {
                 ShowNotice(
                     LocalizationService.Get("S.Main.RecogniseFailedTitle"),
@@ -1794,8 +1783,6 @@ public partial class MainWindow : Window
             _lastSelPhysWidth  = requestCaptureWindow.Selection.Width;
             _lastSelPhysHeight = requestCaptureWindow.Selection.Height;
             selRect = requestCaptureWindow.Selection;
-
-            using var workBitmap = ClonePixels(requestCaptureWindow.CroppedBitmap!);
 
             var recognition = await RecognizeCropAsync(
                 requestCaptureWindow,
