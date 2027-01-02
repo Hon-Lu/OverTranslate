@@ -823,6 +823,15 @@ public sealed class RealtimeTranslationSession
                     continue;
                 }
                 scrolledPast = 0;
+                if (follow.TakePageTurn())
+                {
+                    // The page has already held still. Read it at once, without confirming
+                    // or merging any words from the old page.
+                    state.Invalidate();
+                    pump.ForgetHeldLines();
+                    demanded = true;
+                    redraw = true;
+                }
 
                 // Translations were moved with their text, or dropped: what is on the screen is no
                 // longer what the last reading put there, so the next one is drawn whether or not
@@ -1822,8 +1831,6 @@ public sealed class RealtimeTranslationSession
         string targetLanguage,
         CancellationToken token)
     {
-        private readonly RealtimePublishOrder _order = new();
-
         private readonly RealtimeRetryBackoff _retry = new();
 
         // The lines still being typed out — see RealtimeTypingHold. Only ever touched from the
@@ -1833,8 +1840,16 @@ public sealed class RealtimeTranslationSession
         // The last pass posted, for a settle to send again once its held lines have stopped.
         private List<OcrTextBlock> _lastPosted = [];
 
+        // Called on the poll loop. A settle must never post the old page's
+        // held lines with the new page's frame and reading number.
+        public void ForgetHeldLines()
+        {
+            _hold.Reset();
+            _lastPosted = [];
+        }
+
         /// <summary>Claims the number identifying this pass in the order the region was read.</summary>
-        public long NextPass() => _order.NextPass();
+        public long NextPass() => follow.NextPass();
 
         /// <summary>Whether the last pass left a line held back while it was typed out.</summary>
         public bool Holding => _hold.Holding;
@@ -1889,7 +1904,12 @@ public sealed class RealtimeTranslationSession
             }
 
             // From the frame it was read in, so the answer is drawn where the text is by then.
-            follow.Track(pass, blocks, frame, readFrom);
+            if (!follow.Track(pass, blocks, frame, readFrom))
+            {
+                // A new page settled during OCR. Its reading is due at the next poll.
+                session._translationSlots.Release();
+                return;
+            }
 
             // Captured after OCR. If a pause arrives from here onward, this pass is stale and both
             // TranslateAsync and the pre-publish check below refuse to let it repopulate the cache or
@@ -1918,6 +1938,7 @@ public sealed class RealtimeTranslationSession
                 try
                 {
                     session.SetBusy(true);
+                    if (follow.OnPreviousPage(readFrom)) return;
                     var translated = await session.TranslateAsync(
                         blocks, sourceLanguage, targetLanguage, filter, generation, hold, token);
                     var translateMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -1970,6 +1991,7 @@ public sealed class RealtimeTranslationSession
                 }
                 catch (Exception ex)
                 {
+                    if (follow.OnPreviousPage(readFrom)) return;
                     Log.Warn(ex, "Realtime translation failed for region {Region}", region.Id);
                     Report(RealtimeFailureStage.Translate, DescribeFailure(ex));
                     _retry.RequestAfterFailure();
@@ -1989,12 +2011,11 @@ public sealed class RealtimeTranslationSession
             IReadOnlyList<TranslatedBlock> lines,
             int? generation = null)
         {
-            if (!_order.TryClaim(pass)) return false;
+            if (!follow.Publish(pass, lines, generation ?? session._translationCache.Generation)) return false;
 
             // Cleared: nothing is up to be typed on from.
-            if (lines.Count == 0) _hold.Reset();
+            if (lines.Count == 0) ForgetHeldLines();
 
-            follow.Publish(pass, lines, generation ?? session._translationCache.Generation);
             // The region shows what it should again, so a translation that failed before is over.
             Recovered(RealtimeFailureStage.Translate);
             return true;

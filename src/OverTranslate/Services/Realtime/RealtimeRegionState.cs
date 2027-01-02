@@ -1069,6 +1069,9 @@ internal sealed class RealtimeRegionState
         _keepLabelGrids = false;
         _previousLabels = null;
         ReadingAgain = false;
+        // A demanded read (e.g. a page turn) bypasses Examine. Its previous
+        // confirmation must not substitute the just-cleared LastRead for OCR.
+        SamePictureAsRead = false;
         RenderedText = "";
         RenderedConfidence = 0;
     }

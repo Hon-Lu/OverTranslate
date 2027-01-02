@@ -36,12 +36,9 @@ internal enum ScrollPace
 /// keeps moving, and drawn again where the text has come to rest — or dropped, if it has left the
 /// block or been lost sight of, for the next reading to bring back.</para>
 ///
-/// <para>Everything here acts on proof that a particular text moved, and does nothing without it.
-/// A translation whose text is still where it was stays, whatever the picture around it does. One
-/// whose text has changed, or gone, or cannot be found, also stays: that is a question about
-/// words, it belongs to the reading, and the reading answers it as it always has. So a subtitle
-/// over a video, a line of dialogue being typed out and a panel in a game are not treated any
-/// differently than before — none of them is ever the same pixels somewhere else.</para>
+/// <para>One line changing or disappearing is left for recognition to decide. When a page turns
+/// without scrolling, the disappearance of text across the page on a settled picture can retire
+/// the old translations while the new page is still being read.</para>
 ///
 /// <para>Passes are followed from the moment they are read, not from when they are drawn: the
 /// translation of a line read just before a scroll arrives during it, and has to be told where
@@ -98,6 +95,7 @@ internal sealed class RealtimeScrollFollow
     private const int MaxWaiting = 8;
 
     private readonly object _sync = new();
+    private readonly RealtimePublishOrder _order = new();
     private readonly int _region;
     private readonly Action<IReadOnlyList<TranslatedBlock>, int> _draw;
     private readonly List<Pass> _waiting = [];
@@ -116,6 +114,12 @@ internal sealed class RealtimeScrollFollow
     private IReadOnlyList<ScrollShift> _lastShifts = [];
     private long _observedAt;
     private long _changedAt;
+
+    // A reading belongs to the picture it started on, even when OCR finishes a page later.
+    private long _picture;
+    private long _pageStart;
+    private bool _checkPage;
+    private bool _readNewPage;
 
     // How far the picture has moved in all, so a reading can be told how far it moved meanwhile.
     private int _travelX;
@@ -172,9 +176,10 @@ internal sealed class RealtimeScrollFollow
     // Kept off the screen: moving, while moving text is hidden.
     private bool Hidden(Followed text) => text.Moving && _hideWhileMoving;
 
-    private sealed class Pass(long number, Followed[] texts)
+    private sealed class Pass(long number, Followed[] texts, long picture)
     {
         public long Number { get; } = number;
+        public long Picture { get; } = picture;
         public Followed[] Texts { get; } = texts;
         public IReadOnlyList<TranslatedBlock>? Lines { get; set; }
         public int Generation { get; set; }
@@ -234,6 +239,8 @@ internal sealed class RealtimeScrollFollow
             var print = _prints.Capture(pixels);
             if (before is null || before.Width != print.Width || before.Height != print.Height)
             {
+                _picture++;
+                _checkPage = false;
                 _strokes.Reset();
                 _lastShifts = [];
                 _observedAt = _changedAt = now;
@@ -252,14 +259,21 @@ internal sealed class RealtimeScrollFollow
                 _observedAt = now;
                 _scrolling = false;
                 PictureAtRest = true;
+                if (_checkPage)
+                {
+                    _checkPage = false;
+                    CheckPage(pixels);
+                }
                 var settled = Settle(pixels);
                 if (Arrive() || settled) Draw();
                 return ScrollPace.Readable;
             }
 
             var elapsed = Stopwatch.GetElapsedTime(_observedAt, now);
+            _picture++;
             _observedAt = _changedAt = now;
             _lastShifts = _prints.FindShifts(before, print);
+            _checkPage = _lastShifts.Count == 0 && !_scrolling && !AnyMoving();
             if (_lastShifts.Count > 0)
             {
                 _travelX += _lastShifts[0].Dx;
@@ -332,6 +346,51 @@ internal sealed class RealtimeScrollFollow
 
     private bool AnyStanding() => Passes().Any(pass => pass.Texts.Any(text => !text.Moving && !text.Gone));
 
+    // Check once after a non-scrolling change has held for RestAfter. A page can turn while
+    // the first translation is still pending, so its anchors count even before it is drawn.
+    private void CheckPage(FramePixels pixels)
+    {
+        var previous = Passes().FirstOrDefault(pass => pass.Picture < _picture && pass.Texts.Length > 0);
+        if (previous is null || previous.Texts.Length < 2) return;
+
+        // Require a gap of a fifth of the frame between two lost texts, well beyond
+        // adjacent rows of one caption. A weak anchor casts no vote either way, and
+        // even one line still in place leaves the decision to recognition.
+        int minRight = pixels.Width, maxLeft = 0, minBottom = pixels.Height, maxTop = 0;
+        foreach (var text in previous.Texts)
+        {
+            if (text.Gone || text.Anchor.PresenceAt(pixels, text.Dx, text.Dy) is not { } presence) continue;
+            if (presence >= Absent) return;
+            var box = text.Now;
+            minRight = Math.Min(minRight, box.Right);
+            maxLeft = Math.Max(maxLeft, box.Left);
+            minBottom = Math.Min(minBottom, box.Bottom);
+            maxTop = Math.Max(maxTop, box.Top);
+        }
+        if (maxTop - minBottom <= pixels.Height / 5 && maxLeft - minRight <= pixels.Width / 5) return;
+
+        _pageStart = _picture;
+        _waiting.RemoveAll(pass => pass.Picture < _pageStart);
+        if (_arriving?.Picture < _pageStart) _arriving = null;
+        if (_shown is { } shown && shown.Picture < _pageStart)
+        {
+            _shown = null;
+            _draw([], shown.Generation);
+        }
+        _readNewPage = _waiting.Count == 0 && _arriving is null;
+    }
+
+    /// <summary>Read the settled page now unless a translation of it is already on its way.</summary>
+    public bool TakePageTurn()
+    {
+        lock (_sync)
+        {
+            var read = _readNewPage;
+            _readNewPage = false;
+            return read;
+        }
+    }
+
     // Puts the pass that was waiting for its text to be found in place of what is shown, once
     // every text in it has been found or given up. Says whether it did.
     private bool Arrive()
@@ -356,13 +415,20 @@ internal sealed class RealtimeScrollFollow
     }
 
     /// <summary>Where the picture had got to when a reading began — see <see cref="Track"/>.</summary>
-    internal readonly record struct ReadStart(int TravelX, int TravelY, bool Moving);
+    internal readonly record struct ReadStart(int TravelX, int TravelY, bool Moving, long Picture);
 
     /// <summary>Marks the frame a reading is about to be made from.</summary>
     public ReadStart BeginRead()
     {
-        lock (_sync) return new ReadStart(_travelX, _travelY, _lastShifts.Count > 0);
+        lock (_sync) return new ReadStart(_travelX, _travelY, _lastShifts.Count > 0, _picture);
     }
+
+    public bool OnPreviousPage(ReadStart start)
+    {
+        lock (_sync) return start.Picture < _pageStart;
+    }
+
+    public long NextPass() => _order.NextPass();
 
     // One followed text against this poll's frame.
     private void Follow(Followed text, FramePixels pixels, ScrollPrint before, ScrollPrint print, double polls)
@@ -472,7 +538,7 @@ internal sealed class RealtimeScrollFollow
     /// translation can be drawn where the text is by the time it arrives.
     /// </summary>
     /// <param name="start">What <see cref="BeginRead"/> gave when that frame was taken.</param>
-    public void Track(long pass, IReadOnlyList<OcrTextBlock> blocks, Bitmap frame, ReadStart start)
+    public bool Track(long pass, IReadOnlyList<OcrTextBlock> blocks, Bitmap frame, ReadStart start)
     {
         using var pixels = FramePixels.Lock(frame);
         var texts = new Followed[blocks.Count];
@@ -487,6 +553,7 @@ internal sealed class RealtimeScrollFollow
 
         lock (_sync)
         {
+            if (start.Picture < _pageStart) return false;
             // Read from a frame the picture was moving in, or one it has moved on from since: the
             // text is taken to have gone with the picture, and its translation stays off the screen
             // until the picture stops and the text is found — there, or where it was read.
@@ -501,8 +568,14 @@ internal sealed class RealtimeScrollFollow
                             Rectangle.Inflate(text.Bounds, EdgeMargin, EdgeMargin), new Rectangle(0, 0, frame.Width, frame.Height)));
                 }
 
-            _waiting.Add(new Pass(pass, texts));
+            // On the initial read the page may have turned and settled before any
+            // anchors were available to check. Let the next observation judge them.
+            else if (start.Picture < _picture) _checkPage = true;
+
+            _waiting.Add(new Pass(pass, texts, start.Picture));
+            _readNewPage = false;
             if (_waiting.Count > MaxWaiting) _waiting.RemoveAt(0);
+            return true;
         }
     }
 
@@ -510,28 +583,33 @@ internal sealed class RealtimeScrollFollow
     /// A pass's translated lines, to be drawn where their text now is: at once, when the text has
     /// not moved since it was read, which is nearly always.
     /// </summary>
-    public void Publish(long pass, IReadOnlyList<TranslatedBlock> lines, int generation)
+    public bool Publish(long pass, IReadOnlyList<TranslatedBlock> lines, int generation)
     {
         lock (_sync)
         {
             var tracked = _waiting.Find(waiting => waiting.Number == pass);
+            // A page turn discarded this translation while the provider was answering.
+            // Claim and draw under the same lock so an older reply cannot race a clear.
+            if ((lines.Count != 0 && tracked is null) || !_order.TryClaim(pass)) return false;
             _waiting.RemoveAll(waiting => waiting.Number <= pass);
 
             // A pass that was never followed — the empty one that clears a region — is drawn as it is.
-            var arrived = tracked is not null && tracked.Texts.Length == lines.Count ? tracked : new Pass(pass, []);
+            var arrived = tracked is not null && tracked.Texts.Length == lines.Count ? tracked : new Pass(pass, [], _picture);
             arrived.Lines = lines;
             arrived.Generation = generation;
 
-            // Its text is still being looked for, and something is on the screen: that stays until
-            // the next frame says where the text is, instead of the region blinking empty.
-            if (arrived.Texts.Any(text => Hidden(text) && !text.Gone) && _shown is not null)
+            // A cached answer can arrive before the first chance to check anchors from
+            // a slow OCR pass. Let the next observation verify them before drawing.
+            bool checkFirst = _checkPage && PictureAtRest && arrived.Picture < _picture && arrived.Texts.Length >= 2;
+            if (checkFirst || (_shown is not null && arrived.Texts.Any(text => Hidden(text) && !text.Gone)))
             {
                 _arriving = arrived;
-                return;
+                return true;
             }
 
             (_shown, _arriving) = (arrived, null);
             Draw();
+            return true;
         }
     }
 
