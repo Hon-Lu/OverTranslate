@@ -229,8 +229,9 @@ public class OcrService : IDisposable
             return columns is null ? null : OnlyDrawable(TiltedOverlap.Level(columns));
         }
 
-        var blocks = await _engine.TryRecognizeAsync(
-            bitmap, OcrLanguageRouter.Normalize(sourceLanguage), maxDetectSize, cancellationToken);
+        var blocks = await _engine.TryRecognizeRealtimeAsync(
+            bitmap, OcrLanguageRouter.Normalize(sourceLanguage), maxDetectSize, cancellationToken,
+            verticalText: false, profile: profile);
 
         if (blocks is null)
             return null;

@@ -262,7 +262,12 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         string sourceLanguage,
         int? maxDetectSize = null,
         CancellationToken cancellationToken = default,
-        bool verticalText = false)
+        bool verticalText = false) =>
+        TryRecognizeRealtimeAsync(bitmap, sourceLanguage, maxDetectSize, cancellationToken, verticalText, profile: null);
+
+    internal Task<List<OcrTextBlock>?> TryRecognizeRealtimeAsync(
+        Bitmap bitmap, string sourceLanguage, int? maxDetectSize, CancellationToken cancellationToken,
+        bool verticalText, Realtime.ResolvedProfile? profile)
     {
         if (!OcrLanguageRouter.IsSupported(sourceLanguage))
             throw new NotSupportedException(OcrLanguageRouter.GetUnsupportedLanguageMessage(sourceLanguage));
@@ -277,7 +282,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                return RecognizeCore(bitmap, sourceLanguage, maxDetectSize, verticalText);
+                return RecognizeCore(bitmap, sourceLanguage, maxDetectSize, verticalText, profile: profile);
             }
             finally
             {
@@ -322,7 +327,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
 
     private List<OcrTextBlock> RecognizeCore(
         Bitmap bitmap, string sourceLanguage, int? maxDetectSize = null, bool verticalText = false,
-        Point cropOffset = default)
+        Point cropOffset = default, Realtime.ResolvedProfile? profile = null)
     {
         var normalizedLanguage = OcrLanguageRouter.Normalize(sourceLanguage);
 
@@ -332,7 +337,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var runtime = AcquireRuntime(normalizedLanguage, verticalText);
         try
         {
-            return ReadFrame(runtime, bitmap, normalizedLanguage, maxDetectSize, verticalText, cropOffset);
+            return ReadFrame(runtime, bitmap, normalizedLanguage, maxDetectSize, verticalText, cropOffset, profile);
         }
         catch (Exception ex) when (!verticalText && runtime.Plan.OverOcr is not null && ex is not OperationCanceledException)
         {
@@ -347,7 +352,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         var fallback = AcquireRuntime(normalizedLanguage, vertical: false, forceGeneral: true);
         try
         {
-            return ReadFrame(fallback, bitmap, normalizedLanguage, maxDetectSize, verticalText);
+            return ReadFrame(fallback, bitmap, normalizedLanguage, maxDetectSize, verticalText, profile: profile);
         }
         finally
         {
@@ -363,7 +368,7 @@ internal sealed class OnnxOcrEngine : IOcrEngine
 
     private List<OcrTextBlock> ReadFrame(
         RapidOcrRuntime runtime, Bitmap bitmap, string normalizedLanguage, int? maxDetectSize, bool verticalText,
-        Point cropOffset = default)
+        Point cropOffset = default, Realtime.ResolvedProfile? profile = null)
     {
         Log.Info(
             "Running ONNX OCR on {W}x{H} bitmap, detect={Detect}, lang={Lang}, model={Model}, threads={Threads}",
@@ -399,6 +404,8 @@ internal sealed class OnnxOcrEngine : IOcrEngine
         if (verticalText)
             blocks.AddRange(ReadTurnedFrame(
                 runtime, bitmap, normalizedLanguage, maxDetectSize, blocks));
+        else if (profile is not null)
+            blocks = session.RepairDialogueRows(blocks, profile);
 
         // Counts and lengths only — enough to tell "found nothing" from "found the wrong thing"
         // without the recognised text itself, which LogBlocks keeps at Debug.
@@ -1231,6 +1238,24 @@ internal sealed class OnnxOcrEngine : IOcrEngine
             finally
             {
                 foreach (var part in partImages) part.Dispose();
+            }
+        }
+
+        // Reuse this frame's recogniser and source pixels. No second detector
+        // pass, slot acquisition, or change to the boxes used by capture reuse.
+        internal List<OcrTextBlock> RepairDialogueRows(List<OcrTextBlock> blocks, Realtime.ResolvedProfile profile)
+        {
+            if (_reader != LineReader.General) return blocks;
+            try
+            {
+                return DialogueRowSplit.Repair(blocks, _skBitmap, _language, profile,
+                    parts => RecognizerLines.Read(_recognizer, parts));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                // An optional second reading must not discard a successful frame.
+                Log.Debug(ex, "Dialogue row reread failed");
+                return blocks;
             }
         }
 

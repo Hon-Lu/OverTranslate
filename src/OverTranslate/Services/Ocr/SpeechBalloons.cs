@@ -98,18 +98,19 @@ internal static class SpeechBalloons
         return claimed;
     }
 
+    internal static bool EndsSpeech(string raw)
+    {
+        var text = raw.TrimEnd();
+        return SpeakerLineStart.EndsSentence(text) || text.EndsWith('…') ||
+            text.EndsWith('♥') || text.EndsWith('♡');
+    }
+
     // Two passages can share one outline, or the frame can cut it off. Look
     // for a complete sentence on a stable centre before joining across a row.
     internal static List<List<OcrTextBlock>>? FindRealtime(IReadOnlyList<OcrTextBlock> input, Bitmap? image,
         out bool captions, double maxStackGap, bool lettering = true)
     {
         var found = FindEnclosed(input, image, lettering, maxStackGap, true, out captions);
-        static bool EndsSpeech(string raw)
-        {
-            var text = raw.TrimEnd();
-            return SpeakerLineStart.EndsSentence(text) || text.EndsWith('…') ||
-                text.EndsWith('♥') || text.EndsWith('♡');
-        }
         if (input.Count < 3 || found?.Sum(stack => stack.Count) == input.Count ||
             !input.Any(l => EndsSpeech(l.Text) && l.Text.Any(char.IsAsciiLetter))) return found;
 
