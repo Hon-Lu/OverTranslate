@@ -43,6 +43,7 @@ internal static class DialogueTextGrouper
     /// mode reads with (see <see cref="ResolvedProfile"/>).
     /// </param>
     /// <param name="edges">Optional frame evidence for local balloon boundaries.</param>
+    /// <param name="deferBalloons">Auto checks for balloons after comparing both groupers.</param>
     /// <param name="merge">
     /// 合併, 語句合併's last value: stacked lines join regardless of size and alignment, and across a
     /// short item beside one of them — see <see cref="NextRowMerging"/> and <see cref="AsideOnly"/>.
@@ -53,7 +54,7 @@ internal static class DialogueTextGrouper
         GroupingTrace? trace = null,
         List<OcrTextBlockGrouper.NextLineDecision>? decisions = null,
         double maxStackGap = MaxStackGap,
-        bool merge = false, PanelEdges? edges = null)
+        bool merge = false, PanelEdges? edges = null, bool deferBalloons = false)
     {
         if (trace is not null && trace.Blocks.Count == 0) trace.RegisterBlocks(input);
         if (input.Count <= 1)
@@ -63,8 +64,8 @@ internal static class DialogueTextGrouper
             trace?.RegisterGroups(input.Select(b => (IReadOnlyList<OcrTextBlock>)new[] { b }).ToList());
             return input.ToList();
         }
-        var balloons = SpeechBalloons.Find(input, edges?.Frame, maxStackGap: maxStackGap,
-            allowSideBySideCaptions: true);
+        bool captions = false;
+        var balloons = deferBalloons ? null : SpeechBalloons.FindRealtime(input, edges?.Frame, out captions, maxStackGap);
         var candidates = balloons is null ? null :
             new HashSet<OcrTextBlock>(balloons.SelectMany(b => b), ReferenceEqualityComparer.Instance);
         var rows = new List<List<OcrTextBlock>>();
@@ -254,7 +255,7 @@ internal static class DialogueTextGrouper
             groups = groups.OrderBy(g => g[0].LayoutBounds.Y).ThenBy(g => g[0].LayoutBounds.X).ToList();
         }
         trace?.RegisterGroups(groups);
-        return groups.Select(OcrTextBlockGrouper.BuildGroup).ToList();
+        return groups.Select(g => SpeechBalloons.BuildGroup(g, !captions && reserved?.Contains(g[0]) == true)).ToList();
     }
 
     private static bool SameRow(Rect a, Rect b) =>

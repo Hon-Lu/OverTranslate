@@ -931,7 +931,7 @@ public partial class RealtimeBlockWindow : Window
             }
         }
 
-        bool inBalloon = false;
+        bool inBalloon = line.IsSpeechBalloon;
         // Even a single source row can turn into a paragraph. Prefer a
         // measured wrap inside the balloon over a screen-wide subtitle.
         var wrapRoom = paper;
@@ -1086,9 +1086,8 @@ public partial class RealtimeBlockWindow : Window
                 // away from the words it stands in for by exactly the amount RealtimeBandPlacement
                 // exists to spend evenly.
                 //
-                // One line is centred as text; a wrapped one is centred as a block, with its own
-                // lines still starting at the same left edge. A paragraph with every line centred is
-                // a poster, and this is something the reader has to get through at speed.
+                // Centre ordinary paragraphs as a block. In a speech balloon each wrapped
+                // line shares the stack's centre, including the short last line.
                 //
                 // Read right to left, the lines start at the same right edge instead: Left is the
                 // start of a line, and a TextBlock set right to left mirrors it (TextDirection).
@@ -1465,7 +1464,7 @@ public partial class RealtimeBlockWindow : Window
                 continue;
             }
             visuals[i] = DrawBand(line, width, height, frame, repairedFrame, SourceAlignment.Center,
-                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: false)
+                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: line.IsSpeechBalloon)
                 with { SourceIndex = visuals[i].SourceIndex };
         }
     }
@@ -1606,7 +1605,9 @@ public partial class RealtimeBlockWindow : Window
             }
             else
             {
-                var alignment = RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
+                var alignment = block.IsSpeechBalloon && _align == RealtimeTextAlign.Auto
+                    ? SourceAlignment.Center
+                    : RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
                 if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment,
                         _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is not { } visual) continue;
                 yield return visual with

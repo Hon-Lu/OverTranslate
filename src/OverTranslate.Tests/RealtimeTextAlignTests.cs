@@ -253,6 +253,29 @@ public class RealtimeTextAlignTests
     });
 
     [Fact]
+    public void AComicTranslationCentresEachWrappedLineUnlessSetToLeft() => OnSta(() =>
+    {
+        Rect[] rows = [new(128, 40, 44, 30), new(92, 66, 116, 30), new(112, 92, 76, 30)];
+        var source = new OcrTextBlock("OUT ON THE RIVER!", rows.Aggregate(Rect.Union), rows, 20)
+        {
+            ReadAs = RealtimeBlockMode.Subtitle,
+            IsSpeechBalloon = true,
+        };
+        var line = RealtimeTranslationSession.ForOverlay(source, "小船已經開到河中央了！", filter: false);
+        foreach (var mode in new[] { RealtimeBlockMode.Auto, RealtimeBlockMode.Subtitle })
+        {
+            var band = Assert.Single(Texts(mode, RealtimeTextAlign.Auto, [line]));
+            var text = Assert.IsType<TextBlock>(band.Child);
+            Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
+            Assert.Equal(TextAlignment.Center, text.TextAlignment);
+            Assert.Equal(150, Canvas.GetLeft(band) + band.Width / 2, 6);
+
+            var left = Assert.Single(Texts(mode, RealtimeTextAlign.Left, [line]));
+            Assert.Equal(TextAlignment.Left, Assert.IsType<TextBlock>(left.Child).TextAlignment);
+        }
+    });
+
+    [Fact]
     public void Automatic_SetsACentredPanelRoundEachRow() => OnSta(() =>
     {
         var group = Group("ui", "第一列項目 第二列 第三列項目", Centred) with { ReadAs = RealtimeBlockMode.Panel };

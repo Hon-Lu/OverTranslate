@@ -56,6 +56,9 @@ public record TranslatedBlock(
     /// </summary>
     public Realtime.RealtimeBlockMode? ReadAs { get; init; }
 
+    /// <inheritdoc cref="OcrTextBlock.IsSpeechBalloon"/>
+    internal bool IsSpeechBalloon { get; init; }
+
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.FontGlyphHeight"/>.
     /// </summary>

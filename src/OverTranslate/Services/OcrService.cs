@@ -103,6 +103,10 @@ public record OcrTextBlock(
     /// the screenshot flow has no such question to answer.
     /// </remarks>
     public Realtime.RealtimeBlockMode? ReadAs { get; init; }
+
+    // The live grouper has already identified these rows as one centred stack.
+    // A subtitle and a balloon both read as passages, but wrap differently.
+    internal bool IsSpeechBalloon { get; init; }
 }
 
 public class OcrService : IDisposable

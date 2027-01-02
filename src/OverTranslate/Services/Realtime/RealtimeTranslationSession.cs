@@ -1782,6 +1782,7 @@ public sealed class RealtimeTranslationSession
         {
             RunsAcross = block.RunsAcross,
             ReadAs = block.ReadAs,
+            IsSpeechBalloon = block.IsSpeechBalloon,
             FontGlyphHeight = block.FontGlyphHeight,
             Tilt = block.Tilt,
             DetectedRow = RealtimeRowEdges.DetectedRow(block),

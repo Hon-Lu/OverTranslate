@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using OverTranslate.Layout;
 using OverTranslate.Services;
+using OverTranslate.Services.Ocr;
 using OverTranslate.Services.Realtime;
 using OverTranslate.Views.Realtime;
 using Xunit;
@@ -288,6 +289,28 @@ public class RealtimeTextSizesTests
         Assert.Equal(39.5, settled.RenderGlyphHeight);
         // Its box moved by as much as its glyphs did.
         Assert.Equal(read.Bounds.Height * 44 / 39.5, settled.Bounds.Height, 6);
+    }
+
+    [Fact]
+    public void ShortRowsInABalloonDoNotOutvoteTheLetteringOrMoveTheRepair()
+    {
+        static OcrTextBlock Row(string text, int top, int width)
+        {
+            var box = new Rect(120 - width / 2.0, top, width, 32);
+            var height = OnnxOcrEngine.LayoutGlyphHeightFor(OcrLayoutScript.Latin, box, text);
+            return new(text, box, RenderGlyphHeight: height, LayoutBounds: box) { FontGlyphHeight = height };
+        }
+
+        List<OcrTextBlock> rows = [Row("IS", 12, 36), Row("IT", 40, 30), Row("THE LIGHTHOUSE?", 68, 208)];
+        var group = SpeechBalloons.BuildGroup(rows, balloon: true);
+        var overlay = RealtimeTranslationSession.ForOverlay(group, "那是燈塔嗎？", filter: false);
+        var settled = Assert.Single(new RealtimeTextSizes().Settle([overlay], vertical: false));
+        Assert.True(settled.IsSpeechBalloon);
+        Assert.Equal(rows[2].FontGlyphHeight, settled.FontGlyphHeight);
+        Assert.Equal(rows[0].RenderGlyphHeight, settled.RenderGlyphHeight);
+        Assert.NotEqual(settled.RenderGlyphHeight, settled.FontGlyphHeight);
+        Assert.Equal(rows.Select(r => r.Bounds), settled.SourceLineBounds);
+        Assert.Equal(new Rect(16, 12, 208, 88), settled.Bounds);
     }
 
     [Fact]
