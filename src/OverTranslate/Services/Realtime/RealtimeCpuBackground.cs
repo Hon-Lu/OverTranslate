@@ -415,6 +415,8 @@ internal static class RealtimeCpuBackground
         return rows.Select((r, i) => new CpuTextRegion(r.X, r.Y, r.Width, r.Height, block.RenderGlyphHeight, within)
         {
             ColumnCells = i == 0 ? cells : 0,
+            BalloonRow = block.IsSpeechBalloon && rows.Count > 1 && !block.Hidden && !block.Untranslated &&
+                !block.FollowedMotion && block.Tilt is null,
         });
     }
 
