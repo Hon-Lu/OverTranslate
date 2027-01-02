@@ -72,11 +72,15 @@ public class RealtimePageTurnTests
 
         follow.Observe(next, At(150));
         follow.Observe(next, At(190));
+        Assert.Equal(TimeSpan.FromMilliseconds(60), follow.PageCheckIn(At(190)));
         Assert.Single(draws);
         Assert.False(follow.TakePageTurn());
         follow.Observe(next, At(300));
         Assert.Empty(draws[^1]);
+        Assert.Null(follow.PageCheckIn(At(300)));
+        Assert.True(follow.PageReadDue);
         Assert.True(follow.TakePageTurn());
+        Assert.False(follow.PageReadDue);
         Assert.True(follow.OnPreviousPage(start));
         Assert.False(follow.Publish(slow, Lines(First), 0));
         Assert.False(follow.Track(follow.NextPass(), First, first, start));
@@ -146,6 +150,82 @@ public class RealtimePageTurnTests
         follow.Observe(next, At(450));
         Assert.True(follow.TakePageTurn());
         Assert.Empty(draws);
+    }
+
+    [Fact]
+    public void AReplyOnTheFirstChangedFrameStaysOffDuringRapidTurns()
+    {
+        using var first = Page(First);
+        using var second = Page(Next);
+        using var third = Page(new OcrTextBlock("West road", new Rect(30, 100, 114, 24)));
+        var draws = 0;
+        var follow = new RealtimeScrollFollow(1, (_, _) => draws++);
+        follow.Observe(first, At(0));
+        follow.Track(1, First, first, follow.BeginRead());
+        follow.Observe(second, At(150));
+        follow.Publish(1, Lines(First), 0);
+        follow.HideWhileMoving = false;
+        follow.Observe(third, At(225));
+        follow.Observe(third, At(375));
+
+        Assert.Equal(0, draws);
+        Assert.True(follow.TakePageTurn());
+    }
+
+    [Fact]
+    public void TurningBackDoesNotReplaceTheVisiblePageWithTheIntermediateReply()
+    {
+        using var first = Page(First);
+        using var next = Page(Next);
+        var draws = new List<IReadOnlyList<TranslatedBlock>>();
+        var follow = new RealtimeScrollFollow(1, (lines, _) => draws.Add(lines));
+        follow.Observe(first, At(0));
+        follow.Track(1, First, first, follow.BeginRead());
+        follow.Publish(1, Lines(First), 0);
+        follow.Observe(next, At(150));
+        follow.Track(2, Next, next, follow.BeginRead());
+        follow.Observe(first, At(225));
+        follow.Publish(2, Lines(Next), 0);
+        follow.Observe(first, At(375));
+
+        Assert.Equal(Lines(First), Assert.Single(draws));
+        Assert.True(follow.TakePageTurn());
+    }
+
+    [Fact]
+    public void ALocalChangeOnTheNewPagePreservesItsPendingTranslation()
+    {
+        using var first = Page(First);
+        using var next = Page(Next);
+        using var edit = Page(Next[0], Next[1], new OcrTextBlock("A", new Rect(160, 110, 12, 12)));
+        var follow = new RealtimeScrollFollow(1, (_, _) => { });
+        follow.Observe(first, At(0));
+        follow.Track(1, First, first, follow.BeginRead());
+        follow.Observe(next, At(150));
+        var start = follow.BeginRead();
+        follow.Track(2, Next, next, start);
+        follow.Observe(edit, At(225));
+        follow.Observe(edit, At(375));
+
+        Assert.False(follow.TakePageTurn());
+        Assert.False(follow.OnPreviousPage(start));
+        Assert.False(follow.Publish(1, Lines(First), 0));
+        Assert.True(follow.Publish(2, Lines(Next), 0));
+    }
+
+    [Fact]
+    public void AnIntactLineAllowsPublicationDuringALocalChange()
+    {
+        using var first = Page(First);
+        using var edit = Page(First[0], Next[1]);
+        var draws = 0;
+        var follow = new RealtimeScrollFollow(1, (_, _) => draws++);
+        follow.Observe(first, At(0));
+        follow.Track(1, First, first, follow.BeginRead());
+        follow.Observe(edit, At(150));
+        Assert.Null(follow.PageCheckIn(At(150)));
+        follow.Publish(1, Lines(First), 0);
+        Assert.Equal(1, draws);
     }
 
     [Fact]

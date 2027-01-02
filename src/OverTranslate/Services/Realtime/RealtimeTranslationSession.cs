@@ -725,15 +725,19 @@ public sealed class RealtimeTranslationSession
             // True on a tick, false once the timer has stopped, null when `unless` finished first.
             async Task<bool?> WaitFollowingAsync(Task? unless)
             {
+                Task? CheckPageAfterRest() => follow.PageCheckIn(Stopwatch.GetTimestamp()) is { } left
+                    ? Task.Delay(left + TimeSpan.FromMilliseconds(10), token) : null;
+
                 nextTick ??= NextPollAsync(timer, step, token).AsTask();
                 // One more look once a moving picture has had time to produce another frame and
                 // has not: that it stopped is known from no frame coming, which no frame announces.
                 Task? stopped = null;
+                Task? pageCheck = CheckPageAfterRest();
                 while (true)
                 {
                     var frame = _capture?.NextFrame;
                     var first = await Task.WhenAny(
-                        new[] { nextTick, frame, stopped, unless }.Where(task => task is not null).Cast<Task>());
+                        new[] { nextTick, frame, stopped, pageCheck, unless }.Where(task => task is not null).Cast<Task>());
                     if (first == unless) return null;
                     if (first == nextTick)
                     {
@@ -743,12 +747,19 @@ public sealed class RealtimeTranslationSession
                     }
 
                     using var arrived = _capture?.GrabRegion(region.Bounds);
+                    if (first == pageCheck) pageCheck = null;
                     var pace = arrived is null
                         ? ScrollPace.Readable
                         : Observe(arrived);
                     // Stopped, and nothing is waiting on a reading: the picture is read now rather
                     // than at the next tick, which is what a tick is for and up to a poll sooner.
-                    if (first == stopped && pace == ScrollPace.Readable && unless is null) return true;
+                    if (unless is null && pace == ScrollPace.Readable &&
+                        (first == stopped || arrived is not null && follow.PageReadDue))
+                        return true;
+                    // Only a confirmed turn needs an early read. If a newer frame
+                    // arrived in the meantime, wait out just the remaining interval.
+                    if (arrived is not null && pace == ScrollPace.Readable) pageCheck ??= CheckPageAfterRest();
+                    else pageCheck = null;
                     stopped = first != stopped && pace == ScrollPace.Scrolling
                         ? Task.Delay(RealtimeScrollFollow.RestAfter + TimeSpan.FromMilliseconds(10), token)
                         : null;
@@ -1025,10 +1036,10 @@ public sealed class RealtimeTranslationSession
                     lastScan = Stopwatch.GetTimestamp();
                     skippedPolls = 0;
 
-                    // Skipped for want of an inference slot. Nothing has been recorded as rendered,
-                    // so the same change is still pending and the next poll tries again — which is
-                    // the whole point of not queueing.
-                    if (reading.Outcome != PassOutcome.NoSlot)
+                    // A turn confirmed during OCR need not wait for another tick.
+                    overdue |= follow.PageReadDue;
+                    // Neither an obsolete result nor a skipped read proves recovery.
+                    if (reading.Outcome is not (PassOutcome.NoSlot or PassOutcome.PreviousPage))
                     {
                         pump.Recovered(RealtimeFailureStage.Read);
                         redraw = false;
@@ -1106,6 +1117,8 @@ public sealed class RealtimeTranslationSession
     {
         /// <summary>The recogniser was busy; nothing was read and the next poll will try again.</summary>
         NoSlot,
+        /// <summary>The page changed during inference. Its result and any retries are obsolete.</summary>
+        PreviousPage,
         /// <summary>Read, and no text survived recognition. The overlay keeps what it has for now.</summary>
         Empty,
         /// <summary>Read as empty often enough to believe it, so the overlay was emptied.</summary>
@@ -1144,6 +1157,9 @@ public sealed class RealtimeTranslationSession
         // and they are indistinguishable from the outside. The pump logs the other half.
         var started = Stopwatch.GetTimestamp();
 
+        PassReading PreviousPage() => new(PassOutcome.PreviousPage,
+            (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds, 0, 0, state.RenderedText.Length);
+
         // Try, not wait: a queued pass would be reading a frame that has already been replaced, and
         // would hold this region's loop shut while it did. Skipping costs one poll.
         var (primarySize, fallbackSizes) =
@@ -1179,6 +1195,9 @@ public sealed class RealtimeTranslationSession
             ? [.. state.LastRead]
             : await _ocr.TryRecognizeAsync(
                 frame, sourceLanguage, primarySize, token, region.Profile, region.Orientation);
+        // Inference cannot be interrupted. Discard an obsolete answer before
+        // retrying an empty read or recording it against the new page.
+        if (pump.OnPreviousPage(readFrom)) return PreviousPage();
         if (recognized is null)
         {
             state.Dialogue.RecognitionUnavailable();
@@ -1248,6 +1267,7 @@ public sealed class RealtimeTranslationSession
 
             var retried = await _ocr.TryRecognizeAsync(
                 frame, sourceLanguage, retrySize, token, region.Profile, region.Orientation);
+            if (pump.OnPreviousPage(readFrom)) return PreviousPage();
             if (retried is null) break;   // no free slot; the next poll can try again
 
             if (rejectsCollapsed)
@@ -1851,6 +1871,8 @@ public sealed class RealtimeTranslationSession
 
         /// <summary>Claims the number identifying this pass in the order the region was read.</summary>
         public long NextPass() => follow.NextPass();
+
+        public bool OnPreviousPage(RealtimeScrollFollow.ReadStart read) => follow.OnPreviousPage(read);
 
         /// <summary>Whether the last pass left a line held back while it was typed out.</summary>
         public bool Holding => _hold.Holding;

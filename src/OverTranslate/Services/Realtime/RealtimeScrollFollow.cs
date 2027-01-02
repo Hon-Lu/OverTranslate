@@ -190,6 +190,7 @@ internal sealed class RealtimeScrollFollow
         public Rectangle Bounds { get; } = bounds;
         public TextAnchor Anchor { get; } = anchor;
         public double Thickness { get; } = thickness;
+        public double? Presence { get; set; }
         public int Dx { get; set; }
         public int Dy { get; set; }
 
@@ -350,34 +351,75 @@ internal sealed class RealtimeScrollFollow
     // the first translation is still pending, so its anchors count even before it is drawn.
     private void CheckPage(FramePixels pixels)
     {
-        var previous = Passes().FirstOrDefault(pass => pass.Picture < _picture && pass.Texts.Length > 0);
-        if (previous is null || previous.Texts.Length < 2) return;
+        // Passes are in reading order. The user may already have turned back to
+        // what is shown, or moved a cursor since the new page was read.
+        long lost = -1, keepFrom = _picture;
+        bool clear = false;
+        foreach (var pass in Passes())
+        {
+            if (pass.Picture >= _picture) continue;
+            if (PageMissing(pass, pixels))
+            {
+                lost = pass.Picture;
+                keepFrom = _picture;
+                clear |= ReferenceEquals(pass, _shown);
+            }
+            else if (lost >= 0 && pass.Picture > lost && keepFrom == _picture &&
+                     pass.Texts.Any(t => !t.Gone && t.Anchor.PresenceAt(pixels, t.Dx, t.Dy) >= Present))
+                keepFrom = pass.Picture;
+        }
+        if (lost < 0) return;
 
+        _pageStart = keepFrom;
+        _waiting.RemoveAll(pass => pass.Picture < _pageStart);
+        if (_arriving?.Picture < _pageStart) _arriving = null;
+        if (clear && _shown is { } shown)
+        {
+            _shown = null;
+            _draw([], shown.Generation);
+        }
+        _readNewPage = _waiting.Count == 0 && _arriving is null;
+    }
+
+    // Between observations, use the edges Follow already checked. Unknown
+    // positions can defer a reply, but only a settled frame can discard it.
+    private bool PageMissing(Pass pass, FramePixels? pixels = null)
+    {
+        if (pass.Picture >= _picture || pass.Texts.Length < 2 || _prints.Latest is not { } print) return false;
         // Require a gap of a fifth of the frame between two lost texts, well beyond
         // adjacent rows of one caption. A weak anchor casts no vote either way, and
         // even one line still in place leaves the decision to recognition.
-        int minRight = pixels.Width, maxLeft = 0, minBottom = pixels.Height, maxTop = 0;
-        foreach (var text in previous.Texts)
+        int minRight = print.Width, maxLeft = 0, minBottom = print.Height, maxTop = 0;
+        foreach (var text in pass.Texts)
         {
-            if (text.Gone || text.Anchor.PresenceAt(pixels, text.Dx, text.Dy) is not { } presence) continue;
-            if (presence >= Absent) return;
+            if (text.Gone || !text.Anchor.CanJudge) continue;
+            var presence = pixels is null ? text.Presence : text.Anchor.PresenceAt(pixels, text.Dx, text.Dy);
+            if (presence >= Absent) return false;
+            if (presence is null && pixels is not null) continue;
             var box = text.Now;
             minRight = Math.Min(minRight, box.Right);
             maxLeft = Math.Max(maxLeft, box.Left);
             minBottom = Math.Min(minBottom, box.Bottom);
             maxTop = Math.Max(maxTop, box.Top);
         }
-        if (maxTop - minBottom <= pixels.Height / 5 && maxLeft - minRight <= pixels.Width / 5) return;
+        return maxTop - minBottom > print.Height / 5 || maxLeft - minRight > print.Width / 5;
+    }
 
-        _pageStart = _picture;
-        _waiting.RemoveAll(pass => pass.Picture < _pageStart);
-        if (_arriving?.Picture < _pageStart) _arriving = null;
-        if (_shown is { } shown && shown.Picture < _pageStart)
+    // A still page may produce no more frames. Wake once at the end of the
+    // existing rest interval, even if a poll fell partway through it.
+    public TimeSpan? PageCheckIn(long now)
+    {
+        lock (_sync)
         {
-            _shown = null;
-            _draw([], shown.Generation);
+            if (!_checkPage || !Passes().Any(pass => PageMissing(pass))) return null;
+            var left = RestAfter - Stopwatch.GetElapsedTime(_changedAt, now);
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
-        _readNewPage = _waiting.Count == 0 && _arriving is null;
+    }
+
+    public bool PageReadDue
+    {
+        get { lock (_sync) return _readNewPage; }
     }
 
     /// <summary>Read the settled page now unless a translation of it is already on its way.</summary>
@@ -395,7 +437,8 @@ internal sealed class RealtimeScrollFollow
     // every text in it has been found or given up. Says whether it did.
     private bool Arrive()
     {
-        if (_arriving is not { } arriving || arriving.Texts.Any(text => Hidden(text) && !text.Gone)) return false;
+        if (_arriving is not { } arriving || (_checkPage && PageMissing(arriving)) ||
+            arriving.Texts.Any(text => Hidden(text) && !text.Gone)) return false;
         (_shown, _arriving) = (arriving, null);
         return true;
     }
@@ -434,6 +477,7 @@ internal sealed class RealtimeScrollFollow
     private void Follow(Followed text, FramePixels pixels, ScrollPrint before, ScrollPrint print, double polls)
     {
         var here = text.Anchor.PresenceAt(pixels, text.Dx, text.Dy);
+        text.Presence = here;
 
         foreach (var shift in _lastShifts)
         {
@@ -598,9 +642,9 @@ internal sealed class RealtimeScrollFollow
             arrived.Lines = lines;
             arrived.Generation = generation;
 
-            // A cached answer can arrive before the first chance to check anchors from
-            // a slow OCR pass. Let the next observation verify them before drawing.
-            bool checkFirst = _checkPage && PictureAtRest && arrived.Picture < _picture && arrived.Texts.Length >= 2;
+            // A reply can arrive on the very first frame of a turn. Leave the
+            // screen alone until the old text returns or the new page settles.
+            bool checkFirst = _checkPage && PageMissing(arrived);
             if (checkFirst || (_shown is not null && arrived.Texts.Any(text => Hidden(text) && !text.Gone)))
             {
                 _arriving = arrived;
