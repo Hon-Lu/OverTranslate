@@ -181,6 +181,7 @@ internal sealed class RealtimeScrollFollow
         public long Number { get; } = number;
         public long Picture { get; } = picture;
         public Followed[] Texts { get; } = texts;
+        public CancellationTokenSource? Reader { get; init; }
         public IReadOnlyList<TranslatedBlock>? Lines { get; set; }
         public int Generation { get; set; }
     }
@@ -371,6 +372,8 @@ internal sealed class RealtimeScrollFollow
         if (lost < 0) return;
 
         _pageStart = keepFrom;
+        foreach (var pass in _waiting)
+            if (pass.Picture < _pageStart) _ = pass.Reader?.CancelAsync();
         _waiting.RemoveAll(pass => pass.Picture < _pageStart);
         if (_arriving?.Picture < _pageStart) _arriving = null;
         if (clear && _shown is { } shown)
@@ -582,8 +585,13 @@ internal sealed class RealtimeScrollFollow
     /// translation can be drawn where the text is by the time it arrives.
     /// </summary>
     /// <param name="start">What <see cref="BeginRead"/> gave when that frame was taken.</param>
-    public bool Track(long pass, IReadOnlyList<OcrTextBlock> blocks, Bitmap frame, ReadStart start)
+    public bool Track(long pass, IReadOnlyList<OcrTextBlock> blocks, Bitmap frame, ReadStart start) =>
+        Track(pass, blocks, frame, start, out _);
+
+    public bool Track(long pass, IReadOnlyList<OcrTextBlock> blocks, Bitmap frame, ReadStart start,
+        out CancellationToken page)
     {
+        page = default;
         using var pixels = FramePixels.Lock(frame);
         var texts = new Followed[blocks.Count];
         for (var i = 0; i < texts.Length; i++)
@@ -616,11 +624,24 @@ internal sealed class RealtimeScrollFollow
             // anchors were available to check. Let the next observation judge them.
             else if (start.Picture < _picture) _checkPage = true;
 
-            _waiting.Add(new Pass(pass, texts, start.Picture));
+            var reader = new CancellationTokenSource();
+            page = reader.Token;
+            _waiting.Add(new Pass(pass, texts, start.Picture) { Reader = reader });
             _readNewPage = false;
-            if (_waiting.Count > MaxWaiting) _waiting.RemoveAt(0);
+            if (_waiting.Count > MaxWaiting)
+            {
+                _ = _waiting[0].Reader?.CancelAsync();
+                _waiting.RemoveAt(0);
+            }
             return true;
         }
+    }
+
+    // A failed or busy request will not publish. Its anchors must not count
+    // as an incoming translation when deciding whether a new page needs OCR.
+    public void Finished(long pass)
+    {
+        lock (_sync) _waiting.RemoveAll(waiting => waiting.Number == pass);
     }
 
     /// <summary>
@@ -635,6 +656,11 @@ internal sealed class RealtimeScrollFollow
             // A page turn discarded this translation while the provider was answering.
             // Claim and draw under the same lock so an older reply cannot race a clear.
             if ((lines.Count != 0 && tracked is null) || !_order.TryClaim(pass)) return false;
+            // A cache hit or an explicit clear can overtake a provider before
+            // the page settles. Older passes can no longer draw, even if it
+            // turns out that only a single line changed.
+            foreach (var waiting in _waiting)
+                if (waiting.Number < pass) _ = waiting.Reader?.CancelAsync();
             _waiting.RemoveAll(waiting => waiting.Number <= pass);
 
             // A pass that was never followed — the empty one that clears a region — is drawn as it is.

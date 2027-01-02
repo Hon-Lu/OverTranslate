@@ -75,14 +75,9 @@ public sealed class RealtimeTranslationSession
     // repopulate the cache after that pause cleared it.
     private readonly RealtimeTranslationCache _translationCache = new();
 
-    // What this session has translated, as a model is shown it, and the lines it is still waiting
-    // on — both 「OpenAI 相容」 only; see TranslateAsync.
+    // Model context uses history. Every provider can share outstanding translations.
     private readonly RealtimeTranslationHistory _history = new();
     private readonly RealtimeInFlightTranslations _inFlight = new();
-
-    // Shared by every region's pump, for the reasons on MaxConcurrentTranslations.
-    private readonly SemaphoreSlim _translationSlots =
-        new(MaxConcurrentTranslations, MaxConcurrentTranslations);
 
     // A session-wide failure — a missing API key, a provider that is down — reaches every region at
     // once. Held here rather than per region so three regions report it once between them, and so
@@ -775,6 +770,7 @@ public sealed class RealtimeTranslationSession
             var overdue = false;
             var vertical = region.Orientation == RealtimeTextOrientation.Vertical;
             var reader = _ocr.OverOcrFor(sourceLanguage, vertical);
+            var pages = new RealtimeDialoguePages();
 
             while (asked || overdue || await WaitFollowingAsync(null) == true)
             {
@@ -796,6 +792,7 @@ public sealed class RealtimeTranslationSession
                 if (reader != selectedReader)
                 {
                     reader = selectedReader;
+                    pages = new RealtimeDialoguePages();
                     state.Invalidate();
                     demanded = true;
                 }
@@ -827,14 +824,18 @@ public sealed class RealtimeTranslationSession
                 // never stops is still read, a little less often, as it always was.
                 step.Set("follow");
                 var pace = Observe(frame);
-                if (pace == ScrollPace.Scrolling && !demanded && scrolledPast < MaxPollsScrolledPast)
+                // A likely page turn gets just one poll of grace. The rest timer
+                // wakes a still page sooner, and moving video cannot starve OCR.
+                if (!demanded && (pace == ScrollPace.Scrolling && scrolledPast < MaxPollsScrolledPast ||
+                    scrolledPast == 0 && follow.PageCheckIn(Stopwatch.GetTimestamp()) > TimeSpan.Zero))
                 {
                     scrolledPast++;
                     skippedPolls++;
                     continue;
                 }
                 scrolledPast = 0;
-                if (follow.TakePageTurn())
+                var pageTurn = follow.TakePageTurn();
+                if (pageTurn)
                 {
                     // The page has already held still. Read it at once, without confirming
                     // or merging any words from the old page.
@@ -980,7 +981,8 @@ public sealed class RealtimeTranslationSession
                     step.Set("read (ocr)");
                     // The picture goes on being followed while it is read — see WaitFollowingAsync.
                     var read = ReadRegionAsync(
-                        region, frame, state, Capture, sourceLanguage, pump, follow.BeginRead(), redraw, token);
+                        region, frame, state, Capture, sourceLanguage, pump, follow.BeginRead(), redraw,
+                        !vertical && (pages.Empty || pageTurn && follow.PictureAtRest) ? pages : null, token);
                     try
                     {
                         while (await WaitFollowingAsync(read) == true)
@@ -1150,6 +1152,7 @@ public sealed class RealtimeTranslationSession
         RegionTranslationPump pump,
         RealtimeScrollFollow.ReadStart readFrom,
         bool redraw,
+        RealtimeDialoguePages? pages,
         CancellationToken token)
     {
         // Split timings, because "the overlay feels slow" has three quite different causes —
@@ -1190,10 +1193,12 @@ public sealed class RealtimeTranslationSession
         var sameAsLastRead = confirmation == ConfirmationRead.ReuseLastRead;
         if (readingAgain) primarySize = otherSize!.Value;
 
+        var pageKey = pages is { Empty: false } ? RealtimeDialoguePages.Key(frame) : null;
+        var recalled = pageKey is null ? null : pages!.Find(pageKey);
         var modelsLoading = _ocr.IsLoadingModels;
         List<OcrTextBlock>? recognized = sameAsLastRead
             ? [.. state.LastRead]
-            : await _ocr.TryRecognizeAsync(
+            : recalled ?? await _ocr.TryRecognizeAsync(
                 frame, sourceLanguage, primarySize, token, region.Profile, region.Orientation);
         // Inference cannot be interrupted. Discard an obsolete answer before
         // retrying an empty read or recording it against the new page.
@@ -1244,7 +1249,7 @@ public sealed class RealtimeTranslationSession
 
         // Sampled here, before the fallbacks can run, because "the primary size was enough" is
         // exactly the condition this is the control group for.
-        if (recognized.Count > 0)
+        if (recognized.Count > 0 && recalled is null)
             RealtimeFrameDump.SamplePrimaryRead(frame, region.Id, primarySize);
 
         // A region sitting on blank picture pays for the retries below over and over: between two
@@ -1288,6 +1293,9 @@ public sealed class RealtimeTranslationSession
 
             recognized = retried;
         }
+
+        // Only reuse OCR. Merge and render afresh with the current translations.
+        if (recalled is null && !sameAsLastRead) pages?.Remember(frame, pageKey, recognized);
 
         // Both readings of the same picture, with each balloon kept as whichever of the two said
         // the most about it. Only ever reached when the strips are unchanged, which is what says
@@ -1578,8 +1586,8 @@ public sealed class RealtimeTranslationSession
     /// one call, the lines of the same read that are already translated beside them as the screen
     /// around them, and the session's history before both — see
     /// <see cref="RealtimeTranslationHistory"/>. A line another pass has already sent is not sent
-    /// again but waited for — see <see cref="RealtimeInFlightTranslations"/>. The engines translate
-    /// each line on their own, have nowhere to put the rest, and are sent what they always were.</para>
+    /// again but waited for — see <see cref="RealtimeInFlightTranslations"/>. All providers share
+    /// these requests, including those that take no context.</para>
     ///
     /// <para>What is cached is unchanged by any of it: a line is asked for once per session and kept
     /// once it has an answer, and a line no engine translated is not kept.</para>
@@ -1599,6 +1607,7 @@ public sealed class RealtimeTranslationSession
         bool filter,
         int generation,
         RealtimeTypingHold.Decision hold,
+        CancellationToken page,
         CancellationToken token)
     {
         if (!_translationCache.IsCurrent(generation)) return null;
@@ -1606,47 +1615,19 @@ public sealed class RealtimeTranslationSession
         var withContext = WithContext;
         var cacheKeyPrefix = CacheKeyPrefix(sourceLanguage, targetLanguage);
 
-        // Every line this pass is waiting for, by key: the ones it sends and the ones another pass
-        // already has on their way. One per key, so a line read twice in one region goes once.
-        var waitingFor = new Dictionary<string, RealtimeInFlightTranslations.Line>();
-        var sent = new List<RealtimeInFlightTranslations.Line>();
-        var missing = new List<OcrTextBlock>();
-        foreach (var block in blocks)
+        // Full cache hits and passes waiting on other regions do not consume
+        // provider slots. Only the missing lines compete for one, as a batch.
+        using var reader = CancellationTokenSource.CreateLinkedTokenSource(token, page);
+        var accepted = await _inFlight.TrySendAsync(blocks, cacheKeyPrefix, generation, MaxConcurrentTranslations,
+            block => !hold.IsHeld(block.Text) && NeedsSending(block, cacheKeyPrefix, filter, generation),
+            SendAsync, reader.Token);
+        if (!accepted)
         {
-            // Nothing in it to translate, so nothing is asked for it — see RealtimeHiddenText.
-            if (LeftOut(block, filter)) continue;
-            // Still being typed: asked for once it stops — see RealtimeTypingHold.
-            if (hold.IsHeld(block.Text)) continue;
-            var key = cacheKeyPrefix + block.Text;
-            if (_translationCache.TryGet(key, generation, out _)) continue;
-            if (!withContext)
-            {
-                missing.Add(block);
-                continue;
-            }
-
-            if (waitingFor.ContainsKey(key)) continue;
-            var (line, send) = _inFlight.Claim(key, generation);
-            waitingFor[key] = line;
-            if (!send) continue;
-            missing.Add(block);
-            sent.Add(line);
+            if (Interlocked.Exchange(ref _slotExhaustionReported, 1) == 0)
+                Log.Warn("Realtime translation slots busy ({Limit} requests); retrying uncached reads",
+                    MaxConcurrentTranslations);
+            return null;
         }
-
-        if (missing.Count > 0)
-        {
-            try
-            {
-                await SendAsync();
-            }
-            finally
-            {
-                foreach (var line in sent) line.Complete();
-            }
-        }
-
-        var others = waitingFor.Values.Except(sent).Select(line => line.Done).ToList();
-        if (others.Count > 0) await Task.WhenAll(others).WaitAsync(token);
 
         // A pause may have landed while the provider was answering. Its result belongs to a screen
         // view the session has abandoned: do not draw it, even untranslated.
@@ -1661,7 +1642,7 @@ public sealed class RealtimeTranslationSession
                     filter))
             .ToList();
 
-        async Task SendAsync()
+        async Task SendAsync(List<OcrTextBlock> missing, CancellationToken requestToken)
         {
             var apiKey = SettingsService.Instance.Current.ApiKey;
             if (_translation.ProviderRequiresApiKey(_provider) && string.IsNullOrWhiteSpace(apiKey))
@@ -1684,9 +1665,12 @@ public sealed class RealtimeTranslationSession
             }
 
             var (results, _) = await _translation.TranslateAsync(
-                missing, sourceLanguage, targetLanguage, apiKey, cancellationToken: token, engine: _provider,
+                missing, sourceLanguage, targetLanguage, apiKey, cancellationToken: requestToken, engine: _provider,
                 context: context);
 
+            // A provider may finish despite cancellation. An abandoned request
+            // must not contribute to the next page's translation context.
+            requestToken.ThrowIfCancellationRequested();
             _translationCache.ClearIfOverLimit(TranslationCacheLimit, generation);
 
             // Providers answer in request order; pair defensively anyway so a short reply degrades
@@ -1704,7 +1688,11 @@ public sealed class RealtimeTranslationSession
                 round.Add(new TranslationPair(missing[i].Text, results[i].TranslatedText));
             }
 
-            if (withContext) _history.Add(round, () => _translationCache.IsCurrent(generation));
+            // A shared batch can outlive the page that supplied its context.
+            // Keep the translations for its other readers, but leave that
+            // abandoned page's lines out of future prompts.
+            if (withContext) _history.Add(round, () => !page.IsCancellationRequested &&
+                !token.IsCancellationRequested && _translationCache.IsCurrent(generation));
         }
     }
 
@@ -1904,35 +1892,7 @@ public sealed class RealtimeTranslationSession
             long pass, List<OcrTextBlock> blocks, int ocrMs, Bitmap frame, RealtimeScrollFollow.ReadStart readFrom,
             bool settled = false)
         {
-            if (!session._translationSlots.Wait(0))
-            {
-                // Every slot is held by a translation that has not answered, so the provider is
-                // stalled rather than merely slow. Nothing in flight can be recalled to make room,
-                // so this read is lost — and asking for a retry is what stops the region sitting
-                // there recorded as showing a translation that was never drawn.
-                // Once per session at Warn, the rest at Debug — the same rule a failing grab follows
-                // for the same reason: a stalled provider repeats this every poll of every region, and the
-                // first line already says everything the log needs to say about it.
-                if (Interlocked.Exchange(ref session._slotExhaustionReported, 1) == 0)
-                    Log.Warn(
-                        "Realtime region {Region} dropped a read: {InFlight} translations already in " +
-                        "flight; further drops logged at Debug",
-                        region.Id, MaxConcurrentTranslations);
-                else
-                    Log.Debug(
-                        "Realtime region {Region} dropped a read: {InFlight} translations already in flight",
-                        region.Id, MaxConcurrentTranslations);
-                RequestRetry();
-                return;
-            }
-
-            // From the frame it was read in, so the answer is drawn where the text is by then.
-            if (!follow.Track(pass, blocks, frame, readFrom))
-            {
-                // A new page settled during OCR. Its reading is due at the next poll.
-                session._translationSlots.Release();
-                return;
-            }
+            if (!follow.Track(pass, blocks, frame, readFrom, out var page)) return;
 
             // Captured after OCR. If a pause arrives from here onward, this pass is stale and both
             // TranslateAsync and the pre-publish check below refuse to let it repopulate the cache or
@@ -1953,25 +1913,25 @@ public sealed class RealtimeTranslationSession
             if (hold.Holds)
                 Log.Debug("Realtime region {Region} holds {Count} line(s) still being typed", region.Id, hold.ShownAs.Count);
 
-            // Not Task.Run(_, token): a token already cancelled skips the body entirely, and the
-            // slot taken out above would never be given back.
+            // Keep the loop and the page separate from the provider token: another
+            // region may be waiting for this same request when the page turns.
             _ = Task.Run(async () =>
             {
                 var started = Stopwatch.GetTimestamp();
                 try
                 {
                     session.SetBusy(true);
-                    if (follow.OnPreviousPage(readFrom)) return;
+                    if (token.IsCancellationRequested || page.IsCancellationRequested || follow.OnPreviousPage(readFrom)) return;
                     var translated = await session.TranslateAsync(
-                        blocks, sourceLanguage, targetLanguage, filter, generation, hold, token);
+                        blocks, sourceLanguage, targetLanguage, filter, generation, hold, page, token);
+                    if (token.IsCancellationRequested || page.IsCancellationRequested || follow.OnPreviousPage(readFrom)) return;
                     var translateMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
                     // A cancelled token is a run that has been stopped — paused, or started again on
                     // another language pair. A pass that posted in the moment before that took the
                     // fence's generation, and a reply served whole from the cache never awaits
                     // anything that would notice the cancellation.
-                    if (translated is null || token.IsCancellationRequested ||
-                        !session._translationCache.IsCurrent(generation))
+                    if (translated is null || !session._translationCache.IsCurrent(generation))
                     {
                         RequestRetry();
                         return;
@@ -2010,11 +1970,11 @@ public sealed class RealtimeTranslationSession
                 }
                 catch (OperationCanceledException)
                 {
-                    // The session is stopping; nothing to report and nothing to retry.
+                    // The page was superseded or the session is stopping.
                 }
                 catch (Exception ex)
                 {
-                    if (follow.OnPreviousPage(readFrom)) return;
+                    if (page.IsCancellationRequested || follow.OnPreviousPage(readFrom)) return;
                     Log.Warn(ex, "Realtime translation failed for region {Region}", region.Id);
                     Report(RealtimeFailureStage.Translate, DescribeFailure(ex));
                     _retry.RequestAfterFailure();
@@ -2022,7 +1982,7 @@ public sealed class RealtimeTranslationSession
                 finally
                 {
                     session.SetBusy(false);
-                    session._translationSlots.Release();
+                    follow.Finished(pass);
                 }
             });
         }

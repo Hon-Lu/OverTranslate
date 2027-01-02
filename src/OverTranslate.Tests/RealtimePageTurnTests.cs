@@ -39,6 +39,45 @@ public class RealtimePageTurnTests
     private static long At(int ms) => Stopwatch.Frequency * ms / 1000;
 
     [Fact]
+    public void ReturningToAnIdenticalPageCanReuseBoxesButOneChangedPixelCannot()
+    {
+        using var first = Page(First);
+        using var back = Page(First);
+        var pages = new RealtimeDialoguePages();
+        pages.Remember(first, null, [.. First]);
+        Assert.True(pages.Empty);
+        var balloons = First.Select(b => b with { IsSpeechBalloon = true }).ToList();
+        pages.Remember(first, null, balloons);
+        var key = RealtimeDialoguePages.Key(back);
+        Assert.Equal(balloons, pages.Find(key));
+        pages.Find(key)!.Clear();
+        Assert.Equal(balloons, pages.Find(key));
+
+        back.SetPixel(20, 15, Color.Black);
+        Assert.Null(pages.Find(RealtimeDialoguePages.Key(back)));
+        using var resized = new Bitmap(240, 300);
+        Assert.Null(pages.Find(RealtimeDialoguePages.Key(resized)));
+    }
+
+    [Fact]
+    public void PageMemoryIsBoundedAndLocalToOneRegion()
+    {
+        var pages = new RealtimeDialoguePages();
+        var balloons = First.Select(b => b with { IsSpeechBalloon = true }).ToList();
+        using var frame = Page(First);
+        var original = RealtimeDialoguePages.Key(frame);
+        pages.Remember(frame, original, balloons);
+        Assert.Null(new RealtimeDialoguePages().Find(original));
+        for (int n = 0; n < 4; n++)
+        {
+            frame.SetPixel(n, 0, Color.Black);
+            pages.Remember(frame, null, balloons);
+        }
+        Assert.Null(pages.Find(original));
+        Assert.Equal(balloons, pages.Find(RealtimeDialoguePages.Key(frame)));
+    }
+
+    [Fact]
     public void ImmediateReadAfterAPageTurnCannotReuseTheLastConfirmation()
     {
         var state = new RealtimeRegionState(RealtimeTextOrientation.Vertical);
@@ -95,17 +134,41 @@ public class RealtimePageTurnTests
     }
 
     [Fact]
+    public void PublishingANewerReadOrClearingStopsOnlyOvertakenReaders()
+    {
+        using var first = Page(First);
+        var follow = new RealtimeScrollFollow(1, (_, _) => { });
+        follow.Observe(first, At(0));
+        var start = follow.BeginRead();
+        Assert.True(follow.Track(1, First, first, start, out var slow));
+        Assert.True(follow.Track(2, First, first, start, out var cached));
+        Assert.True(follow.Track(3, First, first, start, out var later));
+        Assert.True(follow.Publish(2, Lines(First), 0));
+        Assert.True(slow.IsCancellationRequested);
+        Assert.False(cached.IsCancellationRequested);
+        Assert.False(later.IsCancellationRequested);
+        Assert.False(follow.Publish(1, Lines(First), 0));
+
+        Assert.True(follow.Publish(4, [], 0));
+        Assert.True(later.IsCancellationRequested);
+        Assert.False(follow.Publish(3, Lines(First), 0));
+    }
+
+    [Fact]
     public void NewPageAlreadyBeingTranslatedSurvivesTheClearWithoutAnotherRead()
     {
         using var first = Page(First);
         using var next = Page(Next);
         var follow = new RealtimeScrollFollow(1, (_, _) => { });
         follow.Observe(first, At(0));
-        follow.Track(1, First, first, follow.BeginRead());
+        follow.Track(1, First, first, follow.BeginRead(), out var previous);
         follow.Observe(next, At(150));
-        follow.Track(2, Next, next, follow.BeginRead());
+        Assert.False(previous.IsCancellationRequested);
+        follow.Track(2, Next, next, follow.BeginRead(), out var current);
         follow.Observe(next, At(300));
 
+        Assert.True(previous.IsCancellationRequested);
+        Assert.False(current.IsCancellationRequested);
         Assert.False(follow.TakePageTurn());
         Assert.False(follow.Publish(1, Lines(First), 0));
         Assert.True(follow.Publish(2, Lines(Next), 0));
