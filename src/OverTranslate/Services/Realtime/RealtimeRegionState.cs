@@ -293,9 +293,9 @@ internal sealed class RealtimeRegionState
     /// </remarks>
     public const int EndReadsPerChange = 2;
 
-    private readonly RealtimeTextOrientation _orientation;
+    internal RealtimeTextOrientation Orientation { get; private set; }
 
-    internal DialogueReadingTracker Dialogue { get; }
+    internal DialogueReadingTracker Dialogue { get; private set; }
 
     /// <param name="orientation">
     /// Direction for <see cref="BuildBands"/> and for identifying horizontal rows.
@@ -310,10 +310,23 @@ internal sealed class RealtimeRegionState
         int clearAfterEmptyReads = EmptyPassesBeforeClearing,
         RealtimeBlockMode layout = RealtimeBlockMode.Auto)
     {
+        Orientation = orientation == RealtimeTextOrientation.Vertical
+            ? RealtimeTextOrientation.Vertical : RealtimeTextOrientation.Horizontal;
+        Dialogue = new DialogueReadingTracker(
+            Orientation == RealtimeTextOrientation.Horizontal && layout != RealtimeBlockMode.Panel);
+        _clearAfterEmptyReads = Math.Max(1, clearAfterEmptyReads);
+    }
+
+    // Commit only a successful read. The old axis's confirmations, caption
+    // placement and held short rows cannot be merged with the new geometry.
+    internal void ChangeOrientation(RealtimeTextOrientation orientation, RealtimeBlockMode layout)
+    {
+        if (orientation == Orientation) return;
+        Invalidate();
+        Orientation = orientation;
+        AutoReadsAs = RealtimeBlockMode.Subtitle;
         Dialogue = new DialogueReadingTracker(
             orientation == RealtimeTextOrientation.Horizontal && layout != RealtimeBlockMode.Panel);
-        _orientation = orientation;
-        _clearAfterEmptyReads = Math.Max(1, clearAfterEmptyReads);
     }
 
     // See EmptyPassesBeforeClearing; this block's own figure.
@@ -872,7 +885,7 @@ internal sealed class RealtimeRegionState
     {
         // A small menu or chat can hide one changed word among several unchanged labels.
         // Never let a label delay an eligible group of stacked rows.
-        labels = _orientation == RealtimeTextOrientation.Horizontal &&
+        labels = Orientation == RealtimeTextOrientation.Horizontal &&
             LastRead.Count is >= 2 and <= MaxLabels && !LastRead.Any(Dialogue.WatchesShortRows);
         _labelOwners = labels ? new List<int>(MaxRowGrids) : null;
         List<Rectangle>? rows = null;
@@ -1094,7 +1107,7 @@ internal sealed class RealtimeRegionState
     /// </remarks>
     private IReadOnlyList<Rectangle> BuildBands(IReadOnlyList<Rectangle> textBounds)
     {
-        var vertical = _orientation == RealtimeTextOrientation.Vertical;
+        var vertical = Orientation == RealtimeTextOrientation.Vertical;
         var bands = new List<Rectangle>(textBounds.Count);
         foreach (var bounds in textBounds)
         {
@@ -1162,7 +1175,7 @@ internal sealed class RealtimeRegionState
                 lines.Add(box);
             }
 
-            if (orientation == RealtimeTextOrientation.Vertical)
+            if (orientation == RealtimeTextOrientation.Vertical && !block.RunsAcross)
             {
                 var last = lines.MinBy(r => r.Left);
                 var width = last.Width;

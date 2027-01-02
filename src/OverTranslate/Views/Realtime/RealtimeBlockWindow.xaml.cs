@@ -146,9 +146,9 @@ public partial class RealtimeBlockWindow : Window
     // 譯文對齊, set with _mode and changed with it — see RealtimeSourceAlignment.For.
     private RealtimeTextAlign _align;
 
-    // Which way this block's source runs, as the user said in edit mode. It decides how the
-    // translation is set here and how the frame was read upstream — see RealtimeTextOrientation.
-    private readonly RealtimeTextOrientation _orientation;
+    // Manual choices last for the window's lifetime. Auto follows the reader of each page.
+    private readonly bool _autoOrientation;
+    private bool _verticalPage;
     private readonly bool _obsWindowCaptureCompatibility;
 
     // 顯示外觀 → 邊框, changed with the colours. No fixed brush with the switch on means each group
@@ -194,9 +194,8 @@ public partial class RealtimeBlockWindow : Window
 
     private IReadOnlyList<TranslatedBlock> _lines = [];
 
-    // 自動's sizes, for as long as this window lives — see RealtimeTextSizes. A window is one block,
-    // and what it has shown is what the next line's size is steadied against.
-    private readonly RealtimeTextSizes _textSizes = new();
+    // Steady row sizes within the same writing direction — see RealtimeTextSizes.
+    private RealtimeTextSizes _textSizes = new();
     private readonly RealtimeBalloonText _balloonText = new();
 
     // The lines as they are laid out: _lines, with each height 自動 sizes from replaced by its
@@ -260,7 +259,8 @@ public partial class RealtimeBlockWindow : Window
         _obsWindowCaptureCompatibility = obsWindowCaptureCompatibility;
         _mode = mode;
         _align = align ?? ResolvedProfile.ForLayout(mode).Align;
-        _orientation = orientation;
+        _autoOrientation = orientation == RealtimeTextOrientation.Auto;
+        _verticalPage = orientation == RealtimeTextOrientation.Vertical;
         _fixedFontSize = fixedFontSize;
         _border = border;
         _fixedBorderBrush = border && borderColor is not null
@@ -470,11 +470,18 @@ public partial class RealtimeBlockWindow : Window
 
     public void SetLines(IReadOnlyList<TranslatedBlock> lines)
     {
-        // A rebuild cross-fades, so repainting an unchanged overlay is a visible flicker for no
-        // gain. The session already suppresses re-translation of text that has not really changed;
-        // this catches what is left — the same translation arriving with its boxes a pixel or two
-        // off, which happens whenever recognition redraws its idea of where the line sits.
-        if (_isLoaded && TryKeepLayout(lines)) return;
+        // Every line carries the page's direction, even a horizontal caption in a column read.
+        // A turn can leave identical words and boxes. Start the new layout with fresh sizes and
+        // ink before the usual jitter check can keep the old visuals.
+        if (_autoOrientation && lines.Count > 0 && _verticalPage != lines[0].IsVerticalPage)
+        {
+            _verticalPage = lines[0].IsVerticalPage;
+            _textSizes = new();
+            _pendingInk = [];
+            Volatile.Write(ref _naturalPatches, []);
+        }
+        // Avoid flicker when recognition redraws the same line a pixel or two away.
+        else if (_isLoaded && TryKeepLayout(lines)) return;
 
         _lines = lines;
         if (_isLoaded) DrawLines(Volatile.Read(ref _naturalPatches));
@@ -534,8 +541,7 @@ public partial class RealtimeBlockWindow : Window
     private const double SamePositionTolerance = 2.0;
 
     // Vertical pages may also contain ordinary horizontal speech or UI.
-    private bool HorizontalRow(TranslatedBlock line) =>
-        _orientation == RealtimeTextOrientation.Horizontal || line.RunsAcross;
+    private bool HorizontalRow(TranslatedBlock line) => !_verticalPage || line.RunsAcross;
 
     private bool TryKeepLayout(IReadOnlyList<TranslatedBlock> next)
     {
@@ -655,7 +661,7 @@ public partial class RealtimeBlockWindow : Window
 
         // 固定 has no use for it: the size is the reader's, and the boxes stay as they were read.
         _layoutLines = _fixedFontSize is null
-            ? _textSizes.Settle(_lines, _orientation == RealtimeTextOrientation.Vertical)
+            ? _textSizes.Settle(_lines, _verticalPage)
             : _lines;
         LogSteadiedHeights();
 
@@ -937,7 +943,7 @@ public partial class RealtimeBlockWindow : Window
         // Even a single source row can turn into a paragraph. Prefer a
         // measured wrap inside the balloon over a screen-wide subtitle.
         var wrapRoom = paper;
-        if (!isGrouped && _orientation == RealtimeTextOrientation.Vertical &&
+        if (!isGrouped && _verticalPage &&
             BalloonFlow.CrossesColumn(line, _layoutLines, textWidth * _dpiX))
             wrapRoom = new System.Drawing.Size((int)line.Bounds.Width, (int)line.Bounds.Height);
         if (!isGrouped && wrapRoom is { Width: > 0, Height: > 0 } room &&
@@ -1311,7 +1317,7 @@ public partial class RealtimeBlockWindow : Window
         // Omitted blocks still reserve their space. A distant hidden
         // number must not move the letters of a separate paper column.
         var coverage = _naturalBackground && !_border &&
-            (_orientation == RealtimeTextOrientation.Vertical || _mode != RealtimeBlockMode.Subtitle)
+            (_verticalPage || _mode != RealtimeBlockMode.Subtitle)
                 ? new RealtimeCpuBackground.RepairCoverage
                 {
                     Obstacles = leftOut.Count == 0 ? null : _lines,
@@ -1319,7 +1325,7 @@ public partial class RealtimeBlockWindow : Window
                 } : null;
         using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut), coverage: coverage) : null;
         var visuals = BuildRows(canvasWidth, canvasHeight, frame, leftOut, repairedFrame, coverage).ToList();
-        if (_fixedFontSize is { } size && visuals.Count > 1 && _orientation == RealtimeTextOrientation.Horizontal &&
+        if (_fixedFontSize is { } size && visuals.Count > 1 && !_verticalPage &&
             visuals.Any(v => v.FixedGroup is not null) && !_layoutLines.Any(b => b.Tilt is not null))
             RewrapCrowdedGroups(visuals, size, canvasWidth, canvasHeight, frame, repairedFrame, coverage);
 

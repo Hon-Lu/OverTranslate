@@ -51,6 +51,9 @@ public record TranslatedBlock(
     /// </remarks>
     public bool RunsAcross { get; init; }
 
+    /// <summary>Resolved per read in automatic mode, including captions across a vertical page.</summary>
+    internal bool IsVerticalPage { get; init; }
+
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.ReadAs"/>.
     /// </summary>

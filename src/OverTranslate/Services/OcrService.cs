@@ -94,6 +94,9 @@ public record OcrTextBlock(
     /// </remarks>
     public bool RunsAcross { get; init; }
 
+    /// <summary>Which reader returned this block when the live region chooses automatically.</summary>
+    internal bool IsVerticalPage { get; init; }
+
     /// <summary>
     /// What a live block in 自動 took this group for: a passage read straight through, or one of a
     /// set of separate items — see <see cref="Realtime.RealtimeAutoLayout"/>.
@@ -221,12 +224,24 @@ public class OcrService : IDisposable
         if (!OcrLanguageRouter.IsSupported(sourceLanguage))
             throw new NotSupportedException(OcrLanguageRouter.GetUnsupportedLanguageMessage(sourceLanguage));
 
+        if (orientation == Realtime.RealtimeTextOrientation.Auto)
+        {
+            var resolved = await ResolveOrientationAsync(bitmap, sourceLanguage, orientation,
+                Realtime.RealtimeTextOrientation.Horizontal, false, null, cancellationToken);
+            if (resolved is null) return null;
+            orientation = resolved.Value;
+        }
+
         if (orientation == Realtime.RealtimeTextOrientation.Vertical)
         {
             var columns = await TryRecognizeVerticalAsync(
                 _engine, bitmap, OcrLanguageRouter.Normalize(sourceLanguage), maxDetectSize, cancellationToken,
                 _manga);
-            return columns is null ? null : OnlyDrawable(TiltedOverlap.Level(columns));
+            if (columns is null) return null;
+            var groups = OnlyDrawable(TiltedOverlap.Level(columns));
+            for (int i = 0; i < groups.Count; i++)
+                groups[i] = groups[i] with { IsVerticalPage = true };
+            return groups;
         }
 
         var blocks = await _engine.TryRecognizeRealtimeAsync(
@@ -248,6 +263,19 @@ public class OcrService : IDisposable
         // honour here; taking one would mean a mode the user chose for a still capture silently
         // steering frames it was never asked about.
         return OnlyDrawable(TiltedOverlap.Level(GroupRealtime(blocks, bitmap.Height, profile, edges: new Ocr.PanelEdges(bitmap))));
+    }
+
+    internal Task<Realtime.RealtimeTextOrientation?> ResolveOrientationAsync(
+        Bitmap frame, string language, Realtime.RealtimeTextOrientation preference,
+        Realtime.RealtimeTextOrientation previous, bool confirming,
+        IReadOnlyList<System.Windows.Rect>? detected, CancellationToken token)
+    {
+        var size = Realtime.RealtimeOrientation.ProbeSize(frame.Width, frame.Height);
+        var scale = detected is null ? (double)size / Math.Max(frame.Width, frame.Height)
+            : Realtime.RealtimeGate.FirstFraction;
+        return Realtime.RealtimeOrientation.ResolveAsync(preference, previous, confirming,
+            detected, () => TryDetectTextAsync(frame, language, size, Realtime.RealtimeGate.MinimumScore, token,
+                previous == Realtime.RealtimeTextOrientation.Vertical), scale);
     }
 
     /// <summary>
@@ -560,9 +588,8 @@ public class OcrService : IDisposable
     }
 
     /// <summary>
-    /// What a realtime session holds as it starts: the recogniser always; the manga models only when
-    /// a block is vertical and they would read the language. Whichever of them is not in memory yet
-    /// is loaded now rather than by the first frame with text on it.
+    /// Preload the recogniser and any manga models explicitly needed for vertical blocks.
+    /// Automatic blocks can use both readers, loading the optional manga models on demand.
     /// </summary>
     /// <returns>
     /// The loads, done when every one has ended, failed ones included; already done when there was
@@ -574,21 +601,23 @@ public class OcrService : IDisposable
     /// through pauses and framing until 結束, and 330MB of video memory held for blocks that no
     /// longer read with them is memory a game beside it could have used.
     /// </remarks>
-    internal Task KeepWarmForRealtime(string sourceLanguage, bool vertical, bool horizontal = false)
+    internal Task KeepWarmForRealtime(string sourceLanguage, bool vertical, bool horizontal = false, bool automatic = false)
     {
         var loads = new List<Task>(2);
 
-        _engine.SetKeepWarm(true, mixedOrientations: vertical && horizontal);
+        _engine.SetKeepWarm(true, mixedOrientations: automatic || vertical && horizontal);
         if (!_engine.IsLoaded(sourceLanguage, vertical))
         {
             Log.Info("Loading the OCR model ahead of a realtime session");
             loads.Add(_engine.PreloadAsync(sourceLanguage, vertical));
         }
 
-        if (_manga is not null && vertical && ReadsVerticalWithMangaModels(sourceLanguage))
+        if (_manga is not null && (vertical || automatic) && ReadsVerticalWithMangaModels(sourceLanguage))
         {
             _manga.SetKeepWarm(true);
-            if (!_manga.InMemory)
+            // Auto can spend the entire session on horizontal text. Let the
+            // first page with columns load the optional Japanese model.
+            if (vertical && !_manga.InMemory)
             {
                 Log.Info("Loading the manga models ahead of a realtime session");
                 loads.Add(_manga.PreloadAsync());

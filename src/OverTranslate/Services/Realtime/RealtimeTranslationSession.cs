@@ -233,7 +233,8 @@ public sealed class RealtimeTranslationSession
         ModelsLoading = Task.WhenAll(
             _ocr.KeepWarmForRealtime(
                 sourceLanguage, regions.Any(region => region.Orientation == RealtimeTextOrientation.Vertical),
-                regions.Any(region => region.Orientation == RealtimeTextOrientation.Horizontal)),
+                regions.Any(region => region.Orientation == RealtimeTextOrientation.Horizontal),
+                regions.Any(region => region.Orientation == RealtimeTextOrientation.Auto)),
             warmUp ? WarmUpTranslationAsync(provider, sourceLanguage, targetLanguage, cts.Token) : Task.CompletedTask);
 
         // One loop per region rather than one loop over the regions. Sharing a loop made every
@@ -687,7 +688,7 @@ public sealed class RealtimeTranslationSession
 
         // Follow incoming frames using the last completed reading. An OCR
         // worker may still be deciding the automatic layout for the next one.
-        bool CanHaveCaptions() => region.Orientation == RealtimeTextOrientation.Horizontal &&
+        bool CanHaveCaptions() => state.Orientation == RealtimeTextOrientation.Horizontal &&
             state.ReadsAs(region.Profile.Layout) == RealtimeBlockMode.Subtitle;
         bool lookForCaptions = CanHaveCaptions();
         ScrollPace Observe(Bitmap frame) => follow.Observe(frame, Stopwatch.GetTimestamp(), lookForCaptions);
@@ -768,8 +769,10 @@ public sealed class RealtimeTranslationSession
             // the picture; the one that reads it is taken as soon as the reading is over, as it
             // was when the timer was left to hold it, rather than up to a poll later.
             var overdue = false;
-            var vertical = region.Orientation == RealtimeTextOrientation.Vertical;
-            var reader = _ocr.OverOcrFor(sourceLanguage, vertical);
+            // Auto can return to a cached horizontal page from a vertical one.
+            // Keep watching the horizontal reader for changes in either case.
+            bool columnsOnly = region.Orientation == RealtimeTextOrientation.Vertical;
+            var reader = _ocr.OverOcrFor(sourceLanguage, columnsOnly);
             var pages = new RealtimeDialoguePages();
 
             while (asked || overdue || await WaitFollowingAsync(null) == true)
@@ -788,7 +791,7 @@ public sealed class RealtimeTranslationSession
                 if (pump.TakeRetryRequest()) state.Invalidate();
 
                 // A model change also invalidates an unchanged picture and any confirmation read.
-                var selectedReader = _ocr.OverOcrFor(sourceLanguage, vertical);
+                var selectedReader = _ocr.OverOcrFor(sourceLanguage, columnsOnly);
                 if (reader != selectedReader)
                 {
                     reader = selectedReader;
@@ -908,6 +911,7 @@ public sealed class RealtimeTranslationSession
                 // RealtimeGate: detection alone at a third of the size, which turns away three
                 // quarters of the empty frames for a fifth of what the pass behind it costs, and is
                 // what lets those timers run several times as often as they used to.
+                IReadOnlyList<System.Windows.Rect>? detected = null;
                 if (reason != RealtimeReadReason.TextChanged
                     && RealtimeGate.WorthGating(frame.Width, frame.Height))
                 {
@@ -919,7 +923,7 @@ public sealed class RealtimeTranslationSession
                     {
                         found = await _ocr.TryDetectTextAsync(
                             frame, sourceLanguage, gateSize, RealtimeGate.MinimumScore, token,
-                            region.Orientation == RealtimeTextOrientation.Vertical);
+                            state.Orientation == RealtimeTextOrientation.Vertical);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
@@ -940,6 +944,7 @@ public sealed class RealtimeTranslationSession
                     }
 
                     // The detector answered, so a gate that threw before this is over.
+                    detected = found;
                     pump.Recovered(RealtimeFailureStage.Read);
 
                     // On a rescan the strips are already accounted for: only a box outside them can
@@ -982,7 +987,7 @@ public sealed class RealtimeTranslationSession
                     // The picture goes on being followed while it is read — see WaitFollowingAsync.
                     var read = ReadRegionAsync(
                         region, frame, state, Capture, sourceLanguage, pump, follow.BeginRead(), redraw,
-                        !vertical && (pages.Empty || pageTurn && follow.PictureAtRest) ? pages : null, token);
+                        !columnsOnly && (pages.Empty || pageTurn && follow.PictureAtRest) ? pages : null, detected, token);
                     try
                     {
                         while (await WaitFollowingAsync(read) == true)
@@ -1153,6 +1158,7 @@ public sealed class RealtimeTranslationSession
         RealtimeScrollFollow.ReadStart readFrom,
         bool redraw,
         RealtimeDialoguePages? pages,
+        IReadOnlyList<System.Windows.Rect>? detected,
         CancellationToken token)
     {
         // Split timings, because "the overlay feels slow" has three quite different causes —
@@ -1162,6 +1168,24 @@ public sealed class RealtimeTranslationSession
 
         PassReading PreviousPage() => new(PassOutcome.PreviousPage,
             (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds, 0, 0, state.RenderedText.Length);
+
+        // Resolve the direction for this frame only. The region's saved choice
+        // stays Auto, and a busy detector or superseded page cannot flip it.
+        var pageKey = pages is { Empty: false } ? RealtimeDialoguePages.Key(frame) : null;
+        var recalled = pageKey is null ? null : pages!.Find(pageKey);
+        if (region.Orientation == RealtimeTextOrientation.Auto)
+        {
+            var direction = recalled is not null ? RealtimeTextOrientation.Horizontal :
+                await _ocr.ResolveOrientationAsync(frame, sourceLanguage, region.Orientation,
+                    state.Orientation, state.ReadingAgain, detected, token);
+            if (pump.OnPreviousPage(readFrom)) return PreviousPage();
+            if (direction is null)
+            {
+                state.Dialogue.RecognitionUnavailable();
+                return new PassReading(PassOutcome.NoSlot, 0, 0, 0, state.RenderedText.Length);
+            }
+            region = region with { Orientation = direction.Value };
+        }
 
         // Try, not wait: a queued pass would be reading a frame that has already been replaced, and
         // would hold this region's loop shut while it did. Skipping costs one poll.
@@ -1193,8 +1217,6 @@ public sealed class RealtimeTranslationSession
         var sameAsLastRead = confirmation == ConfirmationRead.ReuseLastRead;
         if (readingAgain) primarySize = otherSize!.Value;
 
-        var pageKey = pages is { Empty: false } ? RealtimeDialoguePages.Key(frame) : null;
-        var recalled = pageKey is null ? null : pages!.Find(pageKey);
         var modelsLoading = _ocr.IsLoadingModels;
         List<OcrTextBlock>? recognized = sameAsLastRead
             ? [.. state.LastRead]
@@ -1295,7 +1317,18 @@ public sealed class RealtimeTranslationSession
         }
 
         // Only reuse OCR. Merge and render afresh with the current translations.
-        if (recalled is null && !sameAsLastRead) pages?.Remember(frame, pageKey, recognized);
+        if (rejectsCollapsed && recalled is null && !sameAsLastRead) pages?.Remember(frame, pageKey, recognized);
+
+        if (recognized.Count > 0 && state.Orientation != region.Orientation)
+        {
+            token.ThrowIfCancellationRequested();
+            if (pump.OnPreviousPage(readFrom)) return PreviousPage();
+            // A previous reply can still be pending after one empty read or
+            // a scroll. Fence it before the new reader starts translating.
+            if (state.IsWatchingText) pump.Publish(pump.NextPass(), []);
+            state.ChangeOrientation(region.Orientation, region.Profile.Layout);
+            redraw = true;
+        }
 
         // Both readings of the same picture, with each balloon kept as whichever of the two said
         // the most about it. Only ever reached when the strips are unchanged, which is what says
@@ -1798,6 +1831,7 @@ public sealed class RealtimeTranslationSession
         new(block.Text, text, block.Bounds, block.SourceLineBounds, block.RenderGlyphHeight)
         {
             RunsAcross = block.RunsAcross,
+            IsVerticalPage = block.IsVerticalPage,
             ReadAs = block.ReadAs,
             IsSpeechBalloon = block.IsSpeechBalloon,
             ShortRowsOnly = block.ShortRowsOnly,

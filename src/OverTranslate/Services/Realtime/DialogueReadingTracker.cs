@@ -236,9 +236,9 @@ internal sealed class DialogueReadingTracker(bool confirmShortRows = true)
             var block = result.Blocks[i];
             var previous = _placed[i];
             if (!TextSimilarity.IsSameWording(previous.Text, block.Text)) continue;
-            // The same words and bounds can now be a centred balloon. Keeping
-            // the previous block here would also keep its wrapping and font.
-            if (previous.IsSpeechBalloon != block.IsSpeechBalloon)
+            // The same words and bounds can now be a centred balloon or a
+            // caption across a column page. Refresh their layout as well.
+            if (previous.IsSpeechBalloon != block.IsSpeechBalloon || previous.RunsAcross != block.RunsAcross)
             {
                 moved = true;
                 continue;
