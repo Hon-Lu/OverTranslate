@@ -227,7 +227,7 @@ public partial class RealtimeBlockWindow
                 }
                 else if (wrap && _lines[band.Visual.SourceIndex].SourceLineBounds is not { Count: > 1 })
                 {
-                    if (shape.Label.Text.IndexOfAny(['\r', '\n', '\u2028', '\u2029']) >= 0) continue;
+                    if ((band.Visual.ReflowText ?? shape.Label.Text).IndexOfAny(['\r', '\n', '\u2028', '\u2029']) >= 0) continue;
                     width = double.PositiveInfinity;
                 }
                 else
@@ -237,7 +237,9 @@ public partial class RealtimeBlockWindow
                     if (!_sampleTextColor) compactHeight = items[i].Room.Width / items[i].MinimumScale;
                 }
                 if (width < MinFontSize) continue;
-                var next = MeasureLabel(band.Visual.Text, dpi, ref budget, width, compactHeight);
+                // Breaks balanced for the previous width can no longer be
+                // treated as hard breaks when fitting around a neighbour.
+                var next = MeasureLabel(band.Visual.Text, dpi, ref budget, width, compactHeight, band.Visual.ReflowText);
                 if (next is null || Along(next.Ink).Width >= items[i].Ink.Width) continue;
                 var item = Item(band, next, wider);
                 if (item.Room.IsEmpty || item.Ink.Height * item.MinimumScale > item.Room.Height) continue;
@@ -348,7 +350,7 @@ public partial class RealtimeBlockWindow
     }
 
     private sealed record LabelShape(Rect Ink, double Size, bool Left, Drawing Drawing, Matrix Transform,
-        Rect Box, TextBlock Label, Thickness? Pad, TextWrapping Wrap, double Leading)
+        Rect Box, TextBlock Label, Thickness? Pad, TextWrapping Wrap, double Leading, string? ReflowText)
     {
         public void Apply(Border text, Rect target, double scale)
         {
@@ -357,6 +359,7 @@ public partial class RealtimeBlockWindow
                 text.Padding = padding;
                 text.Width = Box.Width;
                 text.Height = Box.Height;
+                if (ReflowText is not null) Label.Text = ReflowText;
                 Label.TextWrapping = Wrap;
                 if (Leading > 0)
                 {
@@ -375,7 +378,7 @@ public partial class RealtimeBlockWindow
     // Arranging a live GlyphOutline here could cache its contour before WPF
     // propagates the monitor DPI. Measure a detached copy on this dispatcher.
     private static LabelShape? MeasureLabel(Border box, DpiScale dpi, ref int budget,
-        double? width = null, double? compactHeight = null)
+        double? width = null, double? compactHeight = null, string? reflowText = null)
     {
         var view = box.Child as Viewbox;
         var child = view?.Child ?? box.Child;
@@ -390,7 +393,7 @@ public partial class RealtimeBlockWindow
 
         var label = new TextBlock
         {
-            Text = original.Text, FontFamily = original.FontFamily, FontWeight = original.FontWeight,
+            Text = reflowText ?? original.Text, FontFamily = original.FontFamily, FontWeight = original.FontWeight,
             FontSize = original.FontSize, FontStyle = original.FontStyle, FontStretch = original.FontStretch,
             TextWrapping = original.TextWrapping, TextAlignment = original.TextAlignment,
             FlowDirection = original.FlowDirection, HorizontalAlignment = original.HorizontalAlignment,
@@ -463,7 +466,8 @@ public partial class RealtimeBlockWindow
         if (width.HasValue && !location.Contains(ink)) return null;
         double size = label.FontSize * matrix.Transform(new Vector(0, 1)).Length;
         return new LabelShape(ink, size, (view?.HorizontalAlignment ?? label.HorizontalAlignment) == HorizontalAlignment.Left,
-            drawing, matrix, location, original, width is null ? null : copy.Padding, label.TextWrapping, label.LineHeight);
+            drawing, matrix, location, original, width is null ? null : copy.Padding, label.TextWrapping,
+            label.LineHeight, reflowText);
     }
 
     // Ink bounds still include the white space between lines and words.

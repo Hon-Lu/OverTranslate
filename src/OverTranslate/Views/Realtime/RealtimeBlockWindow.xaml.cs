@@ -197,6 +197,7 @@ public partial class RealtimeBlockWindow : Window
     // 自動's sizes, for as long as this window lives — see RealtimeTextSizes. A window is one block,
     // and what it has shown is what the next line's size is steadied against.
     private readonly RealtimeTextSizes _textSizes = new();
+    private readonly RealtimeBalloonText _balloonText = new();
 
     // The lines as they are laid out: _lines, with each height 自動 sizes from replaced by its
     // settled one. Set by Rebuild and read by everything that sets type. What is erased and
@@ -755,7 +756,7 @@ public partial class RealtimeBlockWindow : Window
     private readonly record struct LineVisual(
         Border? Background, Border Text, System.Drawing.Rectangle PatchBounds,
         Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate = null, bool JoinsPrevious = false,
-        TranslatedBlock? FixedGroup = null, int SourceIndex = -1);
+        TranslatedBlock? FixedGroup = null, int SourceIndex = -1, string? ReflowText = null);
 
     /// <param name="Replate">
     /// How a vertical line's plate is painted again from a new repair; null for a patch that is a
@@ -1057,6 +1058,18 @@ public partial class RealtimeBlockWindow : Window
         ApplyBorder(background, line);
 
         var foreground = SampleForeground(frame, line);
+        // Only the label gets the line breaks. The translation, source rows and
+        // repair remain available unchanged for a different size or placement.
+        string displayText = line.TranslatedText;
+        if (line.IsSpeechBalloon && wrapped && !line.Untranslated &&
+            _targetLanguage.StartsWith("ZH", StringComparison.OrdinalIgnoreCase))
+        {
+            var room = new Size(Math.Max(0, scrimWidth - 2 * ScrimPaddingX),
+                Math.Max(0, scrimHeight - 2 * ScrimPaddingY));
+            displayText = _balloonText.Wrap(displayText,
+                new Typeface(_textFont, FontStyles.Normal, _textWeight, FontStretches.Normal),
+                fontSize, room, new DpiScale(_dpiX, _dpiY));
+        }
 
         // Same geometry, no background: the two are stacked in separate layers, so the text has to
         // carry its own box to land in exactly the place the repaired background covers.
@@ -1068,7 +1081,7 @@ public partial class RealtimeBlockWindow : Window
             ClipToBounds = true,
             Child = GlyphOutline.Automatic(new TextBlock
             {
-                Text = line.TranslatedText,
+                Text = displayText,
                 FontFamily = _textFont,
                 FontSize = fontSize,
                 FontWeight = _textWeight,
@@ -1114,7 +1127,8 @@ public partial class RealtimeBlockWindow : Window
         Canvas.SetLeft(text, scrimLeft);
         Canvas.SetTop(text, scrimTop);
 
-        return new LineVisual(background, text, patchBounds);
+        return new LineVisual(background, text, patchBounds,
+            ReflowText: displayText == line.TranslatedText ? null : line.TranslatedText);
     }
 
     /// <summary>
