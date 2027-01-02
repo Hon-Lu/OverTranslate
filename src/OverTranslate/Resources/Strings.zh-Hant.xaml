@@ -608,6 +608,8 @@
 
     <!-- Block mode picker on the edit layer. The em dash in the summaries separates what the mode
          is for from what it does to the text; en-dash-with-spaces reads better in English. -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">自動</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">依區塊內的文字自動判斷橫排或直排</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">模式</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">標準</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">字幕・漫畫</sys:String>

@@ -84,20 +84,11 @@ public partial class RealtimeEditWindow : Window
     private const double BaseModeLabelPadding = 14;
 
     /// <summary>
-    /// Smallest width of one segment of the direction control — the second, narrower capsule beside
-    /// the mode one.
+    /// Smallest width of one segment of the direction control beside the mode button.
     /// </summary>
     /// <remarks>
-    /// Smaller than the mode segments because its words are shorter, not because it is a lesser
-    /// control: it carries the same glyph and the same word 截圖翻譯's direction switch does, so the
-    /// two features ask this question in one voice. A locale whose words are longer widens both
-    /// segments together, exactly as the mode control's do — see <see cref="BaseModeLabelPadding"/>.
-    ///
-    /// It was built glyph-only first, on the reasoning that direction is the rarer question and the
-    /// words could live on a tooltip. What that missed is who is reading it: a tooltip is found by
-    /// someone already wondering what a control does, and the reader this is for has not wondered
-    /// yet — they are framing a page of vertical Japanese and have no reason to hover over two small
-    /// marks. A word that has to be uncovered is a word most people never see.
+    /// Keep labels visible so someone framing a vertical page can find the manual override.
+    /// The widest localised label sets the width of all three segments.
     /// </remarks>
     private const double BaseDirectionSegmentWidth = 68;
 
@@ -1252,7 +1243,15 @@ public partial class RealtimeEditWindow : Window
             visual.Marker.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             markerWidth = Math.Ceiling(visual.Marker.DesiredSize.Width) + _removeGap;
         }
-        double lineWidth = markerWidth + mode.TotalWidth;
+        // On a narrow portrait screen the three localised choices can outgrow
+        // the whole canvas. Keep the last override and the restore button reachable.
+        double room = BlockCanvas.ActualWidth - markerWidth;
+        double scale = room > 0 ? Math.Min(1, room / mode.TotalWidth) : 1;
+        if (mode.RenderTransform.Value.M11 != scale)
+            mode.RenderTransform = scale < 1
+                ? new ScaleTransform(scale, scale, 0, mode.TotalHeight / 2)
+                : Transform.Identity;
+        double lineWidth = markerWidth + mode.TotalWidth * scale;
         double lineLeft = Math.Clamp(
             bounds.Left, 0, Math.Max(0, BlockCanvas.ActualWidth - lineWidth));
         double modeTop = ModeControlTop(
@@ -1911,8 +1910,7 @@ public partial class RealtimeEditWindow : Window
 
 
     /// <summary>
-    /// The per-block control: the block's mode as a button that opens the list of modes, and both
-    /// directions always on screen with the selected one filled in.
+    /// The per-block control shows the mode menu and the three writing direction choices.
     /// </summary>
     /// <remarks>
     /// THE MODE BUTTON. The mode used to be three segments on one track, like the direction beside
@@ -1922,21 +1920,8 @@ public partial class RealtimeEditWindow : Window
     /// the two controls on the row still read alike. It does not grey out for a vertical block: the
     /// timing values of a mode apply to either direction.
     ///
-    /// A two-state chip that flips when clicked would be smaller, and it was tried first. It reads
-    /// badly for this job in two ways: a chip labelled only with its state reads equally well as a
-    /// state and as an action, and the two readings are opposites; and with several blocks on screen
-    /// there is no way to see that a choice exists at all, let alone what the other option is. Both
-    /// segments being visible answers "what is this block?" and "what else could it be?" at a glance,
-    /// and switching is one click rather than read-then-flip.
-    ///
-    /// THE SECOND CAPSULE. Direction is a separate question from what the block holds — either kind
-    /// of block can hold either kind of writing — so it is a separate control rather than four
-    /// segments on one track, which would read as one four-way choice until the reader noticed two
-    /// pills on it. It is built out of the same parts as the first (same plate, same height, same
-    /// pill, same press) so the row reads as one piece of furniture, and its segments carry the same
-    /// glyph and word pairing 截圖翻譯's direction switch does. It sits after the mode control
-    /// because the mode is the question every block has to answer and this one is the question few
-    /// do.
+    /// Direction is independent of the mode. Keep Auto beside the two manual choices, which use
+    /// the same glyphs and labels as the screenshot toolbar.
     ///
     /// WHAT A MODE IS FOR is said on the list, where it is chosen: a line under every name, and the
     /// longer sentence on each row's tooltip and on the button's. A plate under the trays used to
@@ -1980,18 +1965,31 @@ public partial class RealtimeEditWindow : Window
         // Pressing lights the segment rather than shrinking the control, and that is a rendering
         // decision as much as a design one. A scale on the track is a transform over text, and WPF
         // drops pixel snapping the moment it believes text is animating, then ramps it back over
-        // about a second — so every press would leave both labels soft for a beat afterwards (see
+        // about a second — so every press would leave the labels soft for a beat afterwards (see
         // ShellWindow.AnimateContentIn, which pays a bitmap cache to avoid exactly that). Lighting
-        // the segment also says which of the two is being pressed, which a scale of the whole
+        // the segment also says which one is being pressed, which a scale of the whole
         // control cannot.
         internal static readonly SolidColorBrush PressHighlight =
             Freeze(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF));
+
+        // Display order is independent of the values stored in older framings.
+        private static readonly (RealtimeTextOrientation Value, string Label, string Hint, string Glyph)[] Directions =
+        [
+            (RealtimeTextOrientation.Auto, "S.Realtime.DirectionAuto", "S.Realtime.DirectionAutoHint",
+                "M1,4 V1 H4 M10,1 H13 V4 M13,10 V13 H10 M4,13 H1 V10 M4.5,5 H9.5 M7,5 V10"),
+            (RealtimeTextOrientation.Horizontal, "S.Toolbar.DirectionHorizontal", "S.Toolbar.DirectionHorizontalHint",
+                "M2,3.5 H12 M2,7 H12 M2,10.5 H8"),
+            (RealtimeTextOrientation.Vertical, "S.Toolbar.DirectionVertical", "S.Toolbar.DirectionVerticalHint",
+                "M10.5,2 V12 M7,2 V12 M3.5,2 V8"),
+        ];
 
         private readonly IReadOnlyList<ProfileChoice> _choices;
         private readonly TranslateTransform _directionPillOffset = new();
         private readonly Border _menuButtonHighlight;
         private readonly TextBlock _menuName;
         private readonly RotateTransform _menuChevronRotation = new();
+        private readonly Border _directionTrack;
+        private int _directionIndex;
         private readonly Border[] _directionSegments;
         private readonly Border[] _directionHighlights;
         private readonly System.Windows.Shapes.Path[] _directionGlyphs;
@@ -2033,7 +2031,7 @@ public partial class RealtimeEditWindow : Window
             _choices = choices;
             _uiScale = uiScale;
             ProfileId = choices.Any(choice => choice.Id == profileId) ? profileId : Models.RealtimePresets.StandardId;
-            TextOrientation = orientation;
+            _directionIndex = Math.Max(0, Array.FindIndex(Directions, d => d.Value == orientation));
 
             Orientation = System.Windows.Controls.Orientation.Horizontal;
             HorizontalAlignment = HorizontalAlignment.Left;
@@ -2109,28 +2107,12 @@ public partial class RealtimeEditWindow : Window
                 track, LocalizationService.Get("S.Realtime.ProfileMenu"));
             MenuButton = track;
 
-            // Same parts, narrower: one capsule, two segments, one pill that slides between them.
-            _directionGlyphs =
-            [
-                BuildDirectionGlyph("M2,3.5 H12 M2,7 H12 M2,10.5 H8", uiScale),
-                BuildDirectionGlyph("M10.5,2 V12 M7,2 V12 M3.5,2 V8", uiScale),
-            ];
+            _directionGlyphs = Directions.Select(d => BuildDirectionGlyph(d.Glyph, uiScale)).ToArray();
+            _directionLabels = Directions.Select(d => BuildLabel(LocalizationService.Get(d.Label), uiScale)).ToArray();
+            var directionContents = _directionGlyphs.Select((glyph, i) =>
+                BuildDirectionContent(glyph, _directionLabels[i], uiScale)).ToArray();
 
-            _directionLabels =
-            [
-                BuildLabel(LocalizationService.Get("S.Toolbar.DirectionHorizontal"), uiScale),
-                BuildLabel(LocalizationService.Get("S.Toolbar.DirectionVertical"), uiScale),
-            ];
-
-            var directionContents = new[]
-            {
-                BuildDirectionContent(_directionGlyphs[0], _directionLabels[0], uiScale),
-                BuildDirectionContent(_directionGlyphs[1], _directionLabels[1], uiScale),
-            };
-
-            // Measured and widened the way the mode segments are: the pair has to stay equal halves
-            // for the pill to travel one fixed distance, and "橫排" and "Horizontal" are nothing like
-            // each other in width.
+            // Equal widths keep the pill aligned when the localised words differ in length.
             foreach (var content in directionContents)
                 content.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
 
@@ -2155,18 +2137,12 @@ public partial class RealtimeEditWindow : Window
             _directionHighlights =
             [
                 BuildHighlight(new CornerRadius(radius, 0, 0, radius), inset),
+                BuildHighlight(new CornerRadius(0), inset),
                 BuildHighlight(new CornerRadius(0, radius, radius, 0), inset),
             ];
 
-            // The tooltip says what each answer MEANS, which is the half the label cannot carry —
-            // the same division, and the same sentences, the screenshot side's switch uses.
-            _directionSegments =
-            [
-                BuildSegment(directionContents[0], _directionHighlights[0], directionSegmentWidth,
-                    LocalizationService.Get("S.Toolbar.DirectionHorizontalHint")),
-                BuildSegment(directionContents[1], _directionHighlights[1], directionSegmentWidth,
-                    LocalizationService.Get("S.Toolbar.DirectionVerticalHint")),
-            ];
+            _directionSegments = Directions.Select((d, i) => BuildSegment(directionContents[i],
+                _directionHighlights[i], directionSegmentWidth, LocalizationService.Get(d.Hint))).ToArray();
 
             var directionRow = new StackPanel
             {
@@ -2179,22 +2155,20 @@ public partial class RealtimeEditWindow : Window
             directionContent.Children.Add(directionPill);
             directionContent.Children.Add(directionRow);
 
-            var directionTrack = Plate(
-                directionSegmentWidth * 2 + inset * 2,
+            _directionTrack = Plate(
+                directionSegmentWidth * _directionSegments.Length + inset * 2,
                 new CornerRadius(radius),
                 directionContent,
                 uiScale);
-            directionTrack.HorizontalAlignment = HorizontalAlignment.Left;
-            directionTrack.Height = height;
-            directionTrack.Margin = new Thickness(gap, 0, 0, 0);
+            _directionTrack.HorizontalAlignment = HorizontalAlignment.Left;
+            _directionTrack.Height = height;
+            _directionTrack.Margin = new Thickness(gap, 0, 0, 0);
 
-            // Named for the question, not for either answer: with no words on it this is all a
-            // screen reader has to go on.
             System.Windows.Automation.AutomationProperties.SetName(
-                directionTrack, LocalizationService.Get("S.Toolbar.Direction"));
+                _directionTrack, LocalizationService.Get("S.Toolbar.Direction"));
 
             Children.Add(track);
-            Children.Add(directionTrack);
+            Children.Add(_directionTrack);
 
             // Last in the row and as tall as the trays beside it, in the block's blue rather than the
             // trays' dark: it acts on the block, and it is the one tray that is not always there.
@@ -2255,10 +2229,7 @@ public partial class RealtimeEditWindow : Window
                     _pressedDirection = -1;
                     segment.ReleaseMouseCapture();
                     SetDirectionPressed(picked, false);
-                    if (commit)
-                        Select(picked == 0
-                            ? RealtimeTextOrientation.Horizontal
-                            : RealtimeTextOrientation.Vertical);
+                    if (commit) SelectDirection(picked);
                 };
 
                 segment.MouseEnter += (_, _) => { if (_pressedDirection == picked) SetDirectionPressed(picked, true); };
@@ -2279,7 +2250,7 @@ public partial class RealtimeEditWindow : Window
             /// <summary>The mode the block reads with.</summary>
             Mode,
 
-            /// <summary>橫排 or 直排 — which way its text runs.</summary>
+            /// <summary>Automatic detection or a fixed writing direction.</summary>
             Direction,
         }
 
@@ -2362,7 +2333,7 @@ public partial class RealtimeEditWindow : Window
         /// Which way this block's text runs. Not called Orientation: this is a StackPanel, and that
         /// name is taken by the one that says which way its own children stack.
         /// </summary>
-        public RealtimeTextOrientation TextOrientation { get; private set; }
+        public RealtimeTextOrientation TextOrientation => Directions[_directionIndex].Value;
 
         /// <summary>Current size, so the caller can keep the trays on screen.</summary>
         public double TotalWidth => _width + (_restoreShown ? _restoreWidth : 0);
@@ -2426,29 +2397,30 @@ public partial class RealtimeEditWindow : Window
             return label.DesiredSize.Width + _menuChrome > MenuButtonWidth + 0.5;
         }
 
-        private void Select(RealtimeTextOrientation orientation)
+        private void SelectDirection(int index)
         {
-            if (orientation == TextOrientation) return;
+            if (index == _directionIndex) return;
 
-            TextOrientation = orientation;
+            _directionIndex = index;
             ApplyDirection(animate: true);
             SelectionChanged?.Invoke(this, BlockTray.Direction);
         }
 
         private void ApplyDirection(bool animate)
         {
-            var selected = TextOrientation == RealtimeTextOrientation.Horizontal ? 0 : 1;
+            System.Windows.Automation.AutomationProperties.SetItemStatus(
+                _directionTrack, _directionLabels[_directionIndex].Text);
 
             for (var index = 0; index < _directionGlyphs.Length; index++)
             {
-                var foreground = index == selected ? RemoveForeground : ModeIdleForeground;
+                var foreground = index == _directionIndex ? RemoveForeground : ModeIdleForeground;
                 _directionGlyphs[index].Stroke = foreground;
                 _directionLabels[index].Foreground = foreground;
             }
 
             Move(
                 _directionPillOffset, TranslateTransform.XProperty,
-                selected * _directionSegmentWidth, SlideDuration, animate);
+                _directionIndex * _directionSegmentWidth, SlideDuration, animate);
         }
 
         private void SetMenuButtonPressed(bool pressed) =>
@@ -2598,8 +2570,7 @@ public partial class RealtimeEditWindow : Window
         };
 
         /// <summary>
-        /// One direction glyph, drawn rather than set in type: three rules running the way the text
-        /// does, the last of them short so the pair reads as writing and not as a table.
+        /// A framed letter for detection, or three rules running the way the text does.
         /// </summary>
         /// <remarks>
         /// Stretched into a square box so the horizontal and vertical marks are each other turned,

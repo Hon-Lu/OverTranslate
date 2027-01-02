@@ -106,6 +106,8 @@ screen capture needs Windows 11 24H2 or later, window capture needs Windows 10 1
 
 ### Translation Blocks (area selection)
 
+Choose **Auto** next to a block’s mode to detect horizontal or vertical text as you turn pages. Choose **Horizontal** or **Vertical** to lock the direction. New blocks remember your last choice, and saved layouts keep each block’s setting.
+
 > The real-time translation hotkey (default Ctrl + Alt + S) starts selecting blocks when it isn't running, and starts translating when pressed again during selection; while translating, it pauses / resumes.  
 > While translating, the floating bar lets you switch the translation service and languages, adjust the mode and appearance, or hide the translation to see the original screen — there's no need to shut down real-time translation.
 

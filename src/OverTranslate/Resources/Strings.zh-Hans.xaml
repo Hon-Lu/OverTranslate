@@ -588,6 +588,8 @@
     <sys:String x:Key="S.Realtime.RemoveBlock">移除此区块</sys:String>
 
     <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">自动</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">根据区块内的文字自动判断横排或竖排</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">模式</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">标准</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">字幕・漫画</sys:String>

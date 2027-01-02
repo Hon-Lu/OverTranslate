@@ -302,17 +302,17 @@ public class SettingsParsingTests
         Assert.Equal("secret", settings.ApiKey);
     }
 
-    /// <summary>A settings file that has never said draws its blocks on 標準, written across, and has no modes of its own.</summary>
+    /// <summary>New blocks start on 標準 with automatic direction and no custom modes.</summary>
     [Fact]
     public void ASettingsFileWithoutBlockDefaults_DrawsBlocksOnStandard()
     {
         var settings = SettingsService.Parse("{}");
 
         Assert.Equal(RealtimePresets.StandardId, settings.Realtime.NewBlockProfile);
-        Assert.Equal(RealtimeTextOrientation.Horizontal, settings.Realtime.TextOrientation);
+        Assert.Equal(RealtimeTextOrientation.Auto, settings.Realtime.TextOrientation);
         Assert.Empty(settings.Realtime.Profiles);
         Assert.Equal(RealtimePresets.StandardId, new RealtimeSettings().NewBlockProfile);
-        Assert.Equal(RealtimeTextOrientation.Horizontal, new RealtimeSettings().TextOrientation);
+        Assert.Equal(RealtimeTextOrientation.Auto, new RealtimeSettings().TextOrientation);
         Assert.Empty(new RealtimeSettings().Profiles);
     }
 
@@ -343,6 +343,7 @@ public class SettingsParsingTests
 
     /// <summary>What a block was last set to survives the file: the mode by id, the direction by name.</summary>
     [Theory]
+    [InlineData(RealtimePresets.StandardId, RealtimeTextOrientation.Auto)]
     [InlineData(RealtimePresets.SubtitleId, RealtimeTextOrientation.Horizontal)]
     [InlineData(RealtimePresets.SubtitleId, RealtimeTextOrientation.Vertical)]
     [InlineData(RealtimePresets.InterfaceId, RealtimeTextOrientation.Horizontal)]

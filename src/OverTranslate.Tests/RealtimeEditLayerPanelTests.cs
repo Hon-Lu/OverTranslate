@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using OverTranslate.Models;
+using OverTranslate.Services;
 using OverTranslate.Services.Realtime;
 using OverTranslate.Views.Realtime;
 using Xunit;
@@ -71,6 +73,68 @@ public class RealtimeEditLayerPanelTests
 
             // Out of range is nothing, not a fault: the panel may be a beat behind the layer.
             layer.SetBlockProfile(5, RealtimePresets.StandardId);
+            layer.Close();
+        });
+    }
+
+    [Fact]
+    public void DirectionTrayKeepsBothOverridesAndCanReturnToAuto()
+    {
+        OnStaThread(() =>
+        {
+            var layer = Layer(out _);
+            var first = Block(0, RealtimePresets.StandardId) with { Orientation = RealtimeTextOrientation.Auto };
+            var other = Block(1, RealtimePresets.SubtitleId) with { Orientation = RealtimeTextOrientation.Vertical };
+            layer.SetBlocks([first, other]);
+            var control = Part<StackPanel>(Visuals(layer)[0], "ModeControl");
+            var track = Assert.IsType<Border>(control.Children[1]);
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var segments = (Border[])control.GetType().GetField("_directionSegments", flags)!.GetValue(control)!;
+            Assert.Equal(3, segments.Length);
+            Assert.True(track.Width >= segments.Sum(segment => segment.Width));
+            Assert.Equal(LocalizationService.Get("S.Realtime.DirectionAuto"), AutomationProperties.GetItemStatus(track));
+
+            var select = control.GetType().GetMethod("SelectDirection", flags)!;
+            var defaults = new List<RealtimeTextOrientation>();
+            layer.BlockDefaultsChanged += (_, d) => defaults.Add(d.Orientation);
+            void Pick(int index, RealtimeTextOrientation expected, string key)
+            {
+                select.Invoke(control, [index]);
+                var blocks = layer.GetPhysicalBlocks();
+                Assert.Equal(first with { Orientation = expected }, blocks[0]);
+                Assert.Equal(other, blocks[1]);
+                Assert.Equal(LocalizationService.Get(key), AutomationProperties.GetItemStatus(track));
+                Assert.Equal(expected, defaults[^1]);
+            }
+
+            Pick(1, RealtimeTextOrientation.Horizontal, "S.Toolbar.DirectionHorizontal");
+            Pick(2, RealtimeTextOrientation.Vertical, "S.Toolbar.DirectionVertical");
+            Pick(0, RealtimeTextOrientation.Auto, "S.Realtime.DirectionAuto");
+            select.Invoke(control, [0]);
+            Assert.Equal(3, defaults.Count);
+            layer.Close();
+        });
+    }
+
+    [Fact]
+    public void DirectionTrayKeepsTheRestoreButtonOnANarrowDisplay()
+    {
+        OnStaThread(() =>
+        {
+            var layer = Layer(out _);
+            var canvas = (Canvas)layer.FindName("BlockCanvas");
+            layer.SetBlocks([Block(0, RealtimePresets.StandardId) with { CompareHidden = true }]);
+            var control = Part<StackPanel>(Visuals(layer)[0], "ModeControl");
+            double width = Part<double>(control, "TotalWidth") + 10;
+            canvas.Measure(new Size(width, 500));
+            canvas.Arrange(new Rect(0, 0, width, 500));
+
+            layer.SetCompareDisplay(true);
+            double withRestore = Part<double>(control, "TotalWidth");
+            Assert.True(withRestore > canvas.ActualWidth);
+            Assert.Equal(canvas.ActualWidth, withRestore * control.RenderTransform.Value.M11, 5);
+            layer.SetCompareDisplay(false);
+            Assert.True(control.RenderTransform.Value.IsIdentity);
             layer.Close();
         });
     }

@@ -585,6 +585,8 @@
     <sys:String x:Key="S.Realtime.RemoveBlock">Удалить эту область</sys:String>
 
     <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">Авто</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">Определять автоматически, расположен ли текст в этой области горизонтально или вертикально.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">Режим</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">Стандартный</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">Субтитры и манга</sys:String>

@@ -224,10 +224,9 @@ public class RealtimeSettings
     /// <para>標準 for the mode: the block works out, group by group, which way its text reads — see
     /// <see cref="Services.Realtime.RealtimeAutoLayout"/> — and the other modes are there for the
     /// screen it gets wrong. An id that names no mode any more, a custom mode deleted since, is read
-    /// as 標準 — see <see cref="NewBlockProfileOrStandard"/>. 橫排 for the direction, because all but
-    /// a handful of blocks are, and a vertical block left on it reads as a stack of one-character
-    /// lines, which is visibly wrong rather than quietly wrong. The direction is not part of a mode:
-    /// either can be read with any mode.</para>
+    /// as 標準 — see <see cref="NewBlockProfileOrStandard"/>. New blocks detect their writing
+    /// direction automatically until the user chooses a direction. A saved framing keeps each
+    /// block's own choice independently of this default.</para>
     ///
     /// <para>Written under a name of its own, not the <c>BlockMode</c> every file up to 2.12.0 holds.
     /// That key was 字幕 in nearly all of them only because 字幕 was the default and the one
@@ -241,7 +240,7 @@ public class RealtimeSettings
 
     /// <inheritdoc cref="NewBlockProfile"/>
     public Services.Realtime.RealtimeTextOrientation TextOrientation { get; set; } =
-        Services.Realtime.RealtimeTextOrientation.Horizontal;
+        Services.Realtime.RealtimeTextOrientation.Auto;
 
     /// <summary>The most custom modes the list keeps.</summary>
     public const int MaxCustomProfiles = 10;
