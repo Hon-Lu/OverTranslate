@@ -49,4 +49,36 @@ internal static class BitmapInterop
             bitmap.UnlockBits(locked);
         }
     }
+
+    /// <summary>
+    /// Copies a rectangle of the frozen capture into a bitmap owned by the caller.
+    /// Both formats store straight alpha in BGRA byte order.
+    /// </summary>
+    public static Bitmap CopyRegion(BitmapSource source, Rectangle region)
+    {
+        if (source.Format != PixelFormats.Bgra32)
+            throw new ArgumentException("Expected a BGRA32 capture.", nameof(source));
+
+        var copy = new Bitmap(region.Width, region.Height, GdiPixelFormat.Format32bppArgb);
+        try
+        {
+            var locked = copy.LockBits(new Rectangle(Point.Empty, copy.Size),
+                ImageLockMode.WriteOnly, GdiPixelFormat.Format32bppArgb);
+            try
+            {
+                var pixels = new System.Windows.Int32Rect(region.X, region.Y, region.Width, region.Height);
+                source.CopyPixels(pixels, locked.Scan0, checked(locked.Stride * region.Height), locked.Stride);
+            }
+            finally
+            {
+                copy.UnlockBits(locked);
+            }
+            return copy;
+        }
+        catch
+        {
+            copy.Dispose();
+            throw;
+        }
+    }
 }

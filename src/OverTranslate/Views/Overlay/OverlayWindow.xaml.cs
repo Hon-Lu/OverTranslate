@@ -96,7 +96,15 @@ public partial class OverlayWindow : Window
         _currentTargetLanguage = targetLanguage;
         _currentVerticalText = verticalText;
         SettingsService.Instance.OcrDebugChanged += OnOcrDebugChanged;
-        Closed += (_, _) => SettingsService.Instance.OcrDebugChanged -= OnOcrDebugChanged;
+        Closed += (_, _) =>
+        {
+            SettingsService.Instance.OcrDebugChanged -= OnOcrDebugChanged;
+            // Redrawing and restoring bubbles use the same repaired crop until this window ends.
+            _backdrop = null;
+            _currentBlocks = [];
+            _currentOcrBlocks = [];
+            _filteredSource = null;
+        };
 
         // Provisional: OnSourceInitialized pins the window to _physBounds instead.
         Left   = SystemParameters.VirtualScreenLeft;
