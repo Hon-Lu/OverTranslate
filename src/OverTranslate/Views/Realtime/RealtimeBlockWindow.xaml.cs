@@ -555,6 +555,7 @@ public partial class RealtimeBlockWindow : Window
                 // A successful result may have the same wording as the fallback
                 // but now qualifies for stroke coverage, even with a fixed colour.
                 if (current[i].TranslatedText != next[i].TranslatedText ||
+                    current[i].IsSpeechBalloon != next[i].IsSpeechBalloon ||
                     current[i].Untranslated != next[i].Untranslated) return false;
                 // A different speaker can get the same translation in exactly the same place.
                 if (_sampleTextColor && !SameSource(current[i], next[i])) return false;

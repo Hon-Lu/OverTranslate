@@ -57,12 +57,14 @@ internal static class SpeechBalloons
                     l.Bounds.Width, l.Bounds.Height, ShortTextGlyphHeight.GlyphsIn(l.Text)))
                 .Select(l => l.FontGlyphHeight ?? l.RenderGlyphHeight)
                 .OfType<double>().Where(h => double.IsFinite(h) && h > 0).Order().ToArray();
-            if (heights.Length > 0) group = group with { FontGlyphHeight = heights[heights.Length / 2] };
+            group = heights.Length > 0
+                ? group with { FontGlyphHeight = heights[heights.Length / 2] }
+                : group with { ShortRowsOnly = true };
         }
 
         // Keep a literal hyphen between letters, without adding a word space
         // at the wrap. A spaced dash and hyphens inside a line are untouched.
-        if (group.LayoutScript == OcrLayoutScript.Latin && lines.Any(l => l.Text.EndsWith('-')))
+        if (group.LayoutScript == OcrLayoutScript.Latin && lines.Any(l => l.Text.TrimEnd().EndsWith('-')))
         {
             var text = new System.Text.StringBuilder();
             foreach (var line in lines)
@@ -102,8 +104,12 @@ internal static class SpeechBalloons
         out bool captions, double maxStackGap, bool lettering = true)
     {
         var found = FindEnclosed(input, image, lettering, maxStackGap, true, out captions);
-        static bool EndsSpeech(string text) => SpeakerLineStart.EndsSentence(text) ||
-            text.EndsWith('…') || text.EndsWith('♥') || text.EndsWith('♡');
+        static bool EndsSpeech(string raw)
+        {
+            var text = raw.TrimEnd();
+            return SpeakerLineStart.EndsSentence(text) || text.EndsWith('…') ||
+                text.EndsWith('♥') || text.EndsWith('♡');
+        }
         if (input.Count < 3 || found?.Sum(stack => stack.Count) == input.Count ||
             !input.Any(l => EndsSpeech(l.Text) && l.Text.Any(char.IsAsciiLetter))) return found;
 
@@ -114,7 +120,16 @@ internal static class SpeechBalloons
             var text = line.Text.Trim();
             bool singleLetter = text is "I" or "A" or "a";
             return (text.Length > 1 || singleLetter) && CanStack(line, singleLetter) &&
-                !text.Any(c => char.IsLetterOrDigit(c) && !char.IsAsciiLetter(c));
+                !text.Any(c => char.IsLetterOrDigit(c) && !char.IsAsciiLetterOrDigit(c));
+        }
+
+        // A sentence can include a number. The space in a label like "SLOT 1"
+        // or padding at a line edge cannot establish that the sentence wrapped.
+        static bool ShowsWrap(OcrTextBlock line)
+        {
+            var text = line.Text.Trim();
+            return !text.Any(char.IsAsciiDigit) &&
+                (text.Length == 1 || text.Contains(' ') || text.EndsWith('-') || text.EndsWith(','));
         }
 
         var lines = input.Where(LetteringLine).OrderBy(l => Y(l.LayoutBounds)).ToArray();
@@ -131,8 +146,8 @@ internal static class SpeechBalloons
             // one bare word per row looks like a set of controls. A wrap
             // after a comma, a hyphen or a one-letter word is evidence too.
             var shape = RealtimeAutoLayout.Describe(stack);
-            if (shape.TitledRows || !stack.Any(b => b.Text.Trim().Length == 1 ||
-                b.Text.Contains(' ') || b.Text.EndsWith('-') || b.Text.EndsWith(','))) continue;
+            if (shape.TitledRows || !stack.Any(ShowsWrap) ||
+                stack.Count(b => b.Text.Any(char.IsAsciiDigit)) > 1) continue;
 
             // Keep the same centre over the whole run. At least one row must
             // be inset on both sides, so a list with one shared edge fails.

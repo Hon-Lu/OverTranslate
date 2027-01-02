@@ -59,6 +59,22 @@ public class RealtimeComicGroupingTests
     }
 
     [Fact]
+    public void ReclassifyingTheSameRowsUpdatesTheLayoutOnce()
+    {
+        var tracker = new DialogueReadingTracker();
+        List<OcrTextBlock> rows = [Line("I", 80, 24, 9), Line("FOUND", 80, 40, 66), Line("IT!", 80, 56, 38)];
+        var plain = SpeechBalloons.BuildGroup(rows, balloon: false);
+        var result = tracker.Merge([], [plain]);
+        foreach (var group in new[] { SpeechBalloons.BuildGroup(rows, balloon: true), plain })
+        {
+            result = tracker.Merge(result.Lines, [group]);
+            Assert.True(result.Changed);
+            Assert.Equal(group.IsSpeechBalloon, Assert.Single(result.Blocks).IsSpeechBalloon);
+            Assert.False(tracker.Merge(result.Lines, [group]).Changed);
+        }
+    }
+
+    [Fact]
     public void TwoColumnsMayShareAnOutlineAndWrapAtAComma()
     {
         List<OcrTextBlock> frame =
@@ -105,16 +121,20 @@ public class RealtimeComicGroupingTests
     [InlineData("I", "FOUND", "IT!", "I FOUND IT!")]
     [InlineData("A", "BLUE", "BIRD?", "A BLUE BIRD?")]
     [InlineData("WELL-", "KNOWN", "TRAIL!", "WELL-KNOWN TRAIL!")]
+    [InlineData(" WELL- ", "KNOWN", " TRAIL! ", "WELL-KNOWN TRAIL!")]
+    [InlineData("I", "SAW 3", "KITES!", "I SAW 3 KITES!")]
     public void AOneWordRowCanContinueTheSentence(string first, string middle, string last, string expected)
     {
         List<OcrTextBlock> frame =
         [
-            Line(first, 80, 24, first.Length * 8), Line(middle, 82, 38, 60), Line(last, 78, 52, 44),
+            Line(first, 80, 24, first.Trim().Length * 8), Line(middle, 82, 38, 60), Line(last, 78, 52, 44),
         ];
         foreach (var mode in Modes())
         {
             var groups = OcrService.GroupRealtime(frame, 180, mode);
-            Assert.Equal(expected, Assert.Single(RealtimeTranslationSession.RejectShortReadings(groups, 1)).Text);
+            var group = Assert.Single(RealtimeTranslationSession.RejectShortReadings(groups, 1));
+            Assert.True(group.IsSpeechBalloon);
+            Assert.Equal(expected, group.Text);
         }
     }
 
@@ -156,6 +176,9 @@ public class RealtimeComicGroupingTests
     [Theory]
     [InlineData("NEW GAME", "LOAD GAME", "SETTINGS", "QUIT")]
     [InlineData("OPEN", "SAVE", "LOAD", "QUIT?")]
+    [InlineData(" OPEN ", "SAVE", "LOAD", "QUIT?")]
+    [InlineData("SAVE", "SLOT 1", "LOAD", "QUIT?")]
+    [InlineData("SAVE GAME", "SLOT 1", "SLOT 2", "QUIT?")]
     [InlineData("Save file", "Open file", "Settings", "Exit?")]
     [InlineData("Go now!", "Stay here!", "Look up!", "Turn back!")]
     [InlineData("Lee: Hi", "Sam: Hi", "Lee: Ready", "Sam: Yes!")]

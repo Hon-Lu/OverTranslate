@@ -264,15 +264,38 @@ public class RealtimeTextAlignTests
         var line = RealtimeTranslationSession.ForOverlay(source, "小船已經開到河中央了！", filter: false);
         foreach (var mode in new[] { RealtimeBlockMode.Auto, RealtimeBlockMode.Subtitle })
         {
-            var band = Assert.Single(Texts(mode, RealtimeTextAlign.Auto, [line]));
+            var band = Assert.Single(Texts(mode, RealtimeTextAlign.Auto, [line], "EN"));
             var text = Assert.IsType<TextBlock>(band.Child);
             Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
             Assert.Equal(TextAlignment.Center, text.TextAlignment);
             Assert.Equal(150, Canvas.GetLeft(band) + band.Width / 2, 6);
+            text.Measure(new Size(band.Width - band.Padding.Left - band.Padding.Right, double.PositiveInfinity));
+            Assert.True(text.DesiredSize.Height > text.FontSize * 1.5);
+            Assert.True(text.DesiredSize.Height <= band.Height - band.Padding.Top - band.Padding.Bottom);
 
-            var left = Assert.Single(Texts(mode, RealtimeTextAlign.Left, [line]));
+            var left = Assert.Single(Texts(mode, RealtimeTextAlign.Left, [line], "EN"));
             Assert.Equal(TextAlignment.Left, Assert.IsType<TextBlock>(left.Child).TextAlignment);
         }
+    });
+
+    [Fact]
+    public void AComicTranslationUpdatesItsAlignmentEvenWhenTheWordsAndBoundsStayPut() => OnSta(() =>
+    {
+        var window = Window(RealtimeBlockMode.Subtitle, RealtimeTextAlign.Auto, "EN");
+        try
+        {
+            ((FrameworkElement)window.FindName("Root")).RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            var canvas = (Canvas)window.FindName("TextCanvas");
+            var line = Group("ON THE BRIDGE!", "我們已經走到橋上了！",
+                [new(120, 40, 60, 30), new(90, 68, 120, 30), new(110, 96, 80, 30)]);
+            foreach (bool balloon in new[] { false, true, false })
+            {
+                window.SetLines([line with { IsSpeechBalloon = balloon }]);
+                var text = Assert.IsType<TextBlock>(Assert.Single(canvas.Children.Cast<Border>()).Child);
+                Assert.Equal(balloon ? TextAlignment.Center : TextAlignment.Left, text.TextAlignment);
+            }
+        }
+        finally { window.Close(); }
     });
 
     [Fact]
@@ -321,13 +344,14 @@ public class RealtimeTextAlignTests
     private static TranslatedBlock Group(string source, string translation, Rect[] rows) =>
         new(source, translation, rows.Aggregate(Rect.Union), rows, 22);
 
-    private static RealtimeBlockWindow Window(RealtimeBlockMode mode, RealtimeTextAlign? align) =>
-        new(0, new System.Drawing.Rectangle(0, 0, 700, 240), _ => null, "JA", "ZH-HANT", "#FFFFFF", "#000000", 70,
+    private static RealtimeBlockWindow Window(RealtimeBlockMode mode, RealtimeTextAlign? align, string source = "JA") =>
+        new(0, new System.Drawing.Rectangle(0, 0, 700, 240), _ => null, source, "ZH-HANT", "#FFFFFF", "#000000", 70,
             mode: mode, align: align);
 
-    private static List<Border> Texts(RealtimeBlockMode mode, RealtimeTextAlign? align, IReadOnlyList<TranslatedBlock> lines)
+    private static List<Border> Texts(RealtimeBlockMode mode, RealtimeTextAlign? align,
+        IReadOnlyList<TranslatedBlock> lines, string source = "JA")
     {
-        var window = Window(mode, align);
+        var window = Window(mode, align, source);
         try
         {
             var type = typeof(RealtimeBlockWindow);

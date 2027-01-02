@@ -59,6 +59,9 @@ public record TranslatedBlock(
     /// <inheritdoc cref="OcrTextBlock.IsSpeechBalloon"/>
     internal bool IsSpeechBalloon { get; init; }
 
+    /// <inheritdoc cref="OcrTextBlock.ShortRowsOnly"/>
+    internal bool ShortRowsOnly { get; init; }
+
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.FontGlyphHeight"/>.
     /// </summary>

@@ -107,6 +107,9 @@ public record OcrTextBlock(
     // The live grouper has already identified these rows as one centred stack.
     // A subtitle and a balloon both read as passages, but wrap differently.
     internal bool IsSpeechBalloon { get; init; }
+
+    // Even a whole sentence may consist only of rows too short to estimate Latin glyph pitch.
+    internal bool ShortRowsOnly { get; init; }
 }
 
 public class OcrService : IDisposable

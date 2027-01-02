@@ -314,6 +314,33 @@ public class RealtimeTextSizesTests
     }
 
     [Fact]
+    public void ShortRowsInABalloonBorrowTheMeasuredSizeWithoutMovingTheSourceRows()
+    {
+        static OcrTextBlock Row(string text, int x, int y, int width, int height = 32)
+        {
+            var box = new Rect(x - width / 2.0, y, width, height);
+            var glyph = width > 2 * height ? 20 : height * .5;
+            return new(text, box, RenderGlyphHeight: glyph) { FontGlyphHeight = glyph };
+        }
+        static TranslatedBlock Balloon(params OcrTextBlock[] rows) =>
+            RealtimeTranslationSession.ForOverlay(SpeechBalloons.BuildGroup([.. rows], true), "譯文", false);
+
+        TranslatedBlock[] lines =
+        [
+            Balloon(Row("A", 80, 12, 22), Row("RED", 80, 40, 48), Row("CAR!", 80, 68, 52)),
+            Balloon(Row("IS", 180, 12, 32), Row("IT", 180, 40, 30), Row("NEW?", 180, 68, 60)),
+            Balloon(Row("ON THE", 340, 12, 106, 30), Row("OTHER", 340, 40, 96), Row("SIDE!", 340, 68, 92, 34)),
+        ];
+        var settled = new RealtimeTextSizes().Settle(lines, vertical: false);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Assert.Equal(20, settled[i].FontGlyphHeight);
+            Assert.Equal(lines[i].SourceLineBounds, settled[i].SourceLineBounds);
+            Assert.Equal(lines[i].RenderGlyphHeight, settled[i].RenderGlyphHeight);
+        }
+    }
+
+    [Fact]
     public void Lines_this_has_no_business_with_come_back_as_they_went_in()
     {
         var sizes = Warmed(32.4);
