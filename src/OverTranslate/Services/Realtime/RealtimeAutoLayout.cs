@@ -104,7 +104,7 @@ internal static class RealtimeAutoLayout
         var panelTrace = new GroupingTrace();
         var writing = HorizontalRubyLines.Drop(input, out var owners, adjacent: DialogueTextGrouper.CouldShareRow);
         var dialogue = GroupingTrace.WithMembers(
-            DialogueTextGrouper.Group(writing, dialogueTrace, null, rules.MaxStackGap),
+            DialogueTextGrouper.Group(writing, dialogueTrace, null, rules.MaxStackGap, deferBalloons: true),
             dialogueTrace);
         var panel = GroupingTrace.WithMembers(
             OcrTextBlockGrouper.Group(input, rules.PanelGrouping, null, panelTrace, edges), panelTrace);
@@ -155,11 +155,11 @@ internal static class RealtimeAutoLayout
 
         // Complete the normal reading first so a balloon never makes an adjacent
         // column look empty, changing the grouping of unrelated rows.
-        var balloons = SpeechBalloons.Find(writing, edges?.Frame, rules.Lettering, rules.MaxStackGap,
-            allowSideBySideCaptions: true);
+        var balloons = SpeechBalloons.FindRealtime(writing, edges?.Frame, out bool captions, rules.MaxStackGap,
+            rules.Lettering);
         if (balloons is not null)
         {
-            var additions = SpeechBalloons.Replace(kept, balloons, input, owners);
+            var additions = SpeechBalloons.Replace(kept, balloons, input, owners, markBalloons: !captions);
             if (additions.Count > 0)
             {
                 candidates.RemoveAll(c => c.Passage && !kept.Contains(c.Group));

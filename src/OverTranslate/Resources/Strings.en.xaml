@@ -588,6 +588,8 @@
     <sys:String x:Key="S.Realtime.RemoveBlock">Remove this block</sys:String>
 
     <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">Auto</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">Detect whether the text in this block is horizontal or vertical.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">Mode</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">Standard</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">Subtitles &amp; Comics</sys:String>

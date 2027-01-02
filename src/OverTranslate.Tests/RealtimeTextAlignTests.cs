@@ -253,6 +253,137 @@ public class RealtimeTextAlignTests
     });
 
     [Fact]
+    public void AComicTranslationCentresEachWrappedLineUnlessSetToLeft() => OnSta(() =>
+    {
+        Rect[] rows = [new(128, 40, 44, 30), new(92, 66, 116, 30), new(112, 92, 76, 30)];
+        var source = new OcrTextBlock("OUT ON THE RIVER!", rows.Aggregate(Rect.Union), rows, 20)
+        {
+            ReadAs = RealtimeBlockMode.Subtitle,
+            IsSpeechBalloon = true,
+        };
+        var line = RealtimeTranslationSession.ForOverlay(source, "小船已經開到河中央了！", filter: false);
+        foreach (var mode in new[] { RealtimeBlockMode.Auto, RealtimeBlockMode.Subtitle })
+        {
+            var band = Assert.Single(Texts(mode, RealtimeTextAlign.Auto, [line], "EN"));
+            var text = Assert.IsType<TextBlock>(band.Child);
+            Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
+            Assert.Equal(TextAlignment.Center, text.TextAlignment);
+            Assert.Equal(150, Canvas.GetLeft(band) + band.Width / 2, 6);
+            text.Measure(new Size(band.Width - band.Padding.Left - band.Padding.Right, double.PositiveInfinity));
+            Assert.True(text.DesiredSize.Height > text.FontSize * 1.5);
+            Assert.True(text.DesiredSize.Height <= band.Height - band.Padding.Top - band.Padding.Bottom);
+
+            var left = Assert.Single(Texts(mode, RealtimeTextAlign.Left, [line], "EN"));
+            Assert.Equal(TextAlignment.Left, Assert.IsType<TextBlock>(left.Child).TextAlignment);
+        }
+    });
+
+    [Fact]
+    public void AComicTranslationUpdatesItsAlignmentEvenWhenTheWordsAndBoundsStayPut() => OnSta(() =>
+    {
+        var window = Window(RealtimeBlockMode.Subtitle, RealtimeTextAlign.Auto, "EN");
+        try
+        {
+            ((FrameworkElement)window.FindName("Root")).RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            var canvas = (Canvas)window.FindName("TextCanvas");
+            var line = Group("ON THE BRIDGE!", "我們已經走到橋上了！",
+                [new(120, 40, 60, 30), new(90, 68, 120, 30), new(110, 96, 80, 30)]);
+            foreach (bool balloon in new[] { false, true, false })
+            {
+                window.SetLines([line with { IsSpeechBalloon = balloon }]);
+                var text = Assert.IsType<TextBlock>(Assert.Single(canvas.Children.Cast<Border>()).Child);
+                Assert.Equal(balloon ? TextAlignment.Center : TextAlignment.Left, text.TextAlignment);
+            }
+        }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData(1.0, "湖面上有好多小星星")]
+    [InlineData(1.5, "「好天氣，去散步吧！」")]
+    [InlineData(2.0, "走過小橋，看看湖面。")]
+    [InlineData(1.25, "看見A12號小船了嗎")]
+    public void AChineseBalloonBalancesRowsWithinItsMeasuredHeight(double scale, string text) => OnSta(() =>
+    {
+        const double size = 18;
+        var dpi = new DpiScale(scale, scale);
+        var label = new TextBlock
+        {
+            FontFamily = TranslatedTextFont.For("ZH-HANT"), FontSize = size,
+            FontWeight = TranslatedTextFont.WeightFor("ZH-HANT"), Text = text,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        System.Windows.Media.VisualTreeHelper.SetRootDpi(label, dpi);
+        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        // A lone final glyph in the plain case. Leave several glyphs to wrap
+        // in the punctuation cases, where WPF can hang a mark at the margin.
+        double width = label.DesiredSize.Width * (text.Contains('，') ? .72 : .90);
+        var available = new Size(width, double.PositiveInfinity);
+        label.Measure(available);
+        var room = new Size(width, label.DesiredSize.Height);
+        var face = new System.Windows.Media.Typeface(label.FontFamily, label.FontStyle, label.FontWeight, label.FontStretch);
+        var layout = new RealtimeBalloonText();
+        string wrapped = layout.Wrap(text, face, size, room, dpi);
+        var rows = wrapped.Split('\n');
+        Assert.Equal(2, rows.Length);
+        Assert.Equal(text, string.Concat(rows));
+        Assert.All(rows, row =>
+        {
+            Assert.True(row.Count(char.IsLetter) >= 2);
+            Assert.DoesNotContain(row[0], "，。！」");
+            Assert.DoesNotContain(row[^1], "「");
+        });
+        if (text.Contains('，')) Assert.EndsWith("，", rows[0]);
+        if (text.Contains("A12")) Assert.Contains("A12", wrapped);
+        label.Text = wrapped;
+        label.Measure(available);
+        Assert.True(label.DesiredSize.Height <= room.Height);
+        Assert.True(label.DesiredSize.Width <= room.Width);
+        Assert.Equal(wrapped, layout.Wrap(wrapped, face, size, room, dpi));
+        Assert.Same(wrapped, layout.Wrap(text, face, size, room, dpi));
+        Assert.Equal(text, layout.Wrap(text, face, size, new Size(width * 2, room.Height), dpi));
+        const string connected = "前往Team\u00A0A營地";
+        Assert.Equal(connected, layout.Wrap(connected, face, size, room, dpi));
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(18.0)]
+    public void NeighbouringBalloonsKeepTheirSizeAndDoNotShareSpace(double? fixedSize) => OnSta(() =>
+    {
+        var window = new RealtimeBlockWindow(0, new System.Drawing.Rectangle(0, 0, 390, 200),
+            _ => null, "EN", "ZH-HANS", "#FFFFFF", "#000000", 70,
+            fixedFontSize: fixedSize, align: RealtimeTextAlign.Auto);
+        try
+        {
+            ((FrameworkElement)window.FindName("Root")).RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            var canvas = (Canvas)window.FindName("TextCanvas");
+            var left = Group("THE LAKE IS BLUE.", "湖水今天看起来好蓝啊",
+                [new(46, 35, 104, 34), new(18, 65, 160, 34), new(50, 95, 96, 34)]);
+            var right = Group("THE SKY IS CLEAR.", "天空今天看起来很晴朗",
+                [new(242, 35, 100, 34), new(212, 65, 160, 34), new(244, 95, 96, 34)]);
+            window.SetLines([left, right]);
+            var ordinary = canvas.Children.Cast<Border>().ToArray();
+            window.SetLines([left with { IsSpeechBalloon = true }, right with { IsSpeechBalloon = true }]);
+            var bands = canvas.Children.Cast<Border>().ToArray();
+            Assert.Equal(2, bands.Length);
+            Assert.True(Canvas.GetLeft(bands[0]) + bands[0].Width <= Canvas.GetLeft(bands[1]));
+            for (int i = 0; i < bands.Length; i++)
+            {
+                var before = Assert.IsType<TextBlock>(ordinary[i].Child);
+                var text = Assert.IsType<TextBlock>(bands[i].Child);
+                Assert.Equal(before.Text, text.Text.ReplaceLineEndings(""));
+                Assert.Equal(fixedSize ?? before.FontSize, text.FontSize);
+                Assert.Equal(before.FontWeight, text.FontWeight);
+                Assert.Equal(TextAlignment.Center, text.TextAlignment);
+                Assert.Equal(ordinary[i].Width, bands[i].Width);
+                Assert.Equal(ordinary[i].Height, bands[i].Height);
+            }
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void Automatic_SetsACentredPanelRoundEachRow() => OnSta(() =>
     {
         var group = Group("ui", "第一列項目 第二列 第三列項目", Centred) with { ReadAs = RealtimeBlockMode.Panel };
@@ -298,13 +429,14 @@ public class RealtimeTextAlignTests
     private static TranslatedBlock Group(string source, string translation, Rect[] rows) =>
         new(source, translation, rows.Aggregate(Rect.Union), rows, 22);
 
-    private static RealtimeBlockWindow Window(RealtimeBlockMode mode, RealtimeTextAlign? align) =>
-        new(0, new System.Drawing.Rectangle(0, 0, 700, 240), _ => null, "JA", "ZH-HANT", "#FFFFFF", "#000000", 70,
+    private static RealtimeBlockWindow Window(RealtimeBlockMode mode, RealtimeTextAlign? align, string source = "JA") =>
+        new(0, new System.Drawing.Rectangle(0, 0, 700, 240), _ => null, source, "ZH-HANT", "#FFFFFF", "#000000", 70,
             mode: mode, align: align);
 
-    private static List<Border> Texts(RealtimeBlockMode mode, RealtimeTextAlign? align, IReadOnlyList<TranslatedBlock> lines)
+    private static List<Border> Texts(RealtimeBlockMode mode, RealtimeTextAlign? align,
+        IReadOnlyList<TranslatedBlock> lines, string source = "JA")
     {
-        var window = Window(mode, align);
+        var window = Window(mode, align, source);
         try
         {
             var type = typeof(RealtimeBlockWindow);

@@ -592,6 +592,8 @@
     <sys:String x:Key="S.Realtime.RemoveBlock">이 블록 삭제</sys:String>
 
     <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">자동</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">블록 안의 텍스트가 가로쓰기인지 세로쓰기인지 자동으로 감지합니다.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">모드</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">표준</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">자막・만화</sys:String>

@@ -160,6 +160,21 @@ public class RealtimeAutoFitTests
     });
 
     [Theory]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    public void AChineseBalloonCanReflowWhenItMustClearTheNextRow(double dpi) => OnSta(() =>
+    {
+        var balloon = new TranslatedBlock("Directions", "請先打開選單，檢查所有設定是否正確，然後回到主畫面重新開始遊戲，記得先存檔。",
+            new Rect(132.4, 49.7, 93.2, 29), [new Rect(132.4, 49.7, 93.2, 14.5), new Rect(132.4, 64.2, 93.2, 14.5)])
+            { IsSpeechBalloon = true };
+        var next = Line(133, 80, 92, 21, "準備開始");
+        var frame = Draw([balloon, next], dpi, automaticColour: true, opacity: 0);
+        Assert.Equal(balloon.TranslatedText, frame.Labels[0].Text);
+        Assert.True(frame.Labels[0].Pixels.Width > frame.Plates[0].Width);
+        Assert.True(frame.Labels[0].Pixels.Bottom < frame.Labels[1].Pixels.Top);
+    });
+
+    [Theory]
     [InlineData("遇到", true)]
     [InlineData("A\u0302\u0323\u0301\u0332g\u0332", false)]
     [InlineData("Åg", false)]

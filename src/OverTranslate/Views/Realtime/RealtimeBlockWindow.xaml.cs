@@ -146,9 +146,9 @@ public partial class RealtimeBlockWindow : Window
     // 譯文對齊, set with _mode and changed with it — see RealtimeSourceAlignment.For.
     private RealtimeTextAlign _align;
 
-    // Which way this block's source runs, as the user said in edit mode. It decides how the
-    // translation is set here and how the frame was read upstream — see RealtimeTextOrientation.
-    private readonly RealtimeTextOrientation _orientation;
+    // Manual choices last for the window's lifetime. Auto follows the reader of each page.
+    private readonly bool _autoOrientation;
+    private bool _verticalPage;
     private readonly bool _obsWindowCaptureCompatibility;
 
     // 顯示外觀 → 邊框, changed with the colours. No fixed brush with the switch on means each group
@@ -194,9 +194,9 @@ public partial class RealtimeBlockWindow : Window
 
     private IReadOnlyList<TranslatedBlock> _lines = [];
 
-    // 自動's sizes, for as long as this window lives — see RealtimeTextSizes. A window is one block,
-    // and what it has shown is what the next line's size is steadied against.
-    private readonly RealtimeTextSizes _textSizes = new();
+    // Steady row sizes within the same writing direction — see RealtimeTextSizes.
+    private RealtimeTextSizes _textSizes = new();
+    private readonly RealtimeBalloonText _balloonText = new();
 
     // The lines as they are laid out: _lines, with each height 自動 sizes from replaced by its
     // settled one. Set by Rebuild and read by everything that sets type. What is erased and
@@ -259,7 +259,8 @@ public partial class RealtimeBlockWindow : Window
         _obsWindowCaptureCompatibility = obsWindowCaptureCompatibility;
         _mode = mode;
         _align = align ?? ResolvedProfile.ForLayout(mode).Align;
-        _orientation = orientation;
+        _autoOrientation = orientation == RealtimeTextOrientation.Auto;
+        _verticalPage = orientation == RealtimeTextOrientation.Vertical;
         _fixedFontSize = fixedFontSize;
         _border = border;
         _fixedBorderBrush = border && borderColor is not null
@@ -469,11 +470,18 @@ public partial class RealtimeBlockWindow : Window
 
     public void SetLines(IReadOnlyList<TranslatedBlock> lines)
     {
-        // A rebuild cross-fades, so repainting an unchanged overlay is a visible flicker for no
-        // gain. The session already suppresses re-translation of text that has not really changed;
-        // this catches what is left — the same translation arriving with its boxes a pixel or two
-        // off, which happens whenever recognition redraws its idea of where the line sits.
-        if (_isLoaded && TryKeepLayout(lines)) return;
+        // Every line carries the page's direction, even a horizontal caption in a column read.
+        // A turn can leave identical words and boxes. Start the new layout with fresh sizes and
+        // ink before the usual jitter check can keep the old visuals.
+        if (_autoOrientation && lines.Count > 0 && _verticalPage != lines[0].IsVerticalPage)
+        {
+            _verticalPage = lines[0].IsVerticalPage;
+            _textSizes = new();
+            _pendingInk = [];
+            Volatile.Write(ref _naturalPatches, []);
+        }
+        // Avoid flicker when recognition redraws the same line a pixel or two away.
+        else if (_isLoaded && TryKeepLayout(lines)) return;
 
         _lines = lines;
         if (_isLoaded) DrawLines(Volatile.Read(ref _naturalPatches));
@@ -533,8 +541,7 @@ public partial class RealtimeBlockWindow : Window
     private const double SamePositionTolerance = 2.0;
 
     // Vertical pages may also contain ordinary horizontal speech or UI.
-    private bool HorizontalRow(TranslatedBlock line) =>
-        _orientation == RealtimeTextOrientation.Horizontal || line.RunsAcross;
+    private bool HorizontalRow(TranslatedBlock line) => !_verticalPage || line.RunsAcross;
 
     private bool TryKeepLayout(IReadOnlyList<TranslatedBlock> next)
     {
@@ -555,6 +562,7 @@ public partial class RealtimeBlockWindow : Window
                 // A successful result may have the same wording as the fallback
                 // but now qualifies for stroke coverage, even with a fixed colour.
                 if (current[i].TranslatedText != next[i].TranslatedText ||
+                    current[i].IsSpeechBalloon != next[i].IsSpeechBalloon ||
                     current[i].Untranslated != next[i].Untranslated) return false;
                 // A different speaker can get the same translation in exactly the same place.
                 if (_sampleTextColor && !SameSource(current[i], next[i])) return false;
@@ -653,7 +661,7 @@ public partial class RealtimeBlockWindow : Window
 
         // 固定 has no use for it: the size is the reader's, and the boxes stay as they were read.
         _layoutLines = _fixedFontSize is null
-            ? _textSizes.Settle(_lines, _orientation == RealtimeTextOrientation.Vertical)
+            ? _textSizes.Settle(_lines, _verticalPage)
             : _lines;
         LogSteadiedHeights();
 
@@ -754,7 +762,7 @@ public partial class RealtimeBlockWindow : Window
     private readonly record struct LineVisual(
         Border? Background, Border Text, System.Drawing.Rectangle PatchBounds,
         Func<CaptureBubbleBackdrop, System.Windows.Media.Brush?>? Replate = null, bool JoinsPrevious = false,
-        TranslatedBlock? FixedGroup = null, int SourceIndex = -1);
+        TranslatedBlock? FixedGroup = null, int SourceIndex = -1, string? ReflowText = null);
 
     /// <param name="Replate">
     /// How a vertical line's plate is painted again from a new repair; null for a patch that is a
@@ -931,11 +939,11 @@ public partial class RealtimeBlockWindow : Window
             }
         }
 
-        bool inBalloon = false;
+        bool inBalloon = line.IsSpeechBalloon;
         // Even a single source row can turn into a paragraph. Prefer a
         // measured wrap inside the balloon over a screen-wide subtitle.
         var wrapRoom = paper;
-        if (!isGrouped && _orientation == RealtimeTextOrientation.Vertical &&
+        if (!isGrouped && _verticalPage &&
             BalloonFlow.CrossesColumn(line, _layoutLines, textWidth * _dpiX))
             wrapRoom = new System.Drawing.Size((int)line.Bounds.Width, (int)line.Bounds.Height);
         if (!isGrouped && wrapRoom is { Width: > 0, Height: > 0 } room &&
@@ -1056,6 +1064,18 @@ public partial class RealtimeBlockWindow : Window
         ApplyBorder(background, line);
 
         var foreground = SampleForeground(frame, line);
+        // Only the label gets the line breaks. The translation, source rows and
+        // repair remain available unchanged for a different size or placement.
+        string displayText = line.TranslatedText;
+        if (line.IsSpeechBalloon && wrapped && !line.Untranslated &&
+            _targetLanguage.StartsWith("ZH", StringComparison.OrdinalIgnoreCase))
+        {
+            var room = new Size(Math.Max(0, scrimWidth - 2 * ScrimPaddingX),
+                Math.Max(0, scrimHeight - 2 * ScrimPaddingY));
+            displayText = _balloonText.Wrap(displayText,
+                new Typeface(_textFont, FontStyles.Normal, _textWeight, FontStretches.Normal),
+                fontSize, room, new DpiScale(_dpiX, _dpiY));
+        }
 
         // Same geometry, no background: the two are stacked in separate layers, so the text has to
         // carry its own box to land in exactly the place the repaired background covers.
@@ -1067,7 +1087,7 @@ public partial class RealtimeBlockWindow : Window
             ClipToBounds = true,
             Child = GlyphOutline.Automatic(new TextBlock
             {
-                Text = line.TranslatedText,
+                Text = displayText,
                 FontFamily = _textFont,
                 FontSize = fontSize,
                 FontWeight = _textWeight,
@@ -1086,9 +1106,8 @@ public partial class RealtimeBlockWindow : Window
                 // away from the words it stands in for by exactly the amount RealtimeBandPlacement
                 // exists to spend evenly.
                 //
-                // One line is centred as text; a wrapped one is centred as a block, with its own
-                // lines still starting at the same left edge. A paragraph with every line centred is
-                // a poster, and this is something the reader has to get through at speed.
+                // Centre ordinary paragraphs as a block. In a speech balloon each wrapped
+                // line shares the stack's centre, including the short last line.
                 //
                 // Read right to left, the lines start at the same right edge instead: Left is the
                 // start of a line, and a TextBlock set right to left mirrors it (TextDirection).
@@ -1114,7 +1133,8 @@ public partial class RealtimeBlockWindow : Window
         Canvas.SetLeft(text, scrimLeft);
         Canvas.SetTop(text, scrimTop);
 
-        return new LineVisual(background, text, patchBounds);
+        return new LineVisual(background, text, patchBounds,
+            ReflowText: displayText == line.TranslatedText ? null : line.TranslatedText);
     }
 
     /// <summary>
@@ -1297,7 +1317,7 @@ public partial class RealtimeBlockWindow : Window
         // Omitted blocks still reserve their space. A distant hidden
         // number must not move the letters of a separate paper column.
         var coverage = _naturalBackground && !_border &&
-            (_orientation == RealtimeTextOrientation.Vertical || _mode != RealtimeBlockMode.Subtitle)
+            (_verticalPage || _mode != RealtimeBlockMode.Subtitle)
                 ? new RealtimeCpuBackground.RepairCoverage
                 {
                     Obstacles = leftOut.Count == 0 ? null : _lines,
@@ -1305,7 +1325,7 @@ public partial class RealtimeBlockWindow : Window
                 } : null;
         using var repairedFrame = _naturalBackground ? RepairNaturalFrame(frame, Drawn(_lines, leftOut), coverage: coverage) : null;
         var visuals = BuildRows(canvasWidth, canvasHeight, frame, leftOut, repairedFrame, coverage).ToList();
-        if (_fixedFontSize is { } size && visuals.Count > 1 && _orientation == RealtimeTextOrientation.Horizontal &&
+        if (_fixedFontSize is { } size && visuals.Count > 1 && !_verticalPage &&
             visuals.Any(v => v.FixedGroup is not null) && !_layoutLines.Any(b => b.Tilt is not null))
             RewrapCrowdedGroups(visuals, size, canvasWidth, canvasHeight, frame, repairedFrame, coverage);
 
@@ -1465,7 +1485,7 @@ public partial class RealtimeBlockWindow : Window
                 continue;
             }
             visuals[i] = DrawBand(line, width, height, frame, repairedFrame, SourceAlignment.Center,
-                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: false)
+                _sampleTextColor ? coverage?.RowRoom(line.Bounds) : null, chosen[i], size, wrapped: true, inBalloon: line.IsSpeechBalloon)
                 with { SourceIndex = visuals[i].SourceIndex };
         }
     }
@@ -1606,7 +1626,9 @@ public partial class RealtimeBlockWindow : Window
             }
             else
             {
-                var alignment = RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
+                var alignment = block.IsSpeechBalloon && _align == RealtimeTextAlign.Auto
+                    ? SourceAlignment.Center
+                    : RealtimeSourceAlignment.For(_align, RealtimeBlockMode.Subtitle, block.SourceLineBounds);
                 if (BuildLine(block, canvasWidth, canvasHeight, frame, repairedFrame, alignment,
                         _sampleTextColor ? coverage?.RowRoom(_lines[lineIndex].Bounds) : null) is not { } visual) continue;
                 yield return visual with

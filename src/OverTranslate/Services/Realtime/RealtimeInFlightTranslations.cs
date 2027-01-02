@@ -1,86 +1,148 @@
 namespace OverTranslate.Services.Realtime;
 
 /// <summary>
-/// The lines a realtime session has asked for and not yet heard back about, so a later pass waits
-/// for a line already on its way instead of asking for it again.
+/// One entry per line still being translated, shared across regions. Only a batch of
+/// new lines costs a provider slot. A pass waiting on another page's request keeps
+/// that request alive even when the page that started it has gone away.
 /// </summary>
-/// <remarks>
-/// <para>A line that is still on screen is read again at every look, and with a model a pass can
-/// take seconds — long enough for two or three more passes over the same line to start. Each used
-/// to send it again, and a local server that answers one request at a time worked through every
-/// copy before the next new line. Here the first pass to need a line sends it, and any pass that
-/// needs it before the answer is in takes the same answer once it is in.</para>
-///
-/// <para>Keyed the way the cache is, and tagged with the cache's generation: after a pause or a
-/// change of languages a line is asked for afresh, whatever the pass before is still waiting on —
-/// its answer will not be drawn or kept.</para>
-///
-/// <para>Used from whichever threads the passes run and the answers arrive on.</para>
-/// </remarks>
 internal sealed class RealtimeInFlightTranslations
 {
     private readonly object _gate = new();
-    private readonly Dictionary<string, Line> _lines = [];
+    private readonly Dictionary<(string Key, int Generation), Request> _lines = [];
+    private int _active;
 
-    /// <summary>
-    /// The line for <paramref name="key"/> in this generation: one already on its way, or a new one
-    /// that the caller has now taken on to send.
-    /// </summary>
-    /// <returns>The line, and whether the caller is the one to send it.</returns>
-    public (Line Line, bool Send) Claim(string key, int generation)
+    /// <summary>Join the current request for this key, or include it in the caller's batch.</summary>
+    public (Request Line, bool Send) Claim(string key, int generation, Request? batch = null)
     {
         lock (_gate)
         {
-            if (_lines.TryGetValue(key, out var line) && line.Generation == generation)
-                return (line, false);
-
-            line = new Line(this, key, generation);
-            _lines[key] = line;
-            return (line, true);
+            if (_lines.TryGetValue((key, generation), out var pending)) return (pending, false);
+            batch ??= new Request(this, generation);
+            batch.Keys.Add(key);
+            _lines[(key, generation)] = batch;
+            return (batch, true);
         }
     }
 
-    /// <summary>How many lines are on their way.</summary>
     public int Count
     {
-        get
-        {
-            lock (_gate) return _lines.Count;
-        }
+        get { lock (_gate) return _lines.Count; }
     }
 
-    private void Remove(Line line)
+    /// <summary>
+    /// Returns false if new lines would exceed the provider limit. Claim the entire
+    /// read together so two overlapping reads cannot end up waiting on each other.
+    /// The cache lookup and claiming also share the gate with request completion.
+    /// </summary>
+    public async Task<bool> TrySendAsync(
+        IReadOnlyList<OcrTextBlock> blocks, string prefix, int generation, int limit,
+        Func<OcrTextBlock, bool> needsSending, Func<List<OcrTextBlock>, CancellationToken, Task> send,
+        CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        Request? mine = null;
+        var missing = new List<OcrTextBlock>();
+        var requests = new HashSet<Request>();
         lock (_gate)
         {
-            if (_lines.TryGetValue(line.Key, out var held) && ReferenceEquals(held, line))
-                _lines.Remove(line.Key);
+            foreach (var block in blocks.DistinctBy(b => b.Text))
+            {
+                if (!needsSending(block)) continue;
+                var (request, sendIt) = Claim(prefix + block.Text, generation, mine);
+                requests.Add(request);
+                if (!sendIt) continue;
+                mine = request;
+                missing.Add(block);
+            }
+
+            if (requests.Count == 0) return true;
+            if (mine is not null)
+            {
+                if (_active >= limit)
+                {
+                    mine.Complete();
+                    return false;
+                }
+                _active++;
+            }
+            foreach (var request in requests) request.Readers++;
+        }
+
+        // Detach immediately on a turn, even when this pass is inside the provider
+        // call itself. A different reader may still need one of the batch's lines.
+        bool detached = false;
+        void Detach()
+        {
+            lock (_gate)
+            {
+                if (detached) return;
+                detached = true;
+                foreach (var request in requests)
+                {
+                    if (--request.Readers != 0 || request.Done.IsCompleted) continue;
+                    Remove(request);
+                    // Provider callbacks must not run under the tracking lock.
+                    _ = request.Stop.CancelAsync();
+                }
+            }
+        }
+
+        using var registration = token.Register(Detach);
+        try
+        {
+            if (mine is not null)
+            {
+                try
+                {
+                    mine.Stop.Token.ThrowIfCancellationRequested();
+                    await send(missing, mine.Stop.Token);
+                }
+                finally
+                {
+                    lock (_gate)
+                    {
+                        _active--;
+                        mine.Complete();
+                    }
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            if (requests.Count > (mine is null ? 0 : 1))
+                await Task.WhenAll(requests.Select(request => request.Done)).WaitAsync(token);
+            return true;
+        }
+        finally { Detach(); }
+    }
+
+    private void Remove(Request request)
+    {
+        foreach (var key in request.Keys)
+        {
+            var entry = (key, request.Generation);
+            if (_lines.TryGetValue(entry, out var current) && ReferenceEquals(current, request))
+                _lines.Remove(entry);
         }
     }
 
-    /// <summary>One line on its way, and when it is done.</summary>
-    internal sealed class Line(RealtimeInFlightTranslations owner, string key, int generation)
+    internal sealed class Request(RealtimeInFlightTranslations owner, int generation)
     {
         private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public string Key { get; } = key;
-
-        public int Generation { get; } = generation;
-
-        /// <summary>
-        /// Done once the pass that sent it has finished with it, however that went — by then the
-        /// translation, if there is one, is in the cache, which is where the waiting pass reads it.
-        /// </summary>
+        internal readonly List<string> Keys = [];
+        internal readonly CancellationTokenSource Stop = new();
+        internal int Readers;
+        internal int Generation => generation;
         public Task Done => _done.Task;
 
-        /// <summary>
-        /// Ends the line: no longer on its way, so the next pass to need it and not find it in the
-        /// cache sends it again.
-        /// </summary>
+        // The provider has populated the cache, or failed. Either way release
+        // all readers and allow later passes to retry any missing lines.
         public void Complete()
         {
-            owner.Remove(this);
-            _done.TrySetResult();
+            lock (owner._gate)
+            {
+                owner.Remove(this);
+                _done.TrySetResult();
+            }
         }
     }
 }

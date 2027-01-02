@@ -328,8 +328,8 @@ internal sealed class RealtimeTextSizes
     /// not the same size read badly. A block of more than one row keeps its
     /// <see cref="TranslatedBlock.Bounds"/>, which is where the paragraph is and not how large its
     /// type is. <see cref="TranslatedBlock.RenderGlyphHeight"/> is not touched either: it is what a
-    /// line across is covered by. A line off a tilted card keeps all its geometry and takes only
-    /// the glyph height.</para>
+    /// line across is covered by. A line off a tilted card or a speech balloon keeps all its
+    /// geometry and takes only the glyph height.</para>
     ///
     /// <para>A line that does not move comes back as the object it was, and so do the lines this
     /// has no business with — a vertical column, one with nothing to draw.</para>
@@ -357,8 +357,9 @@ internal sealed class RealtimeTextSizes
             double height = glyph ?? rowMedian;
             if (!double.IsFinite(height) || height <= 0) continue;
 
-            readings.Add(new Reading(
-                line.OriginalText, height, line.OriginalText.Count(c => !char.IsWhiteSpace(c)), glyph is null));
+            // Joining short rows cannot turn any of them into a measured long line.
+            int glyphs = line.ShortRowsOnly ? 0 : line.OriginalText.Count(c => !char.IsWhiteSpace(c));
+            readings.Add(new Reading(line.OriginalText, height, glyphs, glyph is null));
             measured.Add((index, height, rowMedian, glyph is null));
         }
 
@@ -386,6 +387,11 @@ internal sealed class RealtimeTextSizes
     private static TranslatedBlock Resized(
         TranslatedBlock line, double height, double settled, double rowMedian, bool fromRowBox)
     {
+        // A balloon wraps as one band. Its individual rows locate the repair,
+        // so smoothing the font should never resize or move them.
+        if (line.IsSpeechBalloon)
+            return settled == height ? line : line with { FontGlyphHeight = settled };
+
         var resized = fromRowBox || settled == height ? line : line with { FontGlyphHeight = settled };
         if (line.Tilt is not null) return resized;
 

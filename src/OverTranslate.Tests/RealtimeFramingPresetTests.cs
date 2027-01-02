@@ -21,8 +21,11 @@ public class RealtimeFramingPresetTests
 
     // ── The file ────────────────────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void AKeptFramingRoundTripsThroughTheFile()
+    [Theory]
+    [InlineData(RealtimeTextOrientation.Auto)]
+    [InlineData(RealtimeTextOrientation.Horizontal)]
+    [InlineData(RealtimeTextOrientation.Vertical)]
+    public void AKeptFramingRoundTripsThroughTheFile(RealtimeTextOrientation orientation)
     {
         var written = new AppSettings();
         written.Realtime.FramingPresets =
@@ -46,7 +49,7 @@ public class RealtimeFramingPresetTests
                     {
                         X = 10, Y = 20, Width = 300, Height = 40,
                         Profile = RealtimePresets.SubtitleId,
-                        Orientation = RealtimeTextOrientation.Vertical,
+                        Orientation = orientation,
                         CompareOffsetX = 5, CompareOffsetY = -6,
                         CompareScale = 0.8, CompareHidden = true,
                     },
@@ -72,7 +75,7 @@ public class RealtimeFramingPresetTests
         var block = Assert.Single(preset.Blocks);
         Assert.Equal(new Rectangle(10, 20, 300, 40), block.ToPlacement().Bounds);
         Assert.Equal(RealtimePresets.SubtitleId, block.ToPlacement().ProfileId);
-        Assert.Equal(RealtimeTextOrientation.Vertical, block.ToPlacement().Orientation);
+        Assert.Equal(orientation, block.ToPlacement().Orientation);
         Assert.Equal(new Point(5, -6), block.ToPlacement().CompareOffset);
         Assert.Equal(0.8, block.ToPlacement().CompareScale);
         Assert.True(block.ToPlacement().CompareHidden);
@@ -136,7 +139,11 @@ public class RealtimeFramingPresetTests
 
         var settings = SettingsService.Parse(json);
 
-        Assert.Equal("a", Assert.Single(settings.Realtime.FramingPresets).Id);
+        var preset = Assert.Single(settings.Realtime.FramingPresets);
+        Assert.Equal("a", preset.Id);
+        // The default for new blocks does not change a framing saved before directions existed.
+        Assert.Equal(RealtimeTextOrientation.Auto, settings.Realtime.TextOrientation);
+        Assert.Equal(RealtimeTextOrientation.Horizontal, Assert.Single(preset.Blocks).ToPlacement().Orientation);
     }
 
     [Fact]

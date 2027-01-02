@@ -595,6 +595,8 @@
     <sys:String x:Key="S.Realtime.RemoveBlock">إزالة هذه المنطقة</sys:String>
 
     <!-- Block mode picker -->
+    <sys:String x:Key="S.Realtime.DirectionAuto">تلقائي</sys:String>
+    <sys:String x:Key="S.Realtime.DirectionAutoHint">تحديد ما إذا كان النص في هذه المنطقة أفقيًا أم عموديًا تلقائيًا.</sys:String>
     <sys:String x:Key="S.Realtime.ProfileMenu">الوضع</sys:String>
     <sys:String x:Key="S.Realtime.ProfileStandard">قياسي</sys:String>
     <sys:String x:Key="S.Realtime.ProfileSubtitle">الترجمات المصاحبة والقصص المصورة</sys:String>

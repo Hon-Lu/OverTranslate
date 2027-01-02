@@ -93,7 +93,7 @@ internal static class VerticalColumnGrouping
         // The readings go first. What is left is then the page's real writing, which is what the row
         // test has to be asked against: a reading IS a column, and a reading sitting on a sign made
         // the row test drop the sign — 迷宮入り口 thrown away because ぐち lay on it.
-        var groups = WithoutWordlessGroups(WithoutRowsOverColumns(WithoutRuby(merged), candidates));
+        var groups = WithoutWordlessGroups(WithoutRowsOverColumns(WithoutRuby(merged), candidates, realtime));
         if (realtime) groups = WithoutUnconvincingGroups(groups);
 
         // The suspected readings join HERE rather than above, and the position is the whole of it.
@@ -360,15 +360,35 @@ internal static class VerticalColumnGrouping
     /// and never a third thing, so dropping it cannot cost writing that would otherwise be read.</para>
     /// </remarks>
     internal static List<OcrTextBlock> WithoutRowsOverColumns(
-        List<OcrTextBlock> groups, IReadOnlyList<OcrTextBlock>? columns = null) =>
+        List<OcrTextBlock> groups, IReadOnlyList<OcrTextBlock>? columns = null, bool realtime = false) =>
         !groups.Any(group => group.RunsAcross) || !groups.Any(group => !group.RunsAcross)
             ? groups
             : [.. groups.Where(group => !group.RunsAcross || !(
                 groups.Any(column =>
                     !column.RunsAcross && RunsDownThePage(column) &&
                     LiesOn(group.Bounds, column.Bounds) >= RowLyingOnColumns) ||
-                (columns ?? []).Any(column =>
-                    RunsDownThePage(column) && Near(group.Bounds, column.Bounds))))];
+                columns is not null && columns.Any(column =>
+                    RunsDownThePage(column) && Near(group.Bounds, column.Bounds)) &&
+                    !(realtime && SeparateHeading(group, columns))))];
+
+    // A heading can be close to the columns without being made of their
+    // first characters. Require clear space above every nearby column and
+    // at least two characters of the heading beyond the span of their heads.
+    private static bool SeparateHeading(OcrTextBlock row, IReadOnlyList<OcrTextBlock> columns)
+    {
+        var box = row.Bounds;
+        if (row.Confidence is not >= .9 || box.Width < 3.5 * box.Height ||
+            row.Text.Count(char.IsLetterOrDigit) < 4) return false;
+        double left = double.PositiveInfinity, right = double.NegativeInfinity;
+        foreach (var column in columns)
+        {
+            if (!Near(box, column.Bounds)) continue;
+            if (column.Bounds.Top < box.Bottom + .4 * box.Height) return false;
+            left = Math.Min(left, column.Bounds.Left);
+            right = Math.Max(right, column.Bounds.Right);
+        }
+        return double.IsFinite(left) && Math.Max(left - box.Left, box.Right - right) >= 2 * box.Height;
+    }
 
     /// <summary>
     /// Whether a row reaches a column once it is grown by its own height on every side.

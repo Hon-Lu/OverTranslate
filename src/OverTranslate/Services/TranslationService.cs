@@ -51,10 +51,19 @@ public record TranslatedBlock(
     /// </remarks>
     public bool RunsAcross { get; init; }
 
+    /// <summary>Resolved per read in automatic mode, including captions across a vertical page.</summary>
+    internal bool IsVerticalPage { get; init; }
+
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.ReadAs"/>.
     /// </summary>
     public Realtime.RealtimeBlockMode? ReadAs { get; init; }
+
+    /// <inheritdoc cref="OcrTextBlock.IsSpeechBalloon"/>
+    internal bool IsSpeechBalloon { get; init; }
+
+    /// <inheritdoc cref="OcrTextBlock.ShortRowsOnly"/>
+    internal bool ShortRowsOnly { get; init; }
 
     /// <summary>
     /// Carried over from the block this was read from — see <see cref="OcrTextBlock.FontGlyphHeight"/>.

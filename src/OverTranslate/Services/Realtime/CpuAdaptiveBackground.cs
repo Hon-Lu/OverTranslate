@@ -14,6 +14,7 @@ internal record CpuTextRegion(
 {
     // Only set on the first synthetic cell of one OCR block.
     internal int ColumnCells { get; init; }
+    internal bool BalloonRow { get; init; }
 }
 
 /// <summary>Stateless CPU segmentation: the text, and the outline and antialiasing drawn with it.</summary>
@@ -229,6 +230,7 @@ internal static partial class CpuTextMask
                         continue;
                     }
                 }
+                if (prepare && line.BalloonRow && TryBalloonRow(source, gray, line)) continue;
                 if (prepare && TryRuledPaper(source, gray, box, line)) continue;
                 if (prepare && line.Within is null && line.GlyphHeight.HasValue &&
                     TryColumn(source, gray, box, height, mask)) continue;

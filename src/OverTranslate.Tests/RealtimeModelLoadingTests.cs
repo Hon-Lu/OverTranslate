@@ -470,6 +470,24 @@ public sealed class RealtimeModelLoadingTests : IDisposable
     }
 
     [Fact]
+    public async Task AutoOrientationDefersMangaLoadingUntilAColumnRead()
+    {
+        var store = Store();
+        await store.DownloadAsync();
+        var held = new Held { Holds = false };
+        using var ocr = new OcrService(new MangaOcrEngine(store, AGpu, held.BeforeLoad));
+        await ocr.KeepWarmForRealtime("JA", vertical: false, automatic: true).WaitAsync(Patience);
+        Assert.True(ocr.Manga!.KeepsWarm);
+        Assert.Equal(0, held.Loads);
+        using var page = new Bitmap(120, 120);
+        await ocr.TryRecognizeAsync(page, "JA", orientation: RealtimeTextOrientation.Horizontal);
+        Assert.Equal(0, held.Loads);
+        // The test store records a load attempt and falls back to the general model.
+        await ocr.TryRecognizeAsync(page, "JA", orientation: RealtimeTextOrientation.Vertical);
+        Assert.Equal(1, held.Loads);
+    }
+
+    [Fact]
     public async Task Session_WithNoVerticalBlock_DoesNotHoldTheMangaModels_OrLoadThem()
     {
         var store = Store();
